@@ -1,5 +1,6 @@
 #include "configuration_archive_internal.h"
 #include <ArduinoJson.h>
+#include <cmath>
 #include "audio_volume.h"
 #include "brightness.h"
 #include "maclock_version.h"
@@ -527,8 +528,8 @@ bool deserialize_configuration(
             configuration.wifi.latitude > 90.0 ||
             configuration.wifi.longitude < -180.0 ||
             configuration.wifi.longitude > 180.0 ||
-            !isfinite(configuration.wifi.latitude) ||
-            !isfinite(configuration.wifi.longitude))
+            !std::isfinite(configuration.wifi.latitude) ||
+            !std::isfinite(configuration.wifi.longitude))
         {
             error = "The backup contains invalid Wi-Fi settings";
             return false;

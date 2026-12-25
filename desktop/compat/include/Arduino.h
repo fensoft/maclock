@@ -41,6 +41,7 @@ public:
     String(unsigned value) : value_(std::to_string(value)) {}
     String(long value) : value_(std::to_string(value)) {}
     String(unsigned long value) : value_(std::to_string(value)) {}
+    String(unsigned long long value) : value_(std::to_string(value)) {}
     String(double value) : value_(std::to_string(value)) {}
 
     size_t length() const { return value_.size(); }
