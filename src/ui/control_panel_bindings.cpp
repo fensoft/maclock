@@ -562,6 +562,28 @@ bool MaclockApp::beginControlPanelNetworkTransfer()
     return true;
 }
 
+void MaclockApp::serviceTransferSlice(uint32_t now)
+{
+    // Called only by foreground transfers on the Arduino loop. Do not start
+    // another HTTP request, switch owners or present alerts inside a callback.
+    hal_.pump();
+    timer_service.update(now);
+    if (now - last_alarm_check_ms_ >= 250)
+    {
+        last_alarm_check_ms_ = now;
+        const DateTime time = rtc_now();
+        if (rtc_service.valid()) alarm_service.poll(time, now);
+    }
+    if (current_state_ == UiState::Normal && !clock_view.screensaver_active &&
+        now - clock_view.last_update_ms >= 100)
+    {
+        clock_view.update(make_clock_snapshot(now));
+        clock_view.last_update_ms = now;
+    }
+    lv_timer_handler();
+    yield();
+}
+
 void MaclockApp::endControlPanelNetworkTransfer()
 {
     if (!network_transfer_depth_ || --network_transfer_depth_ != 0)

@@ -1,3 +1,4 @@
+#include "transfer_slices.h"
 #include "control_panel.h"
 
 #include <ArduinoJson.h>
@@ -122,13 +123,26 @@ static void download_minivmac_file()
         "Content-Disposition",
         String("attachment; filename=\"") + name + "\"");
     g_server.sendHeader("Cache-Control", "no-store");
-#if defined(MACLOCK_LOCAL)
-    g_server.send(
-        501, "application/json",
-        "{\"ok\":false,\"message\":\"File downloads are unavailable locally\"}");
-#else
-    g_server.streamFile(file, "application/octet-stream");
+    if (!g_events)
+    {
+        send_result(false, "Control service unavailable", 503);
+        return;
+    }
+    TransferSlices slices(g_server, *g_events);
+    g_server.setContentLength(file.size());
+    g_server.send(200, "application/octet-stream", "");
+    uint8_t buffer[1024];
+    while (file.position() < file.size())
+    {
+        const size_t count = file.read(buffer, sizeof(buffer));
+        if (!count || !slices.sendData(buffer, count))
+        {
+#ifndef MACLOCK_LOCAL
+            g_server.client().stop();
 #endif
+            break;
+        }
+    }
     file.close();
 }
 

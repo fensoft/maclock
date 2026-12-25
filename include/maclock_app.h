@@ -84,6 +84,7 @@ public:
     bool moveLoadingSelection(const char *from, const char *to) override;
     bool previewControlLoadingScreen(const char *screen) override;
     bool beginControlPanelNetworkTransfer() override;
+    void serviceTransferSlice(uint32_t now) override;
     void endControlPanelNetworkTransfer() override;
     void showControlPanelDownload(
         const char *message, uint8_t progress) override;

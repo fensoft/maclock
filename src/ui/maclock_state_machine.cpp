@@ -272,6 +272,8 @@ void MaclockApp::tick()
         if (update_network_active)
             control_wifi.connected = false;
         control_panel_service.tick(control_wifi);
+        // A streamed response can span many UI slices; refresh the time base.
+        now = millis();
         const bool mqtt_display_allowed =
             current_state_ != UI_STATE_ALARM_RINGING &&
             current_state_ != UI_STATE_TIMER_FINISHED &&

@@ -1,3 +1,4 @@
+#include "transfer_slices.h"
 #include "control_panel_sound_library.h"
 
 #include <HTTPClient.h>
@@ -678,7 +679,7 @@ String filename_from_url(const String &url)
 }
 
 bool download_import(
-    const String &url, const String &suggested_name,
+    TransferSlices &slices, const String &url, const String &suggested_name,
     String &saved_path, String &error)
 {
     if (!ensure_downloaded_sound_directory())
@@ -735,9 +736,28 @@ bool download_import(
         static_cast<size_t>(content_length) <=
             kMaxSoundFileBytes)
     {
-        const int result = http.writeToStream(&file);
-        if (result > 0)
-            written = static_cast<size_t>(result);
+        auto *stream = http.getStreamPtr();
+        uint8_t buffer[1024];
+        uint32_t last_data = millis();
+        const size_t expected = static_cast<size_t>(content_length);
+        while (stream && written < expected && slices.checkpoint())
+        {
+            const int available = stream->available();
+            if (available <= 0)
+            {
+                if (!http.connected() || millis() - last_data >= 12000) break;
+                delay(1);
+                continue;
+            }
+            size_t chunk = expected - written;
+            if (chunk > sizeof(buffer)) chunk = sizeof(buffer);
+            if (chunk > size_t(available)) chunk = size_t(available);
+            const int count = stream->read(buffer, chunk);
+            if (count <= 0 || file.write(buffer, count) != size_t(count)) break;
+            written += size_t(count);
+            last_data = millis();
+        }
+        if (written != expected) written = 0;
     }
 #endif
     file.close();
@@ -944,11 +964,12 @@ void ControlPanelSoundLibrary::importFromUrl(
         send_result(server, false, "Transfer busy - try again", 503);
         return;
     }
+    TransferSlices slices(server, events);
     const bool imported =
         valid_url &&
         resolve_import_url(requested_url, mp3_url, error) &&
         download_import(
-            mp3_url, suggested_name, saved_path, error);
+            slices, mp3_url, suggested_name, saved_path, error);
     events.endControlPanelNetworkTransfer();
     if (!imported)
     {

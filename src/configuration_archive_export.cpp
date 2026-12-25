@@ -11,7 +11,7 @@ struct ExportEntry
 };
 
 static bool calculate_file_crc(
-    ExportEntry &entry, String &error)
+    ExportEntry &entry, String &error, TransferSlices *slices = nullptr)
 {
     runtime_metrics::Scope profile(runtime_metrics::Metric::ArchiveCrc);
     fs::File file =
@@ -42,6 +42,11 @@ static bool calculate_file_crc(
                     entry.source_path;
             return false;
         }
+        if (slices && !slices->checkpoint())
+        {
+            error = "Backup client disconnected";
+            return false;
+        }
         crc = crc32_update(crc, buffer, count);
         remaining -= count;
     }
@@ -51,7 +56,7 @@ static bool calculate_file_crc(
 }
 
 static bool build_export_entries(
-    ControlPanelEventSink &events,
+    ControlPanelEventSink &events, TransferSlices &slices,
     std::vector<ExportEntry> &entries,
     String &error)
 {
@@ -88,7 +93,7 @@ static bool build_export_entries(
                 error = String("Unsupported backup path: ") + path;
                 return false;
             }
-            if (!calculate_file_crc(entry, error))
+            if (!calculate_file_crc(entry, error, &slices))
                 return false;
             entries.push_back(entry);
         }
@@ -105,7 +110,7 @@ static bool build_export_entries(
         entry.archive_name =
             String(kFloppyPrefix) +
             (name ? name + 1 : path.c_str());
-        if (!calculate_file_crc(entry, error))
+        if (!calculate_file_crc(entry, error, &slices))
             return false;
         entries.push_back(entry);
     }
@@ -115,7 +120,7 @@ static bool build_export_entries(
         ExportEntry entry;
         entry.source_path = kRomPath;
         entry.archive_name = kRomEntry;
-        if (!calculate_file_crc(entry, error))
+        if (!calculate_file_crc(entry, error, &slices))
             return false;
         entries.push_back(entry);
     }
@@ -128,20 +133,16 @@ static bool build_export_entries(
     return true;
 }
 
-static void send_binary(
-    WebServer &server, const uint8_t *data,
-    size_t length, uint32_t &offset)
-{
-    server.sendContent(
-        reinterpret_cast<const char *>(data), length);
-    offset += static_cast<uint32_t>(length);
-}
-
-static void stream_zip(
-    WebServer &server, std::vector<ExportEntry> &entries)
+static bool stream_zip(
+    TransferSlices &slices, std::vector<ExportEntry> &entries)
 {
     runtime_metrics::Scope profile(runtime_metrics::Metric::ArchiveStream);
     uint32_t offset = 0;
+    auto write = [&](const uint8_t *data, size_t size) {
+        if (!slices.sendData(data, size)) return false;
+        offset += size;
+        return true;
+    };
     uint8_t header[46] = {};
     uint8_t buffer[kIoBufferSize];
 
@@ -160,20 +161,16 @@ static void stream_zip(
             header + 26,
             static_cast<uint16_t>(
                 entry.archive_name.length()));
-        send_binary(server, header, 30, offset);
-        send_binary(
-            server,
-            reinterpret_cast<const uint8_t *>(
+        if (!write(header, 30)) return false;
+        if (!write(reinterpret_cast<const uint8_t *>(
                 entry.archive_name.c_str()),
-            entry.archive_name.length(), offset);
+            entry.archive_name.length())) return false;
 
         if (entry.memory)
         {
-            send_binary(
-                server,
-                reinterpret_cast<const uint8_t *>(
+            if (!write(reinterpret_cast<const uint8_t *>(
                     entry.content.c_str()),
-                entry.content.length(), offset);
+                entry.content.length())) return false;
             continue;
         }
 
@@ -187,11 +184,12 @@ static void stream_zip(
                 std::min<size_t>(
                     sizeof(buffer), remaining));
             if (!count)
-                break;
-            send_binary(server, buffer, count, offset);
+                return false;
+            if (!write(buffer, count)) return false;
             remaining -= count;
         }
         file.close();
+        if (remaining) return false;
     }
 
     const uint32_t central_offset = offset;
@@ -211,12 +209,10 @@ static void stream_zip(
             static_cast<uint16_t>(
                 entry.archive_name.length()));
         write_u32(header + 42, entry.local_offset);
-        send_binary(server, header, sizeof(header), offset);
-        send_binary(
-            server,
-            reinterpret_cast<const uint8_t *>(
+        if (!write(header, sizeof(header))) return false;
+        if (!write(reinterpret_cast<const uint8_t *>(
                 entry.archive_name.c_str()),
-            entry.archive_name.length(), offset);
+            entry.archive_name.length())) return false;
     }
 
     const uint32_t central_size = offset - central_offset;
@@ -230,7 +226,7 @@ static void stream_zip(
         static_cast<uint16_t>(entries.size()));
     write_u32(end + 12, central_size);
     write_u32(end + 16, central_offset);
-    send_binary(server, end, sizeof(end), offset);
+    return write(end, sizeof(end));
 }
 
 #endif

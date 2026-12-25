@@ -357,3 +357,13 @@ class BackupTests(unittest.TestCase):
                       "floppies/disk2.dsk": b"not allowed"}, 403)
         self.assertEqual((self.live / "disk2.dsk").read_bytes(), b"original")
         self.assertFalse((self.live / ".maclock-restore").exists())
+
+    def test_large_media_download_matches_streamed_archive(self):
+        # Exercise several thousand chunk boundaries without physical media.
+        body = bytes(range(256)) * 8192 + b"tail"
+        (self.live / "disk2.dsk").write_bytes(body)
+        url = self.base.split("configuration/")[0] + "minivmac/download?slot=disk2"
+        with urlopen(url, timeout=10) as response:
+            self.assertIn("disk2.dsk", response.headers["Content-Disposition"])
+            self.assertEqual(response.read(), body)
+        self.assertEqual(self.export()["floppies/disk2.dsk"], body)

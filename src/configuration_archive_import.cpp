@@ -39,10 +39,11 @@ void ConfigurationArchive::sendExport(WebServer &server)
         send_result(server, false, "Transfer busy - try again", warnings, false, 503);
         return;
     }
+    TransferSlices slices(server, *state_->events);
     std::vector<ExportEntry> entries;
     String error;
     if (!build_export_entries(
-            *state_->events, entries, error))
+            *state_->events, slices, entries, error))
     {
         state_->events->endControlPanelNetworkTransfer();
         std::vector<String> warnings;
@@ -73,10 +74,24 @@ void ConfigurationArchive::sendExport(WebServer &server)
     server.sendHeader("Cache-Control", "no-store");
     server.sendHeader(
         "Content-Disposition", filename);
-    server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    // Stored ZIP32: one local header, central header and two names per file.
+    uint64_t length = 22;
+    for (const auto &entry : entries)
+        length += 76ULL + 2 * entry.archive_name.length() + entry.size;
+    if (length >= UINT32_MAX)
+    {
+        state_->events->endControlPanelNetworkTransfer();
+        server.send(500, "text/plain", "Backup exceeds ZIP32 limit");
+        return;
+    }
+    server.setContentLength(static_cast<size_t>(length));
     server.send(200, "application/zip", "");
-    stream_zip(server, entries);
-    server.sendContent("");
+    if (!stream_zip(slices, entries))
+    {
+#ifndef MACLOCK_LOCAL
+        server.client().stop(); // never mark a truncated ZIP complete
+#endif
+    }
     state_->events->endControlPanelNetworkTransfer();
 }
 
