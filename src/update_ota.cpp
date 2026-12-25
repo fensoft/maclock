@@ -181,7 +181,7 @@ bool perform_install(UpdateService::State &state)
     }
     if (!install_assets(
             state, manifest["assets"].as<JsonObjectConst>(),
-            state.assets_url, true, error))
+            state.assets_url, error))
     {
         set_error(state, error);
         return false;
@@ -269,7 +269,7 @@ bool perform_asset_refresh(UpdateService::State &state)
     }
     if (!install_assets(state,
             manifest["assets"].as<JsonObjectConst>(),
-            assets_url, false, error))
+            assets_url, error))
     {
         set_error(state, error);
         return false;

@@ -1,8 +1,26 @@
 #ifdef MACLOCK_UPDATE_INSTALL_FRAGMENT
+static bool needs_asset_write(const char *path, const char *incoming, bool report)
+{
+    String digest;
+    if (!LittleFS.exists(path))
+        return true;
+    if (!hash_file(path, digest))
+    {
+        Serial.printf("Preserving unreadable asset: %s\n", path);
+        return false;
+    }
+    if (equals_digest(digest, incoming))
+        return false;
+    const bool install = shouldInstallAsset(path, digest.c_str(), incoming, kBundledProjects);
+    if (report && !install)
+        Serial.printf("Preserving local project file: %s\n", path);
+    return install;
+}
+
 bool install_assets(
     UpdateService::State &state,
     JsonObjectConst assets, const String &assets_url,
-    bool prune_obsolete, String &error)
+    String &error)
 {
     JsonArrayConst files = assets["files"].as<JsonArrayConst>();
     size_t largest_temporary_file = 0;
@@ -10,13 +28,7 @@ bool install_assets(
     for (JsonObjectConst file : files)
     {
         const char *path = file["path"] | "";
-        String installed_digest;
-        const bool unchanged =
-            LittleFS.exists(path) &&
-            hash_file(path, installed_digest) &&
-            equals_digest(
-                installed_digest, file["sha256"] | "");
-        if (!unchanged)
+        if (needs_asset_write(path, file["sha256"] | "", false))
         {
             ++changed_before_download;
             const size_t size = file["size"] | 0U;
@@ -296,13 +308,7 @@ bool install_assets(
             break;
         archive_paths.push_back(path);
 
-        String installed_digest;
-        const bool unchanged =
-            LittleFS.exists(path.c_str()) &&
-            hash_file(path.c_str(), installed_digest) &&
-            equals_digest(
-                installed_digest, file["sha256"] | "");
-        if (unchanged)
+        if (!needs_asset_write(path.c_str(), file["sha256"] | "", true))
         {
             if (!input.discard(compressed_size))
             {
@@ -373,27 +379,8 @@ bool install_assets(
         return false;
     }
 
-    if (prune_obsolete)
-    {
-        std::vector<String> installed;
-        std::vector<String> directories;
-        collect_files("/", installed, directories);
-        for (const String &path : installed)
-        {
-            if (!manifest_contains(files, path.c_str()) &&
-                !protected_user_path(path.c_str()))
-            {
-                LittleFS.remove(path.c_str());
-            }
-        }
-        for (auto item = directories.rbegin();
-             item != directories.rend(); ++item)
-        {
-            if (!protected_user_path(item->c_str()))
-                LittleFS.rmdir(item->c_str());
-        }
-    }
-
+    // A release describes files to install, not ownership of everything
+    // else on the shared volume. Never sweep user projects or media.
     set_progress(
         state, UpdateStage::InstallingAssets, 100,
         "LittleFS assets installed");

@@ -335,6 +335,10 @@ target_compile_definitions(maclock-local PRIVATE
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(maclock-asset-policy-test tests/asset_policy_test.cpp)
+    target_include_directories(maclock-asset-policy-test PRIVATE include)
+    add_test(NAME maclock-asset-policy COMMAND maclock-asset-policy-test)
+
     add_test(
         NAME maclock-local-config-startup
         COMMAND $<TARGET_FILE:maclock-local>

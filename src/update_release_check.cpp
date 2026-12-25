@@ -17,6 +17,8 @@
 #include "maclock_version.h"
 
 #ifndef MACLOCK_LOCAL
+#include "asset_policy.h"
+#include "project_assets.h"
 #include <NetworkClientSecure.h>
 #include <SHA2Builder.h>
 #include <Update.h>
@@ -164,7 +166,7 @@ bool protected_user_path(const char *path)
         strncmp(
             path, kScreensaverPrefix,
             sizeof(kScreensaverPrefix) - 1) == 0 ||
-        strcmp(path, "/vMac.ROM") == 0)
+        strcasecmp(path, "/vMac.ROM") == 0 || path[1] == '.')
     {
         return true;
     }
@@ -172,9 +174,9 @@ bool protected_user_path(const char *path)
     // Uploaded sounds, slideshow photos, and Mini vMac media are
     // user-managed and must survive release-asset reconciliation.
     return strlen(path) == strlen("/disk1.dsk") &&
-           strncmp(path, "/disk", strlen("/disk")) == 0 &&
-           path[5] >= '1' && path[5] <= '6' &&
-           strcmp(path + 6, ".dsk") == 0;
+           strncasecmp(path, "/disk", strlen("/disk")) == 0 &&
+           path[5] >= '1' && path[5] <= '9' &&
+           strcasecmp(path + 6, ".dsk") == 0;
 }
 
 bool valid_asset_path(const char *path)
@@ -549,48 +551,6 @@ JsonObjectConst find_manifest_file(
             return item;
     }
     return {};
-}
-
-bool manifest_contains(
-    JsonArrayConst files, const char *path)
-{
-    return !find_manifest_file(files, path).isNull();
-}
-
-void collect_files(
-    const char *path, std::vector<String> &files,
-    std::vector<String> &directories)
-{
-    fs::File directory = LittleFS.open(path, "r");
-    if (!directory || !directory.isDirectory())
-    {
-        directory.close();
-        return;
-    }
-    fs::File entry = directory.openNextFile();
-    while (entry)
-    {
-        const String entry_path = entry.path();
-        const bool is_directory = entry.isDirectory();
-        entry.close();
-        if (protected_user_path(entry_path.c_str()))
-        {
-            entry = directory.openNextFile();
-            continue;
-        }
-        if (is_directory)
-        {
-            collect_files(
-                entry_path.c_str(), files, directories);
-            directories.push_back(entry_path);
-        }
-        else if (entry_path != kAssetTemporaryPath)
-        {
-            files.push_back(entry_path);
-        }
-        entry = directory.openNextFile();
-    }
-    directory.close();
 }
 
 class HashedStream
