@@ -1,4 +1,10 @@
-#ifdef MACLOCK_CONFIGURATION_ARCHIVE_COMBINED_SOURCE
+#include "configuration_archive_internal.h"
+#include "sound_selector.h"
+#include <LittleFS.h>
+#include <ArduinoJson.h>
+
+namespace archive_detail
+{
 static void append_sound_warning(
     char *path, size_t path_size,
     const char *fallback, const char *field,
@@ -21,7 +27,7 @@ static void append_sound_warning(
     strlcpy(path, resolved, path_size);
 }
 
-static void resolve_restored_sounds(
+void resolve_restored_sounds(
     ControlPanelConfiguration &configuration,
     std::vector<String> &warnings)
 {
@@ -59,9 +65,7 @@ static void resolve_restored_sounds(
     }
 }
 
-#include "configuration_archive_transaction.h"
-
-static void send_result(
+void send_result(
     WebServer &server, bool ok, const char *message,
     const std::vector<String> &warnings,
     bool network_changed, int status)
@@ -79,5 +83,5 @@ static void send_result(
     server.sendHeader("Cache-Control", "no-store");
     server.send(status, "application/json", response);
 }
-} // namespace
-#endif
+
+} // namespace archive_detail

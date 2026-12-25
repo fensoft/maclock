@@ -207,6 +207,7 @@ set(MACLOCK_APPLICATION_SOURCES
     src/configuration_archive_media.cpp
     src/configuration_archive_media_restore.cpp
     src/configuration_archive_settings.cpp
+    src/configuration_archive_transaction.cpp
     src/configuration_archive_zip.cpp
     src/configuration_archive_zip_parser.cpp
     src/control_panel_clockface.cpp

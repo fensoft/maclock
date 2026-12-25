@@ -32,3 +32,14 @@ class UiSources(unittest.TestCase):
         self.assertIn("UiContext ui_", (ROOT / "include/maclock_app.h").read_text())
         for unit in private.glob("*.cpp"):
             self.assertNotIn("active_app", unit.read_text(), unit.name)
+
+    def check_service_units(self, prefix):
+        cmake = (ROOT / "CMakeLists.txt").read_text().split("include(CTest)")[0]
+        for unit in sorted((ROOT / "src").glob(prefix + "*.cpp")):
+            source = unit.read_text()
+            self.assertNotRegex(source, r'#include ".*\.cpp"', unit.name)
+            self.assertNotIn("COMBINED_SOURCE", source, unit.name)
+            self.assertEqual(cmake.count("src/" + unit.name), 1, unit.name)
+
+    def test_archive_units(self):
+        self.check_service_units("configuration_archive")

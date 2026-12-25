@@ -1,7 +1,13 @@
-// Included in the archive's private namespace after the settings codec.
+#include "configuration_archive_internal.h"
+#include <ArduinoJson.h>
+#include <LittleFS.h>
+#include <algorithm>
+
+namespace archive_detail
+{
 // The pending journal is published before any live rename. Removing it is
 // the commit point; while it exists the staging tree must never be purged.
-static bool prepare_restore(const std::vector<String> &media,
+bool prepare_restore(const std::vector<String> &media,
                             const ControlPanelConfiguration &previous, bool settings)
 {
     String snapshot;
@@ -51,7 +57,7 @@ static bool prepare_restore(const std::vector<String> &media,
     return LittleFS.rename(kRestoreDraft, kRestoreJournal);
 }
 
-static bool install_media(const std::vector<String> &media)
+bool install_media(const std::vector<String> &media)
 {
     for (size_t i = 0; i < media.size(); ++i)
     {
@@ -78,7 +84,7 @@ static bool install_media(const std::vector<String> &media)
     return true;
 }
 
-static bool rollback_restore(ControlPanelEventSink &events, bool restore_settings)
+bool rollback_restore(ControlPanelEventSink &events, bool restore_settings)
 {
     File file = LittleFS.open(kRestoreJournal, "r");
     JsonDocument journal;
@@ -121,3 +127,5 @@ static bool rollback_restore(ControlPanelEventSink &events, bool restore_setting
     }
     return LittleFS.remove(kRestoreJournal);
 }
+
+} // namespace archive_detail

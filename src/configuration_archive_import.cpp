@@ -1,117 +1,10 @@
-#ifdef MACLOCK_LOCAL
-#include "host_compat.h"
-#endif
+#include "configuration_archive_state.h"
+#include "project_file.h"
+#include "update_transaction.h"
+#include "sound_selector.h"
+#include <algorithm>
 
-#ifdef MACLOCK_CONFIGURATION_ARCHIVE_COMBINED_SOURCE
-struct ConfigurationArchive::State
-{
-    ControlPanelEventSink *events = nullptr;
-    ArchiveUpload<ControlPanelEventSink, RestoreParser> upload;
-    bool blocked_by_update = false;
-};
-
-void ConfigurationArchive::begin(
-    ControlPanelEventSink &events)
-{
-    if (!state_)
-        state_ = new State();
-    cancelUpload();
-    state_->events = &events;
-}
-
-void ConfigurationArchive::sendExport(WebServer &server)
-{
-    if (!state_ || !state_->events)
-    {
-        std::vector<String> warnings;
-        send_result(
-            server, false,
-            "Control service is unavailable",
-            warnings, false, 503);
-        return;
-    }
-
-    if (!state_->events->beginControlPanelNetworkTransfer())
-    {
-        std::vector<String> warnings;
-        send_result(server, false, "Transfer busy - try again", warnings, false, 503);
-        return;
-    }
-    TransferSlices slices(server, *state_->events);
-    std::vector<ExportEntry> entries;
-    String error;
-    if (!build_export_entries(
-            *state_->events, slices, entries, error))
-    {
-        state_->events->endControlPanelNetworkTransfer();
-        std::vector<String> warnings;
-        send_result(
-            server, false, error.c_str(),
-            warnings, false, 500);
-        return;
-    }
-
-    char timestamp[24] = {};
-    const time_t now = time(nullptr);
-    struct tm local_time = {};
-#ifdef MACLOCK_LOCAL
-    if (maclock_localtime(now, local_time))
-#else
-    if (localtime_r(&now, &local_time))
-#endif
-    {
-        strftime(
-            timestamp, sizeof(timestamp),
-            "%Y-%m-%d_%H-%M-%S", &local_time);
-    }
-    const String filename =
-        String("attachment; filename=\"maclock-backup-") +
-        (timestamp[0] ? timestamp : "unknown-time") +
-        ".zip\"";
-
-    server.sendHeader("Cache-Control", "no-store");
-    server.sendHeader(
-        "Content-Disposition", filename);
-    // Stored ZIP32: one local header, central header and two names per file.
-    uint64_t length = 22;
-    for (const auto &entry : entries)
-        length += 76ULL + 2 * entry.archive_name.length() + entry.size;
-    if (length >= UINT32_MAX)
-    {
-        state_->events->endControlPanelNetworkTransfer();
-        server.send(500, "text/plain", "Backup exceeds ZIP32 limit");
-        return;
-    }
-    server.setContentLength(static_cast<size_t>(length));
-    server.send(200, "application/zip", "");
-    if (!stream_zip(slices, entries))
-    {
-#ifndef MACLOCK_LOCAL
-        server.client().stop(); // never mark a truncated ZIP complete
-#endif
-    }
-    state_->events->endControlPanelNetworkTransfer();
-}
-
-bool ConfigurationArchive::recoveryPending()
-{
-    return LittleFS.exists(kRestoreJournal);
-}
-
-bool ConfigurationArchive::recover(ControlPanelEventSink &events)
-{
-    if (recoveryPending() && !rollback_restore(events, true))
-        return false;
-    remove_tree(kRestoreRoot);
-    return true;
-}
-
-void ConfigurationArchive::cancelUpload()
-{
-    if (!state_) return;
-    state_->blocked_by_update = false;
-    state_->upload.cancel();
-}
+using namespace archive_detail;
 
 void ConfigurationArchive::receiveUpload(WebServer &server, bool preview)
 {
@@ -294,4 +187,3 @@ void ConfigurationArchive::finishUpload(WebServer &server)
                                               : "Backup restored",
                 warnings, network_changed, 200);
 }
-#endif

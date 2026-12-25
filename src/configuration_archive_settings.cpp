@@ -1,4 +1,12 @@
-#ifdef MACLOCK_CONFIGURATION_ARCHIVE_COMBINED_SOURCE
+#include "configuration_archive_internal.h"
+#include <ArduinoJson.h>
+#include "audio_volume.h"
+#include "brightness.h"
+#include "maclock_version.h"
+#include "sound_selector.h"
+
+namespace archive_detail
+{
 template <typename T>
 static bool read_json_uint(
     JsonVariantConst value, uint32_t minimum,
@@ -45,7 +53,7 @@ static bool read_json_text(
     return true;
 }
 
-static void serialize_configuration(
+void serialize_configuration(
     const ControlPanelConfiguration &configuration,
     String &json)
 {
@@ -193,7 +201,7 @@ static void serialize_configuration(
     serializeJsonPretty(document, json);
 }
 
-static bool deserialize_configuration(
+bool deserialize_configuration(
     const String &json,
     ControlPanelConfiguration &configuration,
     String &error)
@@ -592,4 +600,5 @@ invalid_alarms:
     error = "The backup contains invalid alarm settings";
     return false;
 }
-#endif
+
+} // namespace archive_detail

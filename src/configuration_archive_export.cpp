@@ -1,60 +1,16 @@
-#ifdef MACLOCK_CONFIGURATION_ARCHIVE_COMBINED_SOURCE
-struct ExportEntry
-{
-    String archive_name;
-    String source_path;
-    String content;
-    uint32_t size = 0;
-    uint32_t crc = 0;
-    uint32_t local_offset = 0;
-    bool memory = false;
-};
+#include "configuration_archive_state.h"
+#include "transfer_slices.h"
+#include "runtime_metrics.h"
+#include <algorithm>
+#include <time.h>
+#ifdef MACLOCK_LOCAL
+#include "host_compat.h"
+#endif
 
-static bool calculate_file_crc(
-    ExportEntry &entry, String &error, TransferSlices *slices = nullptr)
-{
-    runtime_metrics::Scope profile(runtime_metrics::Metric::ArchiveCrc);
-    fs::File file =
-        LittleFS.open(entry.source_path.c_str(), "r");
-    if (!file || file.isDirectory() ||
-        file.size() > UINT32_MAX)
-    {
-        file.close();
-        error = String("Could not read ") +
-                entry.source_path;
-        return false;
-    }
-    entry.size = static_cast<uint32_t>(file.size());
-    uint8_t buffer[kIoBufferSize];
-    uint32_t crc = 0xFFFFFFFFUL;
-    uint32_t remaining = entry.size;
-    while (remaining)
-    {
-        const size_t requested =
-            std::min<size_t>(
-                sizeof(buffer), remaining);
-        const size_t count =
-            file.read(buffer, requested);
-        if (count == 0)
-        {
-            file.close();
-            error = String("Could not read ") +
-                    entry.source_path;
-            return false;
-        }
-        if (slices && !slices->checkpoint())
-        {
-            error = "Backup client disconnected";
-            return false;
-        }
-        crc = crc32_update(crc, buffer, count);
-        remaining -= count;
-    }
-    file.close();
-    entry.crc = crc ^ 0xFFFFFFFFUL;
-    return true;
-}
+using namespace archive_detail;
 
+namespace
+{
 static bool build_export_entries(
     ControlPanelEventSink &events, TransferSlices &slices,
     std::vector<ExportEntry> &entries,
@@ -228,5 +184,78 @@ static bool stream_zip(
     write_u32(end + 16, central_offset);
     return write(end, sizeof(end));
 }
+} // namespace
 
+void ConfigurationArchive::sendExport(WebServer &server)
+{
+    if (!state_ || !state_->events)
+    {
+        std::vector<String> warnings;
+        send_result(
+            server, false,
+            "Control service is unavailable",
+            warnings, false, 503);
+        return;
+    }
+
+    if (!state_->events->beginControlPanelNetworkTransfer())
+    {
+        std::vector<String> warnings;
+        send_result(server, false, "Transfer busy - try again", warnings, false, 503);
+        return;
+    }
+    TransferSlices slices(server, *state_->events);
+    std::vector<ExportEntry> entries;
+    String error;
+    if (!build_export_entries(
+            *state_->events, slices, entries, error))
+    {
+        state_->events->endControlPanelNetworkTransfer();
+        std::vector<String> warnings;
+        send_result(
+            server, false, error.c_str(),
+            warnings, false, 500);
+        return;
+    }
+
+    char timestamp[24] = {};
+    const time_t now = time(nullptr);
+    struct tm local_time = {};
+#ifdef MACLOCK_LOCAL
+    if (maclock_localtime(now, local_time))
+#else
+    if (localtime_r(&now, &local_time))
 #endif
+    {
+        strftime(
+            timestamp, sizeof(timestamp),
+            "%Y-%m-%d_%H-%M-%S", &local_time);
+    }
+    const String filename =
+        String("attachment; filename=\"maclock-backup-") +
+        (timestamp[0] ? timestamp : "unknown-time") +
+        ".zip\"";
+
+    server.sendHeader("Cache-Control", "no-store");
+    server.sendHeader(
+        "Content-Disposition", filename);
+    // Stored ZIP32: one local header, central header and two names per file.
+    uint64_t length = 22;
+    for (const auto &entry : entries)
+        length += 76ULL + 2 * entry.archive_name.length() + entry.size;
+    if (length >= UINT32_MAX)
+    {
+        state_->events->endControlPanelNetworkTransfer();
+        server.send(500, "text/plain", "Backup exceeds ZIP32 limit");
+        return;
+    }
+    server.setContentLength(static_cast<size_t>(length));
+    server.send(200, "application/zip", "");
+    if (!stream_zip(slices, entries))
+    {
+#ifndef MACLOCK_LOCAL
+        server.client().stop(); // never mark a truncated ZIP complete
+#endif
+    }
+    state_->events->endControlPanelNetworkTransfer();
+}

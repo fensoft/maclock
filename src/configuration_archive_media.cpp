@@ -1,5 +1,9 @@
-#ifdef MACLOCK_CONFIGURATION_ARCHIVE_COMBINED_SOURCE
-static void collect_files(
+#include "configuration_archive_internal.h"
+#include <LittleFS.h>
+
+namespace archive_detail
+{
+void collect_files(
     const char *path, std::vector<String> &files)
 {
     fs::File directory = LittleFS.open(path, "r");
@@ -29,7 +33,7 @@ static void collect_files(
     directory.close();
 }
 
-static void remove_tree(const char *path)
+void remove_tree(const char *path)
 {
     fs::File entry = LittleFS.open(path, "r");
     if (!entry)
@@ -57,7 +61,7 @@ static void remove_tree(const char *path)
     LittleFS.rmdir(path);
 }
 
-static void collect_root_floppies(
+void collect_root_floppies(
     std::vector<String> &files)
 {
     fs::File root = LittleFS.open("/", "r");
@@ -83,14 +87,14 @@ static void collect_root_floppies(
 
 // Staging and rollback files are flat, indexed by validated archive order.
 // Never use a client-supplied path inside the transaction directory.
-static String transaction_file(const char *prefix, size_t index)
+String transaction_file(const char *prefix, size_t index)
 {
     return String(kRestoreRoot) + "/" + prefix + String(static_cast<unsigned>(index));
 }
 
 // Preview and journal preparation must agree on what can be replaced.
 // Check again when preparing the journal: a preview reserves nothing.
-static bool restore_file_target(const String &path, bool &exists)
+bool restore_file_target(const String &path, bool &exists)
 {
     if (!path.length())
         return false;
@@ -101,7 +105,7 @@ static bool restore_file_target(const String &path, bool &exists)
     return file && !file.isDirectory();
 }
 
-static String restore_destination(const String &name)
+String restore_destination(const String &name)
 {
     if (name.length() >= 160 || name.length() != strlen(name.c_str()) ||
         !valid_relative_path(name.c_str()))
@@ -120,4 +124,5 @@ static String restore_destination(const String &name)
         return String("/") + name;
     return {};
 }
-#endif
+
+} // namespace archive_detail
