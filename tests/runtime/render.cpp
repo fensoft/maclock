@@ -24,4 +24,7 @@ int main()
     assert(face_render::changed(rotation, 0));
     assert(!face_render::changed(rotation, 0));
     assert(face_render::changed(rotation, 1));
+    assert(!face_render::holdPhoto(15, 23, 55));
+    assert(face_render::holdPhoto(16, 0xfffffff0u, 32));
+    assert(!face_render::holdPhoto(16, 32, 32));
 }

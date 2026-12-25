@@ -1,4 +1,5 @@
 #pragma once
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -11,6 +12,11 @@ bool changed(T &previous, T next)
         return false;
     previous = next;
     return true;
+}
+
+constexpr bool holdPhoto(unsigned phase, uint32_t now, uint32_t due)
+{
+    return phase >= 16 && static_cast<int32_t>(now - due) < 0;
 }
 
 constexpr unsigned frameMs(bool secondsHand, bool continuous)

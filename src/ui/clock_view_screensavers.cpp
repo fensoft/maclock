@@ -90,6 +90,11 @@ static unsigned long screensaver_frame_interval(
 {
     switch (mode)
     {
+    // These simulations only change every fourth/second 60 ms tick.
+    case ScreensaverMode::Life:
+        return 240;
+    case ScreensaverMode::Maze:
+        return 120;
     case ScreensaverMode::BouncingMac:
         return 45;
     case ScreensaverMode::MatrixRain:

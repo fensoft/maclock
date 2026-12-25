@@ -606,6 +606,7 @@ bool ClockView::activateExtendedScreensaver(
         return false;
     if (reset)
     {
+        screensaver_last_move_ms = 0;
         screensaver_extended_frame = 0;
         memset(screensaver_state, 0, sizeof(screensaver_state));
         seed_particles(*this, 64);
@@ -628,14 +629,20 @@ bool ClockView::updateExtendedScreensaver(
         !screensaver_canvas)
         return false;
     const unsigned long now_ms = millis();
+    if (screensaver_active_mode == ScreensaverMode::PhotoSlideshow &&
+        face_render::holdPhoto(screensaver_photo_transition, now_ms, screensaver_photo_due_ms))
+        return true;
     const unsigned long frame_interval =
         screensaver_frame_interval(screensaver_active_mode);
     if (screensaver_last_move_ms &&
         now_ms - screensaver_last_move_ms < frame_interval)
         return true;
     screensaver_last_move_ms = now_ms;
-    const uint32_t frame = screensaver_extended_frame++;
-    clear_canvas(*this);
+    const uint32_t frame = screensaver_extended_frame;
+    // Keep simulation time in the original 60 ms units.
+    screensaver_extended_frame += frame_interval / 60;
+    if (screensaver_active_mode != ScreensaverMode::PhotoSlideshow)
+        clear_canvas(*this);
 
     bool updated = false;
     switch (screensaver_active_mode)
