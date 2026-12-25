@@ -153,7 +153,7 @@ and device-address assumptions when changing any peripheral.
 - The `InputService` task runs on core 1 every 20 ms and publishes floppy state plus
   alarm, clock, and touch rising edges.
 - The `AudioService` task runs on core 0 and advances the normal-mode MP3
-  decoder. Its instance lock protects playback and completion state.
+  decoder. It exclusively owns playback objects; the UI exchanges commands and completion edges through a short critical section.
 - Worker handoffs require acknowledgement before switching owners. Preserve the
   network-transfer depth and idle checkpoints outside critical sections.
 - Mini vMac uses the render event group, `Crit`, `DisplayLock` and

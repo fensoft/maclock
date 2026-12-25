@@ -1,6 +1,7 @@
 #pragma once
 
 #include "worker_handoff.h"
+#include "audio_mailbox.h"
 
 #include <AudioFileSourceLittleFS.h>
 #ifndef MACLOCK_LOCAL
@@ -36,7 +37,8 @@ public:
 private:
     static void taskEntry(void *context);
     void runTask();
-    void deletePlaybackLocked();
+    void deletePlayback();
+    bool startPlayback(const char *path, uint8_t volume, bool preload_to_memory);
 
     DisplayService &display_;
 #ifndef MACLOCK_LOCAL
@@ -46,9 +48,7 @@ private:
 #endif
     uint8_t *preloaded_data_ = nullptr;
     AudioGeneratorMP3 *decoder_ = nullptr;
-    bool finished_ = false;
-    portMUX_TYPE finished_mux_ = portMUX_INITIALIZER_UNLOCKED;
-    SemaphoreHandle_t lock_ = nullptr;
+    AudioMailbox commands_;
     WorkerHandoff handoff_;
     TaskHandle_t task_handle_ = nullptr;
 };

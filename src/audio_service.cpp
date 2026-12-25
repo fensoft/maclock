@@ -24,21 +24,17 @@ AudioService::AudioService(DisplayService &display)
 
 void AudioService::begin()
 {
-    if (!lock_)
-        lock_ = xSemaphoreCreateMutex();
     bind_audio_preview(*this);
 }
 
 bool AudioService::startTask()
 {
-    if (!lock_)
-        return false;
     if (task_handle_)
         return true;
     return xTaskCreatePinnedToCore(
                taskEntry,
                "audio_task",
-               4096,
+               6144,
                this,
                2,
                &task_handle_,
@@ -47,6 +43,7 @@ bool AudioService::startTask()
 
 bool AudioService::suspendTask()
 {
+    stop();
     return handoff_.pause(task_handle_ != nullptr);
 }
 
@@ -55,7 +52,7 @@ void AudioService::resumeTask()
     handoff_.resume();
 }
 
-void AudioService::deletePlaybackLocked()
+void AudioService::deletePlayback()
 {
     const es8311_handle_t codec = display_.codec();
     if (codec)
@@ -82,30 +79,27 @@ void AudioService::deletePlaybackLocked()
 
 void AudioService::stop()
 {
-    if (lock_)
-        xSemaphoreTake(lock_, portMAX_DELAY);
-    deletePlaybackLocked();
-    portENTER_CRITICAL(&finished_mux_);
-    finished_ = false;
-    portEXIT_CRITICAL(&finished_mux_);
-    if (lock_)
-        xSemaphoreGive(lock_);
+    commands_.stop();
 }
 
-bool AudioService::play(
-    const char *path, uint8_t volume,
-    bool preload_to_memory)
+bool AudioService::play(const char *path, uint8_t volume, bool preload_to_memory)
+{
+    // Acceptance is immediate. Even a failed open publishes a completion
+    // edge so boot screens never wait for the timeout on a missing file.
+    return task_handle_ && !handoff_.requested() && display_.audioOutput() &&
+           commands_.play(path, volume, preload_to_memory);
+}
+
+bool AudioService::startPlayback(const char *path, uint8_t volume, bool preload_to_memory)
 {
     AudioOutputI2S *audio_output = display_.audioOutput();
-    if (!path || !audio_output || !task_handle_ || !lock_ || handoff_.requested())
-        return false;
-
-    if (lock_)
-        xSemaphoreTake(lock_, portMAX_DELAY);
-    deletePlaybackLocked();
+    if (!audio_output) return false;
     const es8311_handle_t codec = display_.codec();
     if (codec)
+    {
+        es8311_voice_mute(codec, true);
         es8311_voice_volume_set(codec, 0, nullptr);
+    }
     audio_output->SetGain(1.0f);
     display_.prepareAudioPlayback();
 
@@ -143,7 +137,7 @@ bool AudioService::play(
         file_ && decoder_ &&
         decoder_->begin(file_, audio_output);
     if (!started)
-        deletePlaybackLocked();
+        deletePlayback();
     else if (codec)
     {
         // AudioOutputI2S::begin() preloads DMA with silence. Keep the
@@ -155,45 +149,22 @@ bool AudioService::play(
             codec, audio_volume_codec_level(volume), nullptr);
     }
 
-    portENTER_CRITICAL(&finished_mux_);
-    finished_ = false;
-    portEXIT_CRITICAL(&finished_mux_);
-    if (lock_)
-        xSemaphoreGive(lock_);
     return started;
 }
 
 void AudioService::setVolume(uint8_t volume)
 {
-    if (lock_)
-        xSemaphoreTake(lock_, portMAX_DELAY);
-    const es8311_handle_t codec = display_.codec();
-    if (codec && decoder_ && decoder_->isRunning())
-    {
-        es8311_voice_volume_set(
-            codec, audio_volume_codec_level(volume), nullptr);
-    }
-    if (lock_)
-        xSemaphoreGive(lock_);
+    commands_.setVolume(volume);
 }
 
 bool AudioService::takeFinished()
 {
-    portENTER_CRITICAL(&finished_mux_);
-    const bool finished = finished_;
-    finished_ = false;
-    portEXIT_CRITICAL(&finished_mux_);
-    return finished;
+    return commands_.takeFinished();
 }
 
 bool AudioService::running()
 {
-    if (lock_)
-        xSemaphoreTake(lock_, portMAX_DELAY);
-    const bool is_running = decoder_ && decoder_->isRunning();
-    if (lock_)
-        xSemaphoreGive(lock_);
-    return is_running;
+    return commands_.running();
 }
 
 void AudioService::taskEntry(void *context)
@@ -203,17 +174,31 @@ void AudioService::taskEntry(void *context)
 
 void AudioService::runTask()
 {
+    uint32_t generation = 0;
     for (;;)
     {
-        if (handoff_.acknowledge())
+        if (handoff_.requested())
         {
+            // Release LittleFS and I2S before advertising exclusive access.
+            if (decoder_) deletePlayback();
+            handoff_.acknowledge();
             vTaskDelay(1);
             continue;
         }
         runtime_metrics::sampleStack(runtime_metrics::Task::Audio);
         bool is_running = false;
-        if (lock_)
-            xSemaphoreTake(lock_, portMAX_DELAY);
+        const auto command = commands_.take();
+        if (command.replace)
+        {
+            generation = command.generation;
+            if (decoder_) deletePlayback();
+            if (command.play && !startPlayback(command.path, command.volume, command.preload))
+                commands_.complete(generation);
+        }
+        else if (command.adjust && decoder_ && display_.codec())
+        {
+            es8311_voice_volume_set(display_.codec(), audio_volume_codec_level(command.volume), nullptr);
+        }
         if (decoder_ && decoder_->isRunning())
         {
             is_running = true;
@@ -237,18 +222,11 @@ void AudioService::runTask()
                     // loading sample can be clipped.
                     vTaskDelay(pdMS_TO_TICKS(75));
                 }
-                const es8311_handle_t codec = display_.codec();
-                if (codec)
-                    es8311_voice_mute(codec, true);
-                decoder_->stop();
+                deletePlayback();
                 is_running = false;
-                portENTER_CRITICAL(&finished_mux_);
-                finished_ = true;
-                portEXIT_CRITICAL(&finished_mux_);
+                commands_.complete(generation);
             }
         }
-        if (lock_)
-            xSemaphoreGive(lock_);
 #ifdef MACLOCK_LOCAL
         // LocalAudioOutput blocks when its ring is full, so active desktop
         // decoding needs no timer wait. Even a nominal zero-duration Windows
