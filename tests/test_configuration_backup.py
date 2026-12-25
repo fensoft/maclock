@@ -573,6 +573,32 @@ class BackupTests(unittest.TestCase):
                     time.sleep(0.04)
                 self.assertEqual((actual["currentId"], actual["pendingId"]), ("b", ""))
 
+                def wait_for(**fields):
+                    for _ in range(60):
+                        actual = status()
+                        if all(actual[key] == value for key, value in fields.items()):
+                            return
+                        time.sleep(0.04)
+                    self.fail(f"Expected {fields}, got {actual}")
+
+                def beacon(identifier, timeout):
+                    body = json.dumps(dict(id=identifier, message="test", timeout=timeout)).encode()
+                    return publish("beacon/set", body)
+
+                client.sendall(publish("notification/dismiss", b"1"))
+                wait_for(currentId="", lastId="b", lastResult="dismissed")
+                for invalid in (0, 3601):
+                    client.sendall(beacon(f"invalid-{invalid}", invalid))
+                    wait_for(lastId=f"invalid-{invalid}", lastResult="rejected", currentId="")
+                # A rejected ID must be retryable. An unrelated error must not
+                # erase the last completed notification's duplicate guard.
+                client.sendall(two + beacon("invalid-3601", 3600))
+                wait_for(currentId="invalid-3601", pendingId="")
+                three = publish("notification/set", b'{"id":"c","message":"third"}')
+                client.sendall(one + three + three)
+                wait_for(currentId="invalid-3601", pendingId="c", lastId="a",
+                         lastResult="superseded")
+
     def upload_file(self, route, name, data, status=200):
         body = (f'--fixture\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
                 'Content-Type: application/octet-stream\r\n\r\n').encode()

@@ -13,5 +13,7 @@ Discovery and availability may be retained. The transport buffers up to eight
 incoming frames and reports rejected frames in `mqtt.droppedInbound` in
 `/api/status`. Display policy remains one current message and one pending;
 a newer pending message supersedes the older one. Duplicate IDs for the
-current, pending or most recently completed message are ignored. Beacon
+current, pending or most recently completed message are ignored. A malformed
+message does not consume its ID: correct it and resend with the same ID. A
+rejection does not erase the last completed ID. Beacon
 timeouts (1–3600 seconds) pause when an alert hides the notification.

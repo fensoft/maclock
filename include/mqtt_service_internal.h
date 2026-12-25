@@ -20,6 +20,8 @@ struct MqttService::State
     char password[kMqttPasswordMaxLength + 1] = "";
     MqttMessage current;
     MqttMessage pending;
+    // Diagnostics also record malformed commands; they are not delivery history.
+    char last_completed_id[kMqttMessageIdMaxLength + 1] = "";
     bool has_current = false;
     bool has_pending = false;
     bool current_visible = false;

@@ -6,7 +6,8 @@ bool duplicate_id(
 {
     return (state.has_current && !strcmp(state.current.id, id)) ||
            (state.has_pending && !strcmp(state.pending.id, id)) ||
-           (state.snapshot.last_id[0] &&
+           (state.last_completed_id[0] && !strcmp(state.last_completed_id, id)) ||
+           (!strcmp(state.snapshot.last_result, "superseded") &&
             !strcmp(state.snapshot.last_id, id));
 }
 
@@ -119,6 +120,7 @@ void finish_current(MqttService::State &state, const char *result)
         return;
     if (state.current_visible && state.events)
         state.events->hideMqttMessage();
+    copy_text(state.last_completed_id, state.current.id);
     set_last(state, state.current.id, result);
     state.has_current = false;
     state.current_visible = false;
