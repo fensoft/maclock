@@ -766,7 +766,7 @@ static void InitEditorUi(AlarmService &owner, lv_obj_t *screen)
         sound_page,
         "/quack.mp3",
         audio_volume_from_index(kDefaultAudioVolumeIndex),
-        SoundChanged,
+        *model.events, SoundChanged,
         &owner);
 
     lv_obj_t *volume_page = model.editor.pages[ALARM_PAGE_VOLUME];

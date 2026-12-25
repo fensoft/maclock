@@ -71,3 +71,8 @@ class UiSources(unittest.TestCase):
             ["src/ui/*.cpp", "src/ui/view_actions.h", "src/maclock_app.cpp",
              "include/ui/view_context.h", "desktop/src/visual_fixtures.h"],
             ["UiContext::current()", "UiContext *bound_", "ui_.bind()"])
+
+    def test_preview_contexts(self):
+        self.check_contexts(
+            ["src/audio_service.cpp", "src/sound_selector.cpp", "include/sound_selector.h"],
+            ["g_preview_audio", "g_preview_callback", "setPreviewCallback"])

@@ -1,4 +1,5 @@
 #include "sound_selector.h"
+#include "app_event_sink.h"
 #include "audio_volume.h"
 #include "localization.h"
 #include "selector_list_style.h"
@@ -17,7 +18,6 @@ static char g_paths[SOUND_SELECTOR_MAX_FILES]
                    [SOUND_SELECTOR_PATH_MAX] = {};
 static size_t g_path_count = 0;
 static bool g_scanned = false;
-static SoundSelectorPreviewCallback g_preview_callback = nullptr;
 static constexpr lv_coord_t kSelectorHeight = 124;
 static constexpr lv_coord_t kListWidth = 184;
 static constexpr lv_coord_t kPlayWidth = 68;
@@ -186,12 +186,12 @@ static void play_event(lv_event_t *event)
 {
     SoundSelector *selector =
         (SoundSelector *)lv_event_get_user_data(event);
-    if (!selector || !g_preview_callback ||
+    if (!selector || !selector->preview ||
         selector->selected >= g_path_count)
     {
         return;
     }
-    g_preview_callback(
+    selector->preview->previewSound(
         g_paths[selector->selected],
         selector->preview_volume);
 }
@@ -305,16 +305,11 @@ void SoundSelector::scan()
         (unsigned)g_path_count);
 }
 
-void SoundSelector::setPreviewCallback(
-    SoundSelectorPreviewCallback callback)
-{
-    g_preview_callback = callback;
-}
-
 void SoundSelector::begin(
     lv_obj_t *parent,
     const char *selected_path,
     uint8_t preview_volume,
+    SoundPreviewSink &preview_sink,
     SoundSelectorChangedCallback changed_callback,
     void *user_data)
 {
@@ -324,7 +319,8 @@ void SoundSelector::begin(
     if (!g_scanned)
         scan();
 
-    memset(selector, 0, sizeof(*selector));
+    *selector = SoundSelector{};
+    selector->preview = &preview_sink;
     selector->preview_volume =
         normalize_preview_volume(preview_volume);
     selector->changed_callback = changed_callback;
@@ -411,8 +407,7 @@ void SoundSelector::reload(const char *selected_path)
     const uint8_t saved_volume = preview_volume;
     const SoundSelectorChangedCallback saved_changed_callback =
         changed_callback;
-    const SoundSelectorPreviewCallback saved_preview_callback =
-        g_preview_callback;
+    SoundPreviewSink &saved_preview = *preview;
     void *const saved_user_data = user_data;
 
     if (list)
@@ -423,9 +418,8 @@ void SoundSelector::reload(const char *selected_path)
         lv_obj_delete(volume_button);
 
     scan();
-    g_preview_callback = saved_preview_callback;
     begin(
-        parent, selected_path, saved_volume,
+        parent, selected_path, saved_volume, saved_preview,
         saved_changed_callback, saved_user_data);
 }
 

@@ -10,15 +10,12 @@ static constexpr size_t SOUND_SELECTOR_PATH_MAX = 96;
 
 using SoundSelectorChangedCallback =
     void (*)(const char *path, void *user_data);
-using SoundSelectorPreviewCallback =
-    bool (*)(const char *path, uint8_t volume);
+class SoundPreviewSink;
 
 class SoundSelector
 {
 public:
     static void scan();
-    static void setPreviewCallback(
-        SoundSelectorPreviewCallback callback);
     // Stock files can be temporarily absent during an asset refresh.
     static bool isStockPath(const char *path);
     static const char *preferencePath(const char *path, const char *fallback_path);
@@ -32,6 +29,7 @@ public:
         lv_obj_t *parent,
         const char *selected_path,
         uint8_t preview_volume,
+        SoundPreviewSink &preview,
         SoundSelectorChangedCallback changed_callback,
         void *user_data);
     void setPath(const char *path);
@@ -51,6 +49,7 @@ public:
     char preview_volume_text[5] = {};
     size_t selected = 0;
     uint8_t preview_volume = 0;
+    SoundPreviewSink *preview = nullptr;
     SoundSelectorChangedCallback changed_callback = nullptr;
     void *user_data = nullptr;
 };

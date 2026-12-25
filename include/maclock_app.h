@@ -48,6 +48,7 @@ public:
     void snoozeActiveAlarm() override;
     void dismissActiveAlarm() override;
     void dismissTimer() override;
+    void previewSound(const char *path, uint8_t volume) override { audio_service_.play(path, volume); }
 
     ControlPanelSnapshot controlPanelSnapshot() override;
     ControlPanelConfiguration

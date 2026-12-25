@@ -4,7 +4,14 @@
 
 #include "app_types.h"
 
-class AppEventSink
+class SoundPreviewSink
+{
+public:
+    virtual ~SoundPreviewSink() = default;
+    virtual void previewSound(const char *path, uint8_t volume) = 0;
+};
+
+class AppEventSink : public SoundPreviewSink
 {
 public:
     virtual ~AppEventSink() = default;

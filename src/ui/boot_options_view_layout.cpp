@@ -659,7 +659,7 @@ void BootOptionsView::init(lv_obj_t *screen)
         chime_sound_page,
         ctx.chime_sound_path,
         audio_volume_from_index(ctx.settings.chime.volume),
-        chime_sound_changed,
+        ctx.app, chime_sound_changed,
         &ctx);
 
     lv_obj_t *chime_volume_page =

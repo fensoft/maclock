@@ -21,7 +21,6 @@ class AudioService
 public:
     explicit AudioService(DisplayService &display);
 
-    void begin();
     bool startTask();
     bool suspendTask();
     void resumeTask();
@@ -52,6 +51,3 @@ private:
     WorkerHandoff handoff_;
     TaskHandle_t task_handle_ = nullptr;
 };
-
-void bind_audio_preview(AudioService &audio);
-bool audio_preview_play(const char *path, uint8_t volume);

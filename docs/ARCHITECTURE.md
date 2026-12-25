@@ -171,7 +171,8 @@ Application code is divided by ownership:
   `DateTimeEditor`, `AlarmView`, `TimerView`, `DiagnosticsView`,
   `WifiSetupView`, and `CalibrationView` own UI state.
 - `SoundSelector` is a reusable stateful widget shared by alarm and chime
-  configuration.
+  configuration. Each selector retains its own preview sink across reloads;
+  audio is dispatched through the owning application, not a global callback.
 
 The 18 top-level UI sources compile independently under PlatformIO and CMake.
 Each `MaclockApp` owns its `UiContext` (see `include/ui/`). Members use their

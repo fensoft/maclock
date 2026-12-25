@@ -15,7 +15,6 @@
 
 namespace
 {
-AudioService *g_preview_audio = nullptr;
 #ifndef MACLOCK_LOCAL
 SoundCache effects;
 #endif
@@ -24,11 +23,6 @@ SoundCache effects;
 AudioService::AudioService(DisplayService &display)
     : display_(display)
 {
-}
-
-void AudioService::begin()
-{
-    bind_audio_preview(*this);
 }
 
 bool AudioService::startTask()
@@ -247,15 +241,4 @@ void AudioService::runTask()
         vTaskDelay(pdMS_TO_TICKS(is_running ? 1 : 10));
 #endif
     }
-}
-
-void bind_audio_preview(AudioService &audio)
-{
-    g_preview_audio = &audio;
-}
-
-bool audio_preview_play(const char *path, uint8_t volume)
-{
-    return g_preview_audio &&
-           g_preview_audio->play(path, volume);
 }

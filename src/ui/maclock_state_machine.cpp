@@ -12,7 +12,6 @@ void MaclockApp::begin()
         settings_.boot_floppy_emulator);
     localization_set_language(settings_.language);
     this->dateTimeEditor().setDateFormat(settings_.date_format);
-    this->audio().begin();
     this->alarms().begin(this->settingsStore().preferences());
     this->wifi().begin(this->settingsStore().preferences());
     this->mqtt().begin(this->settingsStore().preferences(), *this);
@@ -96,7 +95,6 @@ void MaclockApp::begin()
     }
 
     this->display().beginCodec();
-    SoundSelector::setPreviewCallback(audio_preview_play);
     this->display().beginLvgl();
     this->display().beginLvglInput();
     this->display().registerLittleFs();

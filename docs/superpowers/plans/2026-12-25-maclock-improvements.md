@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 69/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 70/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**1 partial**, **22 board-dependent**, **1 Windows cross-check**.
+**22 board-dependent** and **1 Windows cross-check** remain.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -24,7 +24,7 @@ The label identifies the next missing evidence; it does not mean the whole featu
 | [OTA](#task-12) and [boot](#task-14) | [163 simulated cuts](../../../tests/ota_power_cut_test.cpp) include activation, rollback and retirement of obsolete stock PNGs. No general file sweep. | Validate the [bridge](../../OTA-BRIDGE.md), two actual app slots, power cuts and free-space reserve on a spare board. |
 | [Runtime](#task-21) and [emulator](#task-19) | [Runtime profiler](../../runtime-profiling.md): isolated macOS smoke test, 11/11 snapshots over 20 s, no restart. [Mocked day](../../../tests/test_profile_runtime.py): 1,441 readings, not an endurance run. | Record 24 h on hardware, input and alarm latency, power draw, [DMA](../../DMA.md) versus synchronous display, PCM and 50 emulator cycles. |
 | [LAN](#task-23) and [weather](#task-22) | Verified HTTPS for geocoding and forecast. [Individual access study](../../local-access.md#individual-access-decision) and locked-route tests. | The five-minute grant still covers the trusted LAN. No individual accounts or gateway were deployed. |
-| [Structure](#task-32) and [delivery](#task-29) | [18 UI units](../../../tests/test_ui_structure.py) compile independently; [view state](../../../include/ui/view_context.h) belongs to the application. | Sound preview ownership and a native Windows build/test run. |
+| [Structure](#task-32) and [delivery](#task-29) | [18 UI units](../../../tests/test_ui_structure.py) compile independently; [view state](../../../include/ui/view_context.h) belongs to the application. | A native Windows build/test run. |
 
 **Local checks at `353918a`:** 26 web tests, five locales, 16 CTest cases, 37 Python cases,
 17 runtime probes, asset audit, macOS simulator, standard and opt-in DMA
@@ -47,7 +47,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
 | [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **2/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **2/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **3/3** |
 | [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **3/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **3/3**<br>[27 — Make visual regressions visible](#task-27) **2/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
-| [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **3/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **4/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **2/3** |
+| [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **3/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **4/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **3/3** |
 
 ## Decision summary
 
@@ -429,7 +429,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 - [x] **Archive, OTA, UI, Wi-Fi and MQTT sources compile separately. Regression tests guard the compilation boundaries.** — [`src/maclock_app.cpp:1108–1125`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/maclock_app.cpp#L1108-L1125) includes 18 UI implementation fragments. [`src/update_service.cpp`](../../../src/update_service.cpp) and archive/MQTT code also use combined sources. Several Wi-Fi files, including [`src/wifi_weather.cpp`](../../../src/wifi_weather.cpp) and [`src/wifi_station_task.cpp`](../../../src/wifi_station_task.cpp), are placeholders while logic lives in [`src/wifi_mode.cpp`](../../../src/wifi_mode.cpp). File count overstates isolation.
 - [x] **AlarmMinute shares a pure scheduling decision between preview and delivery. Project, asset and release policies and the Wi-Fi units are separate.** — First extract pure project validation (25), alarm occurrence policy (11), storage decisions (01/06) and release compatibility (16). Give each one owner and a small header; compile exactly once on both targets. Then move weather parsing and station coordination into their existing units.
-- [ ] **Partial: UI and HTTP callbacks carry their owners. Navigation and draft resumption are tested. Audio preview still needs per-selector ownership.** — Replace active-service globals and state macros incrementally with explicit context passed to callbacks. Split state transitions from view construction only after transition tests cover back, cancel, save and interruption. Keep [`src/main.cpp`](../../../src/main.cpp) thin. Do not combine source reorganization, behavior changes and dependency upgrades in one review.
+- [x] **UI, preview and HTTP callbacks carry their owners. [Navigation tests](../../../tests/navigation_test.cpp) and [LVGL fixtures](../../../desktop/src/visual_fixtures.h) verify back, cancel, save, interrupted drafts and preview ownership after reload.** — Replace active-service globals and state macros incrementally with explicit context passed to callbacks. Split state transitions from view construction only after transition tests cover back, cancel, save and interruption. Keep [`src/main.cpp`](../../../src/main.cpp) thin. Do not combine source reorganization, behavior changes and dependency upgrades in one review.
 
 ## Execution and release gates
 

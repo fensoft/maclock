@@ -7,6 +7,29 @@
 #include <cstdio>
 #include <string>
 
+static bool checkPreviewOwners()
+{
+    struct Probe : SoundPreviewSink
+    {
+        unsigned calls = 0;
+        uint8_t volume = 0;
+        void previewSound(const char *, uint8_t value) override
+        {
+            ++calls;
+            volume = value;
+        }
+    } alarm, chime;
+    SoundSelector first, second;
+    auto *parent = lv_obj_create(lv_screen_active());
+    first.begin(parent, "/quack.mp3", 40, alarm, nullptr, nullptr);
+    second.begin(parent, "/quack.mp3", 80, chime, nullptr, nullptr);
+    first.reload("/quack.mp3");
+    lv_obj_send_event(first.play_button, LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(second.play_button, LV_EVENT_CLICKED, nullptr);
+    lv_obj_delete(parent);
+    return alarm.calls == 1 && alarm.volume == 40 && chime.calls == 1 && chime.volume == 80;
+}
+
 // Drive real LVGL views on the app thread, never the interactive SDL window.
 // Each fixture run gets a private data tree and an empty preferences directory.
 static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const std::string &out,
@@ -180,5 +203,5 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     app.requestState(UiState::AlarmEditor);
     app.tick();
     return editMinute() && click(lv_obj_get_parent(model.editor.save_label)) &&
-           app.alarms().settings(0).minute == 43;
+           app.alarms().settings(0).minute == 43 && checkPreviewOwners();
 }
