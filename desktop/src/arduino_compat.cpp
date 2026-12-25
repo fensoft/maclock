@@ -469,8 +469,9 @@ void ESP32Encoder::localAdd(int64_t delta)
     count_.fetch_add(delta);
 }
 
-void *heap_caps_malloc(size_t size, unsigned)
+void *heap_caps_malloc(size_t size, unsigned caps)
 {
+    if (LocalHeapFailure::reject(caps)) return nullptr;
 #ifdef _WIN32
     return _aligned_malloc(size, alignof(std::max_align_t));
 #else
@@ -479,8 +480,9 @@ void *heap_caps_malloc(size_t size, unsigned)
 }
 
 void *heap_caps_calloc(
-    size_t count, size_t size, unsigned)
+    size_t count, size_t size, unsigned caps)
 {
+    if (LocalHeapFailure::reject(caps)) return nullptr;
 #ifdef _WIN32
     if (size != 0 && count > SIZE_MAX / size)
         return nullptr;
@@ -495,8 +497,9 @@ void *heap_caps_calloc(
 }
 
 void *heap_caps_aligned_alloc(
-    size_t alignment, size_t size, unsigned)
+    size_t alignment, size_t size, unsigned caps)
 {
+    if (LocalHeapFailure::reject(caps)) return nullptr;
 #ifdef _WIN32
     return _aligned_malloc(size, alignment);
 #else

@@ -35,7 +35,7 @@ public:
 
 #ifdef MACLOCK_LOCAL
     bool showLocalManualPage(uint8_t page) override;
-    const BootOptionsView &manualBootView() const { return ui_.boot; }
+    UiContext &localViews() { return ui_; }
 #endif
 
     void begin();

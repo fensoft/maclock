@@ -421,6 +421,16 @@ bool verifyPersistence()
 
 bool testDisplayAndAudio()
 {
+    {
+        LocalHeapFailure failSecond(2, MALLOC_CAP_INTERNAL);
+        void *other = heap_caps_malloc(4, MALLOC_CAP_SPIRAM);
+        void *first = heap_caps_malloc(4, MALLOC_CAP_INTERNAL);
+        void *failed = heap_caps_aligned_alloc(64, 64, MALLOC_CAP_INTERNAL);
+        void *retry = heap_caps_calloc(2, 4, MALLOC_CAP_INTERNAL);
+        const bool ok = other && first && !failed && failSecond.triggered() && retry;
+        for (void *block : {other, first, failed, retry}) heap_caps_free(block);
+        if (!require(ok, "capability-filtered one-shot heap failure")) return false;
+    }
     void *aligned = heap_caps_aligned_alloc(
         64, 257, MALLOC_CAP_DEFAULT);
     if (!require(

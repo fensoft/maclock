@@ -3,6 +3,7 @@
 #include "local_maclock_hal.h"
 #include "maclock_app.h"
 #include "alarm_ui_internal.h"
+#include <esp_heap_caps.h>
 #include <cstdlib>
 #include <cstdio>
 #include <string>
@@ -76,7 +77,7 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
                     return false;
                 if (page == BOOT_OPTIONS_FACE_SETTINGS)
                 {
-                    const auto &boot = app.manualBootView();
+                    const auto &boot = app.localViews().boot;
                     for (auto *label : {boot.flip_speed_label, boot.colon_blink_label,
                                         boot.continuous_seconds_label, boot.regional_seconds_label})
                     {
@@ -93,7 +94,7 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
         }
         // Exercise the real LVGL registrations, including the independent
         // section index stored on each button, after the reference captures.
-        const auto &boot = app.manualBootView();
+        const auto &boot = app.localViews().boot;
         auto click = [](lv_obj_t *button) {
             return button && lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr) == LV_RESULT_OK;
         };
@@ -116,6 +117,33 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     if (!save("loading"))
         return false;
 
+    // Run before the first clock frame, with the real lazy LVGL storage.
+    auto &clock = app.localViews().clock;
+    ClockRenderSnapshot snapshot{};
+    snapshot.current = DateTime(hal.rtcEpoch());
+    auto failAllocation = [&](size_t nth) {
+        LocalHeapFailure fault(nth, MALLOC_CAP_SPIRAM);
+        clock.showCustomFace(snapshot);
+        return fault.triggered() && !clock.custom_loaded && clock.custom_error &&
+               lv_obj_is_valid(clock.custom_error);
+    };
+    for (size_t nth = 1; nth <= 3; ++nth)
+        if (!failAllocation(nth) || clock.custom_texts || clock.custom_images || clock.custom_visibility)
+            return false;
+    if (!save("oom-storage") || !clock.showCustomFace(snapshot) || !clock.custom_loaded ||
+        !save("oom-reference") || !appearance("departure_board", UI_LANGUAGE_ENGLISH))
+        return false;
+    // Each random text layer allocates its own variant table. Earlier tables
+    // must be releasable when a later allocation fails.
+    for (size_t nth = 1; nth <= 10; ++nth)
+        if (!failAllocation(nth)) return false;
+    if (!save("oom-variant") || !clock.showCustomFace(snapshot) || !clock.custom_loaded ||
+        !appearance("macintosh", UI_LANGUAGE_ENGLISH) ||
+        !clock.showCustomFace(snapshot) || !clock.custom_loaded || !save("oom-recovered"))
+        return false;
+
+    // Discard the synthetic sensor snapshot before the normal clock renders.
+    app.clockProjectCommitted("macintosh");
     app.requestState(UiState::Normal);
     app.tick();
     for (const char *face : {"macintosh", "analog", "cassette", "circuit_board",

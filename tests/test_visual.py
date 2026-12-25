@@ -75,6 +75,13 @@ class Visual(unittest.TestCase):
             capture(SIMULATOR, directory, "legacy")
             frames = {p.stem: self.read_frame(p) for p in directory.glob("*.ppm")}
 
+        # Memory failures must render an error, then the same known-good
+        # face must reload in this process without retaining stale layers.
+        for key in ("oom-storage", "oom-variant"):
+            self.assertGreater(len(set(frames[key])), 1)
+            self.assertNotEqual(frames[key], frames["oom-recovered"])
+        self.assertEqual(frames["oom-reference"], frames["oom-recovered"])
+
         def crop(name, x, y, width, height):
             data = frames[name]
             return b"".join(data[i:i + width * 3] for i in range(
