@@ -33,6 +33,7 @@ struct UpdateSnapshot
     bool reboot_required = false;
     uint8_t progress = 0;
     uint16_t changed_assets = 0;
+    uint16_t project_conflicts = 0;
     char current_version[32] = {};
     char asset_version[32] = {};
     char latest_version[32] = {};

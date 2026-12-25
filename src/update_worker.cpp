@@ -67,6 +67,8 @@ bool start_worker(
     state.snapshot.assets_only = action == WorkerAction::RefreshAssets;
     state.snapshot.prompt_pending = false;
     state.snapshot.progress = 0;
+    state.snapshot.changed_assets = 0;
+    state.snapshot.project_conflicts = 0;
     state.snapshot.stage = action == WorkerAction::Install
         ? UpdateStage::DownloadingAssets : UpdateStage::Checking;
     copy_text(state.snapshot.message, sizeof(state.snapshot.message), "Starting update operation");

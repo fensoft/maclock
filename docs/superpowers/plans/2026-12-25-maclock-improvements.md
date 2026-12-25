@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 51/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 52/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**20 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**19 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -41,7 +41,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 
 | Area | Tasks |
 |---|---|
-| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **1/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **1/3**<br>[04 — Restore audio on every archive exit](#task-04) **1/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **3/3** |
+| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **2/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **1/3**<br>[04 — Restore audio on every archive exit](#task-04) **1/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **3/3** |
 | [B. Correct visible behavior](#area-b) | [08 — Fix Continuous Seconds persistence](#task-08) **1/2**<br>[09 — Repair editor duplication](#task-09) **2/2**<br>[10 — Prevent lost autosaves](#task-10) **3/3**<br>[11 — Define and enforce alarm delivery](#task-11) **0/3** |
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **1/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
@@ -118,7 +118,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 - [x] **Full upgrade and standalone refresh now compare the entire synthetic volume after journal replay, including edited siblings and unrelated media.** — Create synthetic old/new release inventories and a volume containing an unchanged obsolete built-in, edited built-in, custom face and loading screen, unknown root file, photos, sounds, ROM and dummy disks 1, 6, 7 and 9. Test full update and refresh separately.
 - [ ] **Partial: Only committed project blobs establish the build baseline. A durable inventory of all successfully installed assets is still missing.** — Remove the root-wide deletion pass first. For durable cleanup, retain the previous successfully installed list of paths and digests. Plan actions as keep, install, conflict or retire. Only retire an old managed file whose current bytes still match its old digest. Never infer ownership from a directory name.
-- [ ] **Partial: Incoming files and obsolete stock PNGs are checked together. The web panel still needs a visible conflict count.** — For an existing conflicting file, preserve the original project and its references; report a conflict or install a separate copy. With no trustworthy previous inventory, adopt identical files, install missing ones, preserve differences. Never silently label an edited file as release-owned. Keep the inventory outside its own cleanup set.
+- [x] **The update panel reports preserved projects in five languages. The serial log names conflicting paths and the planner protects related files.** — For an existing conflicting file, preserve the original project and its references; report a conflict or install a separate copy. With no trustworthy previous inventory, adopt identical files, install missing ones, preserve differences. Never silently label an edited file as release-owned. Keep the inventory outside its own cleanup set.
 - [ ] **Board: Retirement is limited to verified project PNGs. Check cleanup failures and retry on real flash.** — Verify unknowns and modified files survive unchanged, only the proven obsolete file is retired, retries are idempotent and cleanup failures are reported. Commit inventory only after task 12's success boundary.
 
 <a id="task-02"></a>

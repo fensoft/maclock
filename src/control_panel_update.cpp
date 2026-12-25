@@ -96,6 +96,7 @@ static void append_update_json_impl(
     update["rebootRequired"] = snapshot.reboot_required;
     update["progress"] = snapshot.progress;
     update["changedAssets"] = snapshot.changed_assets;
+    update["projectConflicts"] = snapshot.project_conflicts;
     update["currentVersion"] = snapshot.current_version;
     update["assetVersion"] = snapshot.asset_version;
     update["latestVersion"] = snapshot.latest_version;

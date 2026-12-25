@@ -25,6 +25,7 @@ struct UpdateService
             UpdateStage stage = UpdateStage::Idle;
             bool busy = false, reboot_required = false;
             int progress = 0;
+            uint16_t changed_assets = 8, project_conflicts = 2;
             char message[160] = {};
         } snapshot;
         UpdateAdmission admission;
@@ -128,6 +129,7 @@ int main()
         UpdateService service;
         Update = {};
         assert(service.beginManualFirmware("test.bin"));
+        assert(!service.state_->snapshot.changed_assets && !service.state_->snapshot.project_conflicts);
         if (length) assert(service.writeManualFirmware(firmware, length));
         assert(!service.finishManualFirmware());
         retry(service, length == kFirmwarePrefixSize ? 1 : 0);
@@ -137,6 +139,7 @@ int main()
         UpdateService service;
         Update = {};
         assert(service.beginManualFirmware("test.bin"));
+        assert(!service.state_->snapshot.changed_assets && !service.state_->snapshot.project_conflicts);
         if (scenario < 2)
         {
             Update.short_write = scenario + 1;

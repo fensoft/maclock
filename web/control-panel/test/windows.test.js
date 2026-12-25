@@ -91,6 +91,20 @@ test("every extracted pane owns its content and resolves its template bindings",
   }
 });
 
+test("update panel reports only actual project conflicts in five languages", async () => {
+  const { default: Update } = await import("../src/apps/SoftwareUpdateApp.vue");
+  for (const [locale] of languageCodes.entries()) {
+    const t = key => translate(locale, key);
+    const render = projectConflicts => renderToString(h(Update, {
+      panelState: { update: { stage: "idle", projectConflicts } }, busy: "", t,
+    }));
+    const label = t("preservedProjects");
+    assert.ok((await render(3)).includes(`<dt>${label}</dt><dd>3</dd>`));
+    assert.ok(!(await render(0)).includes(label));
+    assert.ok(!(await render(undefined)).includes(label));
+  }
+});
+
 test("timer shows the live countdown and disables actions while busy", async () => {
   const { default: Timer } = await import("../src/apps/TimerApp.vue");
   const html = await renderToString(h(Timer, {

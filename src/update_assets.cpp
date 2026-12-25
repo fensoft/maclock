@@ -32,7 +32,7 @@ bool install_assets(
     for (auto &entry : manifest_index)
         entry.action = plan_asset(entry.path, entry.file["sha256"] | "");
     std::vector<const ProjectAsset *> obsolete;
-    planProjectChanges(manifest_index, kBundledProjects, refresh,
+    const size_t conflicts = planProjectChanges(manifest_index, kBundledProjects, refresh,
         [&](const char *path) { return find_manifest_file(manifest_index, path); },
         [](const ProjectAsset &asset) {
             if (!valid_asset_path(asset.path) || !LittleFS.exists(asset.path))
@@ -79,6 +79,7 @@ bool install_assets(
     }
     portENTER_CRITICAL(&state.mux);
     state.snapshot.changed_assets = changed_before_download;
+    state.snapshot.project_conflicts = static_cast<uint16_t>(conflicts);
     portEXIT_CRITICAL(&state.mux);
 
     if (!begin_batch(*state.preferences, refresh, target, payload, error))

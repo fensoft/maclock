@@ -417,6 +417,11 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(res.status, 200)
             self.assertTrue(res.read())
 
+    def test_update_conflicts_in_both_snapshots(self):
+        for endpoint in ("status", "update/status"):
+            with urlopen(self.base.split("configuration/")[0] + endpoint, timeout=4) as response:
+                self.assertEqual(json.load(response)["update"].get("projectConflicts"), 0)
+
     def test_control_panel_contract(self):
         from scripts.check_control_panel import check
         check(self.base.split("/api/")[0])

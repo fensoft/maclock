@@ -40,6 +40,10 @@ const firmwareFileInput = ref(null);
         <dt>{{ t("changedAssets") }}</dt>
         <dd>{{ panelState.update.changedAssets }}</dd>
       </div>
+      <div v-if="panelState.update.projectConflicts > 0">
+        <dt>{{ t("preservedProjects") }}</dt>
+        <dd>{{ panelState.update.projectConflicts }}</dd>
+      </div>
     </dl>
 
     <div

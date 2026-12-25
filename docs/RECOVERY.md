@@ -56,6 +56,10 @@ If space is tight, restore fewer groups rather than deleting the only copy.
 3. For an absent project, check its selection, JSON and local images. Use
    **Refresh Assets** for missing built-ins. An edited file is deliberately
    preserved, not repaired: export it before choosing to replace it.
+   During the update, Software Update shows how many local projects were
+   kept because of conflicts. Each affected project counts once, regardless
+   of how many files differ. The serial log identifies the conflicting paths.
+   A new check or upload resets these operation-specific counts.
 4. After a power cut, restart once and allow local recovery to finish before
    editing files. An incomplete download is discarded, not resumed against a
    different release. Retry explicitly. If a standalone refresh cannot activate

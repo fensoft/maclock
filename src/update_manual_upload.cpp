@@ -50,6 +50,8 @@ bool UpdateService::beginManualFirmware(const char *filename)
         return false;
     }
     state_->manual_generation = generation;
+    state_->snapshot.changed_assets = 0;
+    state_->snapshot.project_conflicts = 0;
     state_->manual_upload = true;
     state_->snapshot.busy = true;
     state_->manual_written = 0;
