@@ -425,6 +425,7 @@ struct LocalMaclockHal::Impl
     bool spi_active = false;
 
     LocalAudioOutput audio;
+    std::atomic<uint64_t> non_silent_frames{0};
 
     std::filesystem::path hardwareStatePath() const
     {
@@ -903,7 +904,7 @@ bool LocalMaclockHal::begin()
         ImGui_ImplSDLRenderer3_Init(impl_->renderer);
         impl_->imgui_ready = true;
     }
-    if (!impl_->audio.start(44100))
+    if (!impl_->options.probe_pcm && !impl_->audio.start(44100))
         return false;
     impl_->begun = true;
     return true;
@@ -1269,7 +1270,7 @@ void LocalMaclockHal::drawRect(
 bool LocalMaclockHal::begin(
     uint32_t sample_rate, uint8_t channels)
 {
-    return impl_->audio.start(sample_rate, channels);
+    return impl_->options.probe_pcm || impl_->audio.start(sample_rate, channels);
 }
 
 void LocalMaclockHal::stop()
@@ -1281,8 +1282,27 @@ size_t LocalMaclockHal::write(
     const int16_t *samples, size_t frame_count,
     uint8_t channels)
 {
+    if (impl_->options.probe_pcm)
+    {
+        if (!samples || !channels) return 0;
+        size_t non_silent = 0;
+        for (size_t i = 0; i < frame_count; ++i)
+            for (size_t ch = 0; ch < channels; ++ch)
+                if (samples[i * channels + ch])
+                {
+                    ++non_silent;
+                    break;
+                }
+        impl_->non_silent_frames += non_silent;
+        return frame_count;
+    }
     return impl_->audio.write(
         samples, frame_count, channels);
+}
+
+uint64_t LocalMaclockHal::nonSilentFrames() const
+{
+    return impl_->non_silent_frames.load();
 }
 
 void LocalMaclockHal::drain()

@@ -36,6 +36,7 @@ public:
 #ifdef MACLOCK_LOCAL
     bool showLocalManualPage(uint8_t page) override;
     UiContext &localViews() { return ui_; }
+    UiState localState() const { return current_state_; }
 #endif
 
     void begin();

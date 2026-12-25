@@ -26,6 +26,7 @@ struct LocalMaclockOptions
     bool touch_disconnected = false;
     bool touch_option_set = false;
     bool headless = false;
+    bool probe_pcm = false;
     uint32_t run_for_ms = 0;
     std::string framebuffer_output;
 };
@@ -78,6 +79,7 @@ public:
     float pressure() const;
     float humidity() const;
     void freezeRtc(uint32_t epoch);
+    uint64_t nonSilentFrames() const;
     bool saveFramebuffer(const std::string &path, bool backlit = false) const;
 
 private:

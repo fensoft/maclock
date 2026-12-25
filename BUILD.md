@@ -295,6 +295,12 @@ clock view (three storage arrays and ten departure-board variant tables),
 then compares the recovered frame with the reference. The desktop HAL also
 tests capability filtering and retry. These tests do not model fragmentation.
 
+Run `python3 -B -m unittest discover -s tests -k test_alert_pcm -v` for the
+alarm/timer priority and cancelled archive test. The alerts fixture counts
+non-silent decoded PCM frames after each handoff without playing or saving
+samples. It covers the actual upload abort callback, not a physical Wi-Fi
+disconnect, codec, speaker or measured audio latency.
+
 Run `python3 -B -m unittest discover -s tests -k rotary_seconds -v` to
 exercise the panel → restart → encoder → restart → panel path for both
 Continuous Seconds values. It starts the simulator without the FT6336 and

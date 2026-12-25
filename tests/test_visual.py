@@ -68,6 +68,11 @@ class Visual(unittest.TestCase):
                           for language in LANGUAGES.values()}
                 self.assertGreater(len(frames), 1, f"untranslated page {page}")
 
+    def test_alert_pcm_after_cancelled_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            capture(SIMULATOR, Path(tmp), "alerts")
+            self.assertFalse((Path(tmp) / "alerts-state/littlefs/.maclock-restore").exists())
+
     def test_frames(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

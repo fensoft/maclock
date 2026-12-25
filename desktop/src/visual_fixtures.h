@@ -3,12 +3,64 @@
 #include "local_maclock_hal.h"
 #include "maclock_app.h"
 #include "alarm_ui_internal.h"
+#include "../../src/configuration_archive_state.h"
 #include <esp_heap_caps.h>
 #include <TFT_eSPI.h>
 #include <Arduino.h>
 #include <cstdlib>
 #include <cstdio>
 #include <string>
+
+// Decode into the silent PCM probe. Never open a host playback device or
+// save sample data. An acknowledged suspension separates each measurement.
+static bool checkAlertAudio(MaclockApp &app, LocalMaclockHal &hal)
+{
+    hal.freezeRtc(DateTime(2026, 9, 23, 10, 42, 17).unixtime());
+    Preferences prefs;
+    if (!prefs.begin("maclock", false) || !prefs.putBool("wifi_on", false)) return false;
+    prefs.end();
+    app.begin();
+    app.requestState(UiState::Normal);
+    app.tick();
+    ControlPanelAlarm alarm;
+    alarm.enabled = 1;
+    alarm.hour = 10;
+    alarm.minute = 42;
+    if (!app.applyControlAlarm(0, alarm)) return false;
+    app.timer().start(1);
+    app.timer().update(millis() + 61000);
+    app.alarms().poll(DateTime(hal.rtcEpoch()));
+    app.tick();
+    auto expectAudio = [&](UiState state, uint64_t before) {
+        const auto start = millis();
+        while (app.localState() == state && hal.nonSilentFrames() == before &&
+               millis() - start < 2000)
+        {
+            app.tick();
+            delay(5);
+        }
+        return app.localState() == state && hal.nonSilentFrames() > before;
+    };
+    auto interrupt = [&](UiState state) {
+        ArchiveUpload<ControlPanelEventSink, archive_detail::RestoreParser> transfer;
+        transfer.start(app, archive_detail::Settings, false);
+        if (transfer.error.length()) return false;
+        const auto before = hal.nonSilentFrames();
+        HTTPUpload part{};
+        part.status = UPLOAD_FILE_ABORTED;
+        transfer.receive(part);
+        return transfer.error.length() && expectAudio(state, before);
+    };
+    if (!expectAudio(UiState::AlarmRinging, 0) || !interrupt(UiState::AlarmRinging))
+        return false;
+    app.dismissActiveAlarm();
+    app.tick();
+    if (app.localState() != UiState::TimerFinished || !interrupt(UiState::TimerFinished))
+        return false;
+    app.dismissTimer();
+    app.tick();
+    return app.localState() == UiState::Normal;
+}
 
 // No direct event dispatch: drive the encoder, GPIO debounce and loop.
 static bool checkRotarySettings(MaclockApp &app)
