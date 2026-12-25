@@ -178,7 +178,7 @@ static void mixed_volume(bool refresh)
         {"/clockface/mac2/obsolete.png", "obsolete"},
         {"/clockface/mac3/clockface.json", "old-layout"},
         {"/clockface/mac3/obsolete.png", "old-image"},
-        {"/clockface/mac3/edited.png", "stock-image"},
+        {"/clockface/mac3/edited.PnG", "stock-image"},
         {"/loading/boot/loading.json", "old-layout"},
         {"/loading/boot/icon.png", "old-image"},
     };
@@ -191,7 +191,7 @@ static void mixed_volume(bool refresh)
     for (const auto &asset : stock) files[asset.path] = asset.digest;
     files["/clockface/mac/clockface.json"] = "local-layout";
     files["/loading/boot/icon.png"] = "local-image";
-    files["/clockface/mac3/edited.png"] = "custom-artwork";
+    files["/clockface/mac3/edited.PnG"] = "custom-artwork";
     Files expected = files;
     expected["/clockface/mac2/clockface.json"] = "new-layout";
     expected["/clockface/mac2/new.png"] = "added";

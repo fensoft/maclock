@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstring>
+#include <strings.h>
 #include <vector>
 
 struct ProjectAsset
@@ -98,7 +99,7 @@ size_t planProjectChanges(Entries &entries, const Inventory &previous,
         const char *end = projectDirectoryEnd(asset.path);
         if (!end || end != strrchr(asset.path, '/')) continue;
         const auto *extension = strrchr(end, '.');
-        if (!extension || strcmp(extension, ".png")) continue;
+        if (!extension || strcasecmp(extension, ".png")) continue;
 
         const char *leaf = !strncmp(asset.path, "/loading/", 9)
             ? "loading.json" : "clockface.json";
