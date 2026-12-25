@@ -314,6 +314,7 @@ void MqttService::tick(
         {
             if (!state_->client.loop())
             {
+                state_->inbox.clear();
                 state_->connected = false;
                 state_->snapshot.connected = false;
                 copy_text(state_->snapshot.status, "Connection lost");
@@ -321,7 +322,14 @@ void MqttService::tick(
             }
             else
             {
-                process_inbound(*state_, now_ms);
+                MqttInbox::Frame frame;
+                for (size_t i = 0; i < MqttInbox::capacity && state_->inbox.pop(frame); ++i)
+                {
+                    process_inbound(*state_, now_ms, frame.topic, frame.payload);
+                    // The first notification becomes current before a later
+                    // frame can replace the one supported pending message.
+                    promote_pending(*state_);
+                }
                 if (state_->discovery_due_ms &&
                     static_cast<int32_t>(
                         now_ms - state_->discovery_due_ms) >= 0)
@@ -399,6 +407,7 @@ void MqttService::stop(bool remove_discovery)
     }
     if (state_->connected || state_->connecting)
         state_->client.disconnect();
+    state_->inbox.clear();
     state_->connected = false;
     state_->connecting = false;
     state_->snapshot.connected = false;

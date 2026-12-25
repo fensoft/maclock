@@ -15,9 +15,11 @@ void mqtt_message_received(String &topic, String &payload)
     if (!active_mqtt_service)
         return;
     MqttService::State &state = active_mqtt_service->state();
-    state.inbound_topic = topic;
-    state.inbound_payload = payload;
-    state.inbound_ready = true;
+    if (!state.inbox.push(topic, payload))
+    {
+        ++state.snapshot.dropped_inbound;
+        set_last(state, "", "rejected", "MQTT inbox full or frame too large");
+    }
 }
 
 

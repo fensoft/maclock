@@ -1,5 +1,3 @@
 default_config:
 
-mqtt:
-  broker: mqtt
-  port: 1883
+# Add the MQTT integration through Settings > Devices & services (see README).

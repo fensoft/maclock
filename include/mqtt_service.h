@@ -48,6 +48,7 @@ struct MqttSnapshot
     char pending_id[kMqttMessageIdMaxLength + 1] = "";
     char last_id[kMqttMessageIdMaxLength + 1] = "";
     char last_result[24] = "";
+    uint32_t dropped_inbound = 0;
     char last_error[65] = "";
     char sound[96] = "/quack.mp3";
     uint8_t sound_volume = 80;

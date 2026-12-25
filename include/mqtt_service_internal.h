@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mqtt_service.h"
+#include "mqtt_inbox.h"
 
 #ifndef MACLOCK_LOCAL
 #include <MQTT.h>
@@ -35,7 +36,5 @@ struct MqttService::State
     uint32_t next_retry_ms = 0;
     uint32_t retry_delay_ms = 1000;
     uint32_t discovery_due_ms = 0;
-    bool inbound_ready = false;
-    String inbound_topic;
-    String inbound_payload;
+    MqttInbox inbox;
 };

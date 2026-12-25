@@ -125,6 +125,7 @@ static void append_mqtt_json(
     mqtt["pendingId"] = snapshot.pending_id;
     mqtt["lastId"] = snapshot.last_id;
     mqtt["lastResult"] = snapshot.last_result;
+    mqtt["droppedInbound"] = snapshot.dropped_inbound;
     mqtt["lastError"] = snapshot.last_error;
     mqtt["sound"] = snapshot.sound;
     mqtt["soundVolume"] = snapshot.sound_volume;

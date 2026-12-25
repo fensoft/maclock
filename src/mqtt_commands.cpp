@@ -1,15 +1,8 @@
 #ifdef MACLOCK_MQTT_COMBINED_SOURCE
 
-void process_inbound(MqttService::State &state, uint32_t now_ms)
+void process_inbound(MqttService::State &state, uint32_t now_ms,
+                     const String &topic, const String &payload)
 {
-    if (!state.inbound_ready)
-        return;
-    const String topic = state.inbound_topic;
-    const String payload = state.inbound_payload;
-    state.inbound_ready = false;
-    state.inbound_topic.clear();
-    state.inbound_payload.clear();
-
     if (topic == "homeassistant/status")
     {
         if (payload == "online")

@@ -176,3 +176,51 @@ class BackupTests(unittest.TestCase):
     def test_control_panel_contract(self):
         from scripts.check_control_panel import check
         check(self.base.split("/api/")[0])
+
+    def test_mqtt_burst_and_discovery(self):
+        # A local broker stub delivers multiple packets in a single socket read.
+        api = self.base.split("/configuration/")[0]
+        def status():
+            with urlopen(api + "/status", timeout=3) as response:
+                return json.load(response)["mqtt"]
+
+        def publish(topic, payload):
+            name = (base + "/" + topic).encode()
+            body = len(name).to_bytes(2, "big") + name + payload
+            assert len(body) < 128
+            return bytes((0x30, len(body))) + body
+
+        with socket.socket() as broker:
+            broker.bind(("127.0.0.1", 0))
+            broker.listen()
+            broker.settimeout(4)
+            config = f"enabled=1&host=127.0.0.1&port={broker.getsockname()[1]}&clearPassword=1"
+            with urlopen(api + "/mqtt", data=config.encode(), timeout=3) as res:
+                self.assertTrue(json.load(res)["ok"])
+            with broker.accept()[0] as client:
+                client.settimeout(3)
+                self.assertEqual(client.recv(1024)[0], 0x10)
+                client.sendall(bytes.fromhex("20020000"))
+                received = bytearray()
+                while b"homeassistant/device/" not in received:
+                    packet = client.recv(16384)
+                    self.assertTrue(packet)
+                    received.extend(packet)
+                base = status()["topicBase"]
+                self.assertIn((base + "/availability").encode(), received)
+                one = publish("notification/set", b'{"id":"a","message":"first"}')
+                two = publish("notification/set", b'{"id":"b","message":"second"}')
+                client.sendall(one + one + two)
+                for _ in range(25):
+                    actual = status()
+                    if actual["pendingId"] == "b":
+                        break
+                    time.sleep(0.04)
+                self.assertEqual((actual["currentId"], actual["pendingId"]), ("a", "b"))
+                client.sendall(publish("notification/dismiss", b"1"))
+                for _ in range(25):
+                    actual = status()
+                    if actual["currentId"] == "b":
+                        break
+                    time.sleep(0.04)
+                self.assertEqual((actual["currentId"], actual["pendingId"]), ("b", ""))
