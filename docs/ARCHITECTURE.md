@@ -275,8 +275,10 @@ method, and SHA-256 of every release-owned file.
 The firmware reader accepts stored and raw-DEFLATE entries and operates
 forward-only. A 32 KiB dictionary is the largest decompression allocation.
 Unchanged files are consumed without inflation. The installer budgets all
-changed entries, metadata, directories and a reserve. Existing project files
-that do not match the running firmware's known originals are preserved.
+changed entries, metadata, directories and a reserve. The build reads project
+fingerprints from committed Git blobs, not staged or local edits. Without
+a readable Git baseline the updater preserves existing project files.
+Files that differ from known project originals are preserved.
 Neither refresh nor full OTA deletes unrelated files. Only a paired upgrade
 can retire a previously bundled PNG missing from the new manifest, and only
 when replacing its owning project JSON. Its digest must still match at boot;
