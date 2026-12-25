@@ -305,6 +305,15 @@ The fixture runner uses temporary data and profile directories. Use
 [the runtime profiling guide](docs/runtime-profiling.md) for measurements and
 [the recovery matrix](docs/RECOVERY.md) for the separate hardware checks.
 
+### Isolated browser checks
+
+With the simulator variable set, use Python Playwright and its Chromium
+browser, or point `MACLOCK_CHROME` at a local Chrome executable. Run
+`python3 -B tests/panel_browser.py -v` to navigate the real embedded panel
+with the keyboard. The test starts a new browser and temporary simulator
+profile, blocks requests outside its loopback origin, and previews a synthetic
+backup without applying it.
+
 ### Localized settings screenshots
 
 With `MACLOCK_SIMULATOR` set and Pillow installed, use

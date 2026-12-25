@@ -1,21 +1,29 @@
 const cleanup = new WeakMap();
 
-// Both confirmation dialogs contain only the Cancel and Confirm buttons.
+// Restore adds category checkboxes and, after preview, expandable lists.
+// Resolve the tab order on each press as controls appear or become disabled.
+const focusable = "button:enabled, input:enabled:not([type=hidden]), summary";
+
 export const vDialogFocus = {
   mounted(dialog) {
     const doc = dialog.ownerDocument;
     const previous = doc.activeElement;
-    const choices = () => Array.from(dialog.querySelectorAll("button:not(:disabled)"));
+    const choices = () => Array.from(dialog.querySelectorAll(focusable));
     const trap = event => {
       if (event.key !== "Tab") return;
-      const buttons = choices();
-      const index = buttons.indexOf(doc.activeElement);
-      const step = event.shiftKey ? -1 : 1;
-      const next = index < 0 ? 0 : (index + step + buttons.length) % buttons.length;
       event.preventDefault();
-      (buttons[next] || dialog).focus();
+      const controls = choices();
+      if (!controls.length) return dialog.focus();
+      const index = controls.indexOf(doc.activeElement);
+      const step = event.shiftKey ? -1 : 1;
+      const next = index < 0
+        ? (event.shiftKey ? controls.length - 1 : 0)
+        : (index + step + controls.length) % controls.length;
+      controls[next].focus();
     };
-    (choices()[0] || dialog).focus();
+    // Default to the non-destructive action, not the first category.
+    const initial = choices();
+    (initial.find(control => control.tagName === "BUTTON") || initial[0] || dialog).focus();
     doc.addEventListener("keydown", trap);
     cleanup.set(dialog, () => {
       doc.removeEventListener("keydown", trap);

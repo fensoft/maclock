@@ -114,3 +114,35 @@ test("timer shows the live countdown and disables actions while busy", async () 
   assert.match(html, /00:55/);
   assert.match(html, /<button[^>]* disabled/);
 });
+
+test("restore dialog updates keyboard order as categories and details change", async () => {
+  const { vDialogFocus } = await import("../src/components/dialogFocus.js");
+  const ownerDocument = new EventTarget();
+  const control = tagName => ({ tagName, focus() { ownerDocument.activeElement = this; } });
+  const box = control("INPUT"), details = control("SUMMARY");
+  const cancel = control("BUTTON"), confirm = control("BUTTON");
+  let controls = [box, cancel, confirm];
+  const dialog = { ...control("SECTION"), ownerDocument, querySelectorAll(selector) {
+    return controls.filter(item => selector.includes(item.tagName.toLowerCase()));
+  } };
+  const button = control("BUTTON");
+  button.isConnected = true;
+  button.focus();
+  vDialogFocus.mounted(dialog);
+  const tab = shiftKey => ownerDocument.dispatchEvent(Object.assign(
+    new Event("keydown", { cancelable: true }), { key: "Tab", shiftKey }));
+  assert.equal(ownerDocument.activeElement, cancel);
+  tab(true);
+  assert.equal(ownerDocument.activeElement, box);
+  controls = [];
+  tab(false);
+  assert.equal(ownerDocument.activeElement, dialog);
+  controls = [box, details, cancel, confirm];
+  tab(true);
+  assert.equal(ownerDocument.activeElement, confirm);
+  tab(false);
+  tab(false);
+  assert.equal(ownerDocument.activeElement, details);
+  vDialogFocus.beforeUnmount(dialog);
+  assert.equal(ownerDocument.activeElement, button);
+});
