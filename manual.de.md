@@ -215,10 +215,19 @@ durchsuchen, vorhören und eigene Klänge löschen. Eingebaute Klänge bleiben.
 
 ![Sound-Manager](img/manual/sound-manager-web.png)
 
-**Konfigurationssicherung** sichert Einstellungen, Zifferblätter, Ladebildschirme
-mit ihren Dateien, Diashow-Fotos, heruntergeladene Klänge, Emulator-Disketten
-und das vorhandene ROM, aber keine Passwörter. Das Archiv vertraulich behandeln.
-Beim Wiederherstellen werden nur gleichnamige Dateien ersetzt. Andere Dateien bleiben erhalten.
+**Konfigurationssicherung**
+
+| ZIP-Inhalt | Bei Auswahl |
+|---|---|
+| Einstellungen und Wecker + MQTT | Übernimmt Einstellungen und Touch-Kalibrierung |
+| Töne | Ersetzt gleichnamige heruntergeladene Töne |
+| Zifferblätter | Stellt Zifferblätter mit Bildern wieder her |
+| Ladebildschirme | Stellt Ladebildschirme mit Bildern wieder her |
+| Fotos | Ersetzt gleichnamige Fotos |
+| Disketten | Ersetzt enthaltene Disketten 1–9 |
+| ROM | Ersetzt vMac.ROM, falls enthalten |
+
+Passwörter sind ausgeschlossen. ZIP vertraulich behandeln: Disketten und ROM können private oder lizenzierte Inhalte enthalten. Nur Dateien mit gleichem Pfad werden ersetzt.
 
 ZIP auswählen und die Kategorien abwählen, die unverändert bleiben sollen. Anfangs
 sind alle sieben ausgewählt. Vor dem Bestätigen neue und zu ersetzende Dateien

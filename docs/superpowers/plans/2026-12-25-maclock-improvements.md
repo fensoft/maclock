@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 48/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 49/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**23 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**22 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -41,7 +41,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 
 | Area | Tasks |
 |---|---|
-| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **0/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **1/3**<br>[04 — Restore audio on every archive exit](#task-04) **1/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **2/3** |
+| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **0/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **1/3**<br>[04 — Restore audio on every archive exit](#task-04) **1/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **3/3** |
 | [B. Correct visible behavior](#area-b) | [08 — Fix Continuous Seconds persistence](#task-08) **1/2**<br>[09 — Repair editor duplication](#task-09) **2/2**<br>[10 — Prevent lost autosaves](#task-10) **3/3**<br>[11 — Define and enforce alarm delivery](#task-11) **0/3** |
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **1/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
@@ -177,7 +177,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 **Evidence:** [`src/configuration_archive_settings.cpp:66`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/configuration_archive_settings.cpp#L66) stores the custom face ID; [`src/configuration_archive_export.cpp:75–130`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/configuration_archive_export.cpp#L75-L130) includes downloaded files, floppies, loading projects and optional ROM, but no clock-face tree or slideshow photos. [`src/ui/control_panel_bindings.cpp:117`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/ui/control_panel_bindings.cpp#L117) excludes an active countdown and does not copy MQTT settings. Current archive version is 2; entry count is capped at 256.
 
-- [ ] **Partial: The panel and five manuals explain coverage, but do not yet present identical per-category tables.** — Publish a coverage table in the control panel and manuals: included, excluded, sensitive, replaced on restore. Warn that archives may contain personal disks and licensed media. Keep credentials out by default.
+- [x] **The seven selection rows, effects and privacy warning are checked against all five manuals.** — Publish a coverage table in the control panel and manuals: included, excluded, sensitive, replaced on restore. Warn that archives may contain personal disks and licensed media. Keep credentials out by default.
 - [x] After 06, add a versioned category inventory for custom faces, assets, photos and optional non-secret MQTT preferences. Preserve the current reader's supported historical formats. Do not erase categories absent from older archives. Offer a settings-only operation separate from media replacement.
 - [x] **A second profile reproduces all exported bytes, both project selections and labeled alarms. Missing sounds report the resolved path.** — Round-trip to a blank profile with no original custom files. Compare actual file hashes, selected IDs, alarm labels and sound resolution; verify missing optional content produces warnings. Test 255/256/257 entries, low space, empty groups and an old backup. Do not silently truncate exports.
 

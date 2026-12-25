@@ -222,10 +222,19 @@ no se pueden borrar.
 
 ![Gestor de sonidos](img/manual/sound-manager-web.png)
 
-**Copia de configuración** incluye ajustes, esferas, pantallas de carga y sus
-recursos, fotos, sonidos descargados, discos y la ROM del emulador si existe.
-No incluye contraseñas. Guarda el ZIP en privado. Al restaurar se sustituyen
-los archivos con la misma ruta y se conservan los demás.
+**Copia de configuración**
+
+| Incluido en el ZIP | Al seleccionar la categoría |
+|---|---|
+| Ajustes y alarmas + MQTT | Aplica preferencias y calibración táctil |
+| Sonidos | Sustituye sonidos descargados del mismo nombre |
+| Esferas | Restaura esferas e imágenes |
+| Pantallas de carga | Restaura pantallas de carga e imágenes |
+| Fotos | Sustituye fotos del mismo nombre |
+| Disquetes | Sustituye los disquetes 1–9 incluidos |
+| ROM | Sustituye vMac.ROM si está incluida |
+
+Se excluyen las contraseñas. Mantén el ZIP en privado: los disquetes y la ROM pueden contener datos personales o bajo licencia. Solo se sustituyen los archivos con la misma ruta.
 
 Elige el ZIP y desmarca las categorías que quieras conservar sin cambios. Al
 principio se seleccionan las siete. Revisa los archivos nuevos, los reemplazos y el

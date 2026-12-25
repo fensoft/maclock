@@ -1,10 +1,11 @@
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import MacButton from "../components/MacButton.vue";
 
-defineProps({ t: Function, busy: String, unsaved: Boolean });
+const props = defineProps({ t: Function, busy: String, unsaved: Boolean });
 const emit = defineEmits(["download", "choose"]);
 const fileInput = ref(null);
+const effects = computed(() => props.t("backupEffects").split(" | "));
 
 function choose(event) {
   emit("choose", event);
@@ -19,15 +20,19 @@ function choose(event) {
     <div>
       <h2>{{ t("backupTitle") }}</h2>
       <p class="help-text">{{ t("backupDescription") }}</p>
-      <ul class="backup-contents">
-        <li>{{ t("backupIncludesSettings") }}</li>
-        <li>{{ t("backupIncludesSounds") }}</li>
-        <li>{{ t("backupIncludesProjects") }}</li>
-        <li>{{ t("backupIncludesFloppies") }}</li>
-        <li>{{ t("backupIncludesRom") }}</li>
-        <li>{{ t("backupExcludesPassword") }}</li>
-      </ul>
+      <p class="help-text">{{ t("backupExcludesPassword") }}</p>
     </div>
+    <table class="backup-contents">
+      <thead>
+        <tr><th scope="col">{{ t("backupIncluded") }}</th><th scope="col">{{ t("backupWhenSelected") }}</th></tr>
+      </thead>
+      <tbody>
+        <tr v-for="(label, index) in t('restoreGroups').split(' | ')" :key="index">
+          <th scope="row">{{ label }}</th>
+          <td>{{ effects[index] }}</td>
+        </tr>
+      </tbody>
+    </table>
     <section class="backup-action">
       <h2>{{ t("exportBackup") }}</h2>
       <p class="help-text">{{ t("exportBackupHelp") }}</p>

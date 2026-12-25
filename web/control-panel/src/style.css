@@ -1068,12 +1068,25 @@ input[type="radio"]:checked::after {
 }
 
 .backup-contents {
-  margin: 9px 0 0;
-  padding-left: 18px;
+  grid-column: 1 / -1;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
-.backup-contents li {
-  margin: 4px 0;
+.backup-contents :is(th, td) {
+  padding: 5px 8px;
+  border: 1px solid #000;
+}
+
+.backup-contents th:first-child {
+  width: 35%;
+}
+
+.backup-contents thead {
+  background: #eee;
 }
 
 .backup-action {

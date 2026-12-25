@@ -241,11 +241,19 @@ pas supprimables.
 
 ![Gestionnaire de sons](img/manual/sound-manager-web.png)
 
-**Sauvegarde de configuration** inclut les réglages, les cadrans, les écrans
-de chargement et leurs fichiers, les photos du diaporama, les sons téléchargés,
-les disques et la ROM de l’émulateur si elle est présente. Les mots de passe
-sont exclus. Gardez cette archive privée. La restauration remplace les fichiers
-de même chemin et conserve les autres.
+**Sauvegarde de configuration**
+
+| Contenu du ZIP | Si la catégorie est cochée |
+|---|---|
+| Réglages et alarmes + MQTT | Applique les préférences et le calibrage tactile |
+| Sons | Remplace les sons téléchargés de même nom |
+| Cadrans | Restaure les cadrans et leurs images |
+| Écrans de chargement | Restaure les écrans et leurs images |
+| Photos du diaporama | Remplace les photos de même nom |
+| Disquettes | Remplace les disquettes 1 à 9 présentes dans le ZIP |
+| ROM | Remplace vMac.ROM si la ROM est incluse |
+
+Les mots de passe sont exclus. Gardez le ZIP privé : les disquettes et la ROM peuvent contenir des données personnelles ou sous licence. Seuls les fichiers de même chemin sont remplacés.
 
 Choisissez le ZIP, puis décochez les catégories à conserver sur la Maclock. Les sept
 sont cochées au départ. Vérifiez les ajouts, les remplacements et l’espace libre

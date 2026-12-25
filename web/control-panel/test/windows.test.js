@@ -5,7 +5,7 @@ import test from "node:test";
 import { h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { parse, compileScript } from "vue/compiler-sfc";
-import { translate } from "../src/i18n.js";
+import { languageCodes, translate } from "../src/i18n.js";
 
 registerHooks({
   load(url, context, next) {
@@ -25,6 +25,27 @@ test("backup renders five locales and blocks transfers while busy or dirty", asy
       assert.equal((html.match(/<button[^>]* disabled/g) || []).length, busy || unsaved ? 2 : 0);
       assert.match(html, /accept=".zip,application\/zip"/);
     }
+  }
+});
+
+test("backup coverage matches the seven restore categories in every manual", async () => {
+  const { default: Backup } = await import("../src/apps/ConfigurationBackupApp.vue");
+  for (const [locale, code] of languageCodes.entries()) {
+    const t = key => translate(locale, key);
+    const html = await renderToString(h(Backup, { busy: "", unsaved: false, t }));
+    const file = code === "en" ? "manual.md" : `manual.${code}.md`;
+    const manual = readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8");
+    const groups = t("restoreGroups").split(" | ");
+    const effects = t("backupEffects").split(" | ");
+    assert.equal(groups.length, 7);
+    assert.equal(effects.length, groups.length);
+    assert.equal((html.match(/<th scope="row">/g) || []).length, groups.length);
+    groups.forEach((name, i) => {
+      assert.ok(html.includes(`<th scope="row">${name}</th><td>${effects[i]}</td>`), name);
+      assert.ok(manual.includes(`| ${name} | ${effects[i]} |`), file);
+    });
+    assert.ok(html.includes(t("backupExcludesPassword")));
+    assert.ok(manual.includes(t("backupExcludesPassword")));
   }
 });
 

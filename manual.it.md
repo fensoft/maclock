@@ -216,10 +216,19 @@ possono essere rimossi.
 
 ![Gestione suoni](img/manual/sound-manager-web.png)
 
-**Backup configurazione** include impostazioni, quadranti, schermate di caricamento
-e relativi file, foto, suoni scaricati, dischi e ROM dell’emulatore se presente.
-Non include le password. Conserva lo ZIP in privato. Il ripristino sostituisce
-i file con lo stesso percorso e conserva gli altri.
+**Backup configurazione**
+
+| Nel file ZIP | Se selezionato |
+|---|---|
+| Impostazioni e sveglie + MQTT | Applica preferenze e calibrazione del tocco |
+| Suoni | Sostituisce i suoni scaricati con lo stesso nome |
+| Quadranti | Ripristina quadranti e immagini |
+| Schermate di caricamento | Ripristina schermate e immagini |
+| Foto | Sostituisce le foto con lo stesso nome |
+| Dischetti | Sostituisce i dischetti 1–9 inclusi |
+| ROM | Sostituisce vMac.ROM se presente |
+
+Le password sono escluse. Conserva lo ZIP in privato: i dischetti e la ROM possono contenere dati personali o soggetti a licenza. Vengono sostituiti solo i file con lo stesso percorso.
 
 Scegli lo ZIP e deseleziona le categorie da lasciare invariate. All’inizio sono
 selezionate tutte e sette. Prima di confermare, controlla nell’anteprima i file

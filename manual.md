@@ -357,11 +357,17 @@ Open **Configuration Backup** to save a copy of your settings. Keep a recent
 backup, especially before making many changes. The same application restores a
 previous backup.
 
-Configuration backups include clock faces, loading screens, their assets,
-slideshow photos, downloaded sounds, emulator disks and the ROM if present.
-Keep the ZIP private. Passwords are excluded. Restore replaces matching files
-and keeps files absent from the archive, including when restoring an older
-backup. Leave room for a staged copy and keep separate copies of valuable disks.
+| Included in ZIP | When selected |
+|---|---|
+| Settings and alarms + MQTT | Applies preferences and touch calibration |
+| Sounds | Replaces matching downloaded sounds |
+| Clock faces | Restores face projects and their images |
+| Loading screens | Restores loading projects and their images |
+| Slideshow photos | Replaces matching photos |
+| Floppy disks | Replaces included disks 1–9 |
+| ROM | Replaces vMac.ROM if included |
+
+Passwords are excluded. Keep the ZIP private: disks and the ROM may contain personal or licensed material. Only matching paths are replaced. Keep a separate copy of valuable disks and leave room for staging.
 
 Select the ZIP, then uncheck any categories you want to keep unchanged. All seven
 are selected initially. Preview additions, replacements and available space
