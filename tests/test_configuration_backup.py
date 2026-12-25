@@ -355,8 +355,22 @@ class BackupTests(unittest.TestCase):
                 urlopen(api + path, data=body, timeout=3).close()
             with response.exception as denied:
                 self.assertEqual(denied.code, 403)
-        self.restore({"configuration.json": self.archive["configuration.json"],
-                      "floppies/disk2.dsk": b"not allowed"}, 403)
+        for preview in (True, False):
+            with self.subTest(preview=preview):
+                self.restore({"configuration.json": self.archive["configuration.json"],
+                              "floppies/disk2.dsk": b"not allowed"}, 403, preview=preview)
+        for route, filename in (("minivmac/upload?slot=disk2", "disk2.dsk"),
+                                ("update/firmware", "firmware.bin")):
+            body = (f'--test\r\nContent-Disposition: form-data; name="file"; '
+                    f'filename="{filename}"\r\nContent-Type: application/octet-stream'
+                    f'\r\n\r\nsynthetic\r\n--test--\r\n').encode()
+            request = Request(api + route, body, {"Content-Type": "multipart/form-data; boundary=test"})
+            with self.subTest(route=route), self.assertRaises(HTTPError) as response:
+                urlopen(request, timeout=3).close()
+            with response.exception as denied:
+                self.assertEqual(denied.code, 403)
+        with urlopen(api + "state", timeout=3) as response:
+            self.assertFalse(json.load(response)["maintenanceAllowed"])
         self.assertEqual((self.live / "disk2.dsk").read_bytes(), b"original")
         self.assertFalse((self.live / ".maclock-restore").exists())
 
