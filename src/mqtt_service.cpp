@@ -1,3 +1,4 @@
+#include "checked_preferences.h"
 #include "runtime_metrics.h"
 #include "mqtt_service.h"
 #include "mqtt_service_internal.h"
@@ -218,19 +219,19 @@ bool MqttService::configure(
         stop(false);
 
     state_->settings = settings;
-    state_->preferences->putBool("mqtt_on", settings.enabled);
-    state_->preferences->putString("mqtt_host", settings.host);
-    state_->preferences->putUShort("mqtt_port", settings.port);
-    state_->preferences->putString("mqtt_user", settings.username);
+    ChangedPreferences(*state_->preferences).putBool("mqtt_on", settings.enabled);
+    ChangedPreferences(*state_->preferences).putString("mqtt_host", settings.host);
+    ChangedPreferences(*state_->preferences).putUShort("mqtt_port", settings.port);
+    ChangedPreferences(*state_->preferences).putString("mqtt_user", settings.username);
     if (clear_password)
     {
         state_->password[0] = '\0';
-        state_->preferences->putString("mqtt_pass", "");
+        ChangedPreferences(*state_->preferences).putString("mqtt_pass", "");
     }
     else if (new_password && new_password[0])
     {
         copy_text(state_->password, new_password);
-        state_->preferences->putString("mqtt_pass", new_password);
+        ChangedPreferences(*state_->preferences).putString("mqtt_pass", new_password);
     }
     copy_text(
         state_->snapshot.status,

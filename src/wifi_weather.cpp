@@ -1,3 +1,4 @@
+#include "checked_preferences.h"
 #include "wifi_mode_internal.h"
 #include "clock_offset.h"
 #include "localization.h"
@@ -156,13 +157,13 @@ bool WifiService::State::geocode_city(WifiSettings &settings)
 
     if (this->preferences)
     {
-        this->preferences->putBool("wifi_coord", true);
-        this->preferences->putDouble("wifi_lat", settings.latitude);
-        this->preferences->putDouble("wifi_lon", settings.longitude);
-        this->preferences->putString("wifi_loc", location);
-        this->preferences->putString(
+        ChangedPreferences(*this->preferences).putBool("wifi_coord", true);
+        ChangedPreferences(*this->preferences).putDouble("wifi_lat", settings.latitude);
+        ChangedPreferences(*this->preferences).putDouble("wifi_lon", settings.longitude);
+        ChangedPreferences(*this->preferences).putString("wifi_loc", location);
+        ChangedPreferences(*this->preferences).putString(
             "wifi_country", settings.country);
-        this->preferences->putString("wifi_tz", timezone);
+        ChangedPreferences(*this->preferences).putString("wifi_tz", timezone);
     }
     Serial.printf(
         "[Wi-Fi] City found: %s (%.5f, %.5f), %s\n",
@@ -257,10 +258,10 @@ bool WifiService::State::fetch_forecast(WifiSettings &settings)
 
     if (this->preferences)
     {
-        this->preferences->putInt(
+        ChangedPreferences(*this->preferences).putInt(
             "wifi_offset", settings.utc_offset_seconds);
         if (*timezone)
-            this->preferences->putString("wifi_tz", timezone);
+            ChangedPreferences(*this->preferences).putString("wifi_tz", timezone);
     }
     this->last_forecast_ms = millis();
     return true;

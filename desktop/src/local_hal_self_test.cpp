@@ -182,6 +182,11 @@ bool testSecondsPersistence(bool write)
     const AppSettings saved = store.load();
     store.preferences().end();
     store.preferences().begin("maclock", true);
+    if (!require(store.saveFaceCustomization(face) && store.saveTimeFormat(format),
+                 "identical settings triggered a read-only write"))
+        return false;
+    face.continuous_seconds = !face.continuous_seconds;
+    format.show_seconds = !format.show_seconds;
     return require(!store.saveFaceCustomization(face) && !store.saveTimeFormat(format) &&
                        !store.saveBrightness(4) && !store.saveCustomClockFace("alternate"),
                    "read-only store acknowledged a durable save") &&

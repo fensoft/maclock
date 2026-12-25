@@ -1,3 +1,4 @@
+#include "checked_preferences.h"
 #include "alarm_ui_internal.h"
 
 #include "audio_volume.h"
@@ -103,13 +104,19 @@ bool alarm_storage_save()
     storage.magic = kAlarmStorageMagic;
     storage.version = kAlarmStorageVersion;
     memcpy(storage.alarms, g_alarms, sizeof(g_alarms));
-    if (g_preferences->putBytes("alarms_v1", &storage, sizeof(storage)) != sizeof(storage))
+    AlarmStorage saved = {};
+    const bool unchanged =
+        g_preferences->getBytesLength("alarms_v1") == sizeof(saved) &&
+        g_preferences->getBytes("alarms_v1", &saved, sizeof(saved)) == sizeof(saved) &&
+        !memcmp(&saved, &storage, sizeof(saved));
+    if (!unchanged &&
+        g_preferences->putBytes("alarms_v1", &storage, sizeof(storage)) != sizeof(storage))
         return false;
     for (size_t i = 0; i < kAlarmCount; ++i)
     {
         char key[20];
         snprintf(key, sizeof(key), "alarm_sound_%u", static_cast<unsigned>(i));
-        if (g_preferences->putString(key, g_alarm_sound_paths[i]) != strlen(g_alarm_sound_paths[i]))
+        if (ChangedPreferences(*g_preferences).putString(key, g_alarm_sound_paths[i]) != strlen(g_alarm_sound_paths[i]))
             return false;
     }
     return true;

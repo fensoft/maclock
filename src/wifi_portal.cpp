@@ -1,3 +1,4 @@
+#include "checked_preferences.h"
 #include "wifi_mode_internal.h"
 #include "localization.h"
 #include <WiFi.h>
@@ -278,13 +279,13 @@ void WifiService::State::save_setup()
 
     if (this->preferences)
     {
-        this->preferences->putBool("wifi_on", true);
-        this->preferences->putString("wifi_ssid", ssid);
+        ChangedPreferences(*this->preferences).putBool("wifi_on", true);
+        ChangedPreferences(*this->preferences).putString("wifi_ssid", ssid);
         if (!keep_password)
-            this->preferences->putString("wifi_pass", password);
-        this->preferences->putString("wifi_city", city);
-        this->preferences->putString("wifi_country", country);
-        this->preferences->putBool("wifi_coord", false);
+            ChangedPreferences(*this->preferences).putString("wifi_pass", password);
+        ChangedPreferences(*this->preferences).putString("wifi_city", city);
+        ChangedPreferences(*this->preferences).putString("wifi_country", country);
+        ChangedPreferences(*this->preferences).putBool("wifi_coord", false);
     }
 
     String page;

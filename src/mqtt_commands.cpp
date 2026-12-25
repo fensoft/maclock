@@ -72,7 +72,7 @@ void process_inbound(MqttService::State &state, uint32_t now_ms,
             if (path && payload == path)
             {
                 copy_text(state.snapshot.sound, path);
-                state.preferences->putString("mqtt_sound", path);
+                ChangedPreferences(*state.preferences).putString("mqtt_sound", path);
                 if (state.events)
                     state.events->playMqttSound(
                         path, state.snapshot.sound_volume);
@@ -103,7 +103,7 @@ void process_inbound(MqttService::State &state, uint32_t now_ms,
             return;
         }
         state.snapshot.do_not_disturb = payload == "ON";
-        state.preferences->putBool(
+        ChangedPreferences(*state.preferences).putBool(
             "mqtt_dnd", state.snapshot.do_not_disturb);
         if (state.snapshot.do_not_disturb && state.events)
             state.events->stopMqttSound();
@@ -170,7 +170,7 @@ void process_inbound(MqttService::State &state, uint32_t now_ms,
         state.snapshot.sound_volume =
             audio_volume_nearest_level(
                 static_cast<uint8_t>(requested));
-        state.preferences->putUChar(
+        ChangedPreferences(*state.preferences).putUChar(
             "mqtt_vol", state.snapshot.sound_volume);
         state.status_dirty = true;
         return;

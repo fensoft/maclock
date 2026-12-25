@@ -39,33 +39,33 @@ bool SettingsStore::begin()
     {
         if (preferences_.isKey("chime_volume"))
         {
-            preferences_.putUChar(
+            ChangedPreferences(preferences_).putUChar(
                 "chime_volume",
                 audio_volume_legacy_index(
                     preferences_.getUChar("chime_volume", 1)));
         }
         if (preferences_.isKey("timer_volume"))
         {
-            preferences_.putUChar(
+            ChangedPreferences(preferences_).putUChar(
                 "timer_volume",
                 audio_volume_legacy_index(
                     preferences_.getUChar("timer_volume", 2)));
         }
         if (preferences_.isKey("startup_volume"))
         {
-            preferences_.putUChar(
+            ChangedPreferences(preferences_).putUChar(
                 "startup_volume",
                 audio_volume_nearest_level(
                     preferences_.getUChar("startup_volume", 80)));
         }
         if (preferences_.isKey("floppy_volume"))
         {
-            preferences_.putUChar(
+            ChangedPreferences(preferences_).putUChar(
                 "floppy_volume",
                 audio_volume_nearest_level(
                     preferences_.getUChar("floppy_volume", 60)));
         }
-        preferences_.putUChar(
+        ChangedPreferences(preferences_).putUChar(
             "volume_scale", kCurrentVolumeScale);
     }
     return true;
@@ -178,17 +178,17 @@ Preferences &SettingsStore::preferences()
 
 bool SettingsStore::saveLanguage(UiLanguage value)
 {
-    return preferences_.putUChar("language", static_cast<uint8_t>(value)) == 1;
+    return ChangedPreferences(preferences_).putUChar("language", static_cast<uint8_t>(value)) == 1;
 }
 
 bool SettingsStore::saveDateFormat(UiDateFormat value)
 {
-    return preferences_.putUChar("date_format", static_cast<uint8_t>(value)) == 1;
+    return ChangedPreferences(preferences_).putUChar("date_format", static_cast<uint8_t>(value)) == 1;
 }
 
 bool SettingsStore::saveTemperatureUnit(UiTemperatureUnit value)
 {
-    return preferences_.putUChar("temp_unit", static_cast<uint8_t>(value)) == 1;
+    return ChangedPreferences(preferences_).putUChar("temp_unit", static_cast<uint8_t>(value)) == 1;
 }
 
 bool SettingsStore::saveCustomClockFace(const char *value)
@@ -204,45 +204,45 @@ bool SettingsStore::saveLoadingScreen(const char *value)
 bool SettingsStore::saveFaceCustomization(
     const FaceCustomizationSettings &value)
 {
-    return preferences_.putBool(
+    return ChangedPreferences(preferences_).putBool(
                kContinuousSecondsKey, value.continuous_seconds) == 1 &&
-           preferences_.putUChar(
+           ChangedPreferences(preferences_).putUChar(
                "animation_speed", static_cast<uint8_t>(value.flip_speed)) == 1 &&
-           preferences_.putUChar(
+           ChangedPreferences(preferences_).putUChar(
                "colon_blink", static_cast<uint8_t>(value.colon_blink)) == 1;
 }
 
 bool SettingsStore::saveTimeFormat(
     const TimeFormatSettings &value)
 {
-    return preferences_.putUChar(
+    return ChangedPreferences(preferences_).putUChar(
                "hour_format", static_cast<uint8_t>(value.hour_format)) == 1 &&
-           preferences_.putBool("show_seconds", value.show_seconds) == 1;
+           ChangedPreferences(preferences_).putBool("show_seconds", value.show_seconds) == 1;
 }
 
 bool SettingsStore::saveScreensaverMode(ScreensaverMode value)
 {
-    return preferences_.putUChar("screen_mode", static_cast<uint8_t>(value)) == 1;
+    return ChangedPreferences(preferences_).putUChar("screen_mode", static_cast<uint8_t>(value)) == 1;
 }
 
 bool SettingsStore::saveScreensaverDelay(uint8_t value)
 {
-    return preferences_.putUChar("screen_delay", value) == 1;
+    return ChangedPreferences(preferences_).putUChar("screen_delay", value) == 1;
 }
 
 bool SettingsStore::saveBootBrightness(BootBrightness value)
 {
-    return preferences_.putUChar("boot_brightness", static_cast<uint8_t>(value)) == 1;
+    return ChangedPreferences(preferences_).putUChar("boot_brightness", static_cast<uint8_t>(value)) == 1;
 }
 
 bool SettingsStore::saveBootMode(bool emulator)
 {
-    return preferences_.putBool("floppy_emulator", emulator) == 1;
+    return ChangedPreferences(preferences_).putBool("floppy_emulator", emulator) == 1;
 }
 
 bool SettingsStore::saveBrightness(uint8_t value)
 {
-    return preferences_.putUChar("brightness", value) == 1;
+    return ChangedPreferences(preferences_).putUChar("brightness", value) == 1;
 }
 
 uint8_t SettingsStore::loadBrightness() const
@@ -255,22 +255,22 @@ uint8_t SettingsStore::loadBrightness() const
 
 bool SettingsStore::saveNightMode(const NightModeSettings &value)
 {
-    return preferences_.putBool("night_enabled", value.enabled) == 1 &&
-           preferences_.putUChar("night_start", value.start_hour) == 1 &&
-           preferences_.putUChar("night_end", value.end_hour) == 1 &&
-           preferences_.putBool("night_off", value.screen_off_enabled) == 1 &&
-           preferences_.putUChar("night_off_at", value.screen_off_hour) == 1;
+    return ChangedPreferences(preferences_).putBool("night_enabled", value.enabled) == 1 &&
+           ChangedPreferences(preferences_).putUChar("night_start", value.start_hour) == 1 &&
+           ChangedPreferences(preferences_).putUChar("night_end", value.end_hour) == 1 &&
+           ChangedPreferences(preferences_).putBool("night_off", value.screen_off_enabled) == 1 &&
+           ChangedPreferences(preferences_).putUChar("night_off_at", value.screen_off_hour) == 1;
 }
 
 bool SettingsStore::saveChime(const ChimeSettings &value,
                               const char *sound_path)
 {
-    return preferences_.putUChar("chime_mode", static_cast<uint8_t>(value.mode)) == 1 &&
-           preferences_.putUChar("chime_sound", value.sound) == 1 &&
-           preferences_.putUChar("chime_volume", value.volume) == 1 &&
-           preferences_.putBool("chime_quiet", value.quiet_enabled) == 1 &&
-           preferences_.putUChar("quiet_start", value.quiet_start_hour) == 1 &&
-           preferences_.putUChar("quiet_end", value.quiet_end_hour) == 1 &&
+    return ChangedPreferences(preferences_).putUChar("chime_mode", static_cast<uint8_t>(value.mode)) == 1 &&
+           ChangedPreferences(preferences_).putUChar("chime_sound", value.sound) == 1 &&
+           ChangedPreferences(preferences_).putUChar("chime_volume", value.volume) == 1 &&
+           ChangedPreferences(preferences_).putBool("chime_quiet", value.quiet_enabled) == 1 &&
+           ChangedPreferences(preferences_).putUChar("quiet_start", value.quiet_start_hour) == 1 &&
+           ChangedPreferences(preferences_).putUChar("quiet_end", value.quiet_end_hour) == 1 &&
            (!sound_path || savePreferenceText(preferences_, "chime_path", sound_path));
 }
 
@@ -319,9 +319,9 @@ bool SettingsStore::saveSystemSounds(
     const char *floppy_path, uint8_t floppy_volume)
 {
     return (!startup_path || savePreferenceText(preferences_, "startup_sound", startup_path)) &&
-           preferences_.putUChar("startup_volume", startup_volume) == 1 &&
+           ChangedPreferences(preferences_).putUChar("startup_volume", startup_volume) == 1 &&
            (!floppy_path || savePreferenceText(preferences_, "floppy_sound", floppy_path)) &&
-           preferences_.putUChar("floppy_volume", floppy_volume) == 1;
+           ChangedPreferences(preferences_).putUChar("floppy_volume", floppy_volume) == 1;
 }
 
 Preferences &emulator_preferences()

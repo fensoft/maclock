@@ -1,3 +1,4 @@
+#include "checked_preferences.h"
 #include "timer_ui.h"
 #include "audio_volume.h"
 #include "localization.h"
@@ -454,9 +455,9 @@ bool TimerService::configure(
         sizeof(g_timer_sound_path));
     if (g_timer_preferences)
     {
-        return g_timer_preferences->putUShort("timer_minutes", g_selected_minutes) == 2 &&
-               g_timer_preferences->putUChar("timer_volume", g_timer_volume) == 1 &&
-               g_timer_preferences->putString("timer_sound", g_timer_sound_path) ==
+        return ChangedPreferences(*g_timer_preferences).putUShort("timer_minutes", g_selected_minutes) == 2 &&
+               ChangedPreferences(*g_timer_preferences).putUChar("timer_volume", g_timer_volume) == 1 &&
+               ChangedPreferences(*g_timer_preferences).putString("timer_sound", g_timer_sound_path) ==
                    strlen(g_timer_sound_path);
     }
     return true;

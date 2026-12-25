@@ -173,7 +173,7 @@ void WifiService::setEnabled(bool enabled)
                   : "Wi-Fi is disabled");
     state_->unlock_state();
     if (state_->preferences)
-        state_->preferences->putBool("wifi_on", enabled);
+        ChangedPreferences(*state_->preferences).putBool("wifi_on", enabled);
 }
 
 bool WifiService::setLocation(
@@ -222,13 +222,13 @@ bool WifiService::setLocation(
     state_->last_ntp_ms = 0;
     if (state_->preferences)
     {
-        state_->preferences->putString("wifi_city", next_city);
-        state_->preferences->putString(
+        ChangedPreferences(*state_->preferences).putString("wifi_city", next_city);
+        ChangedPreferences(*state_->preferences).putString(
             "wifi_country", next_country);
-        state_->preferences->putBool("wifi_coord", false);
-        state_->preferences->putString(
+        ChangedPreferences(*state_->preferences).putBool("wifi_coord", false);
+        ChangedPreferences(*state_->preferences).putString(
             "wifi_loc", pending_location);
-        state_->preferences->putString("wifi_tz", "");
+        ChangedPreferences(*state_->preferences).putString("wifi_tz", "");
     }
     return true;
 }
@@ -277,16 +277,16 @@ bool WifiService::restoreSettings(
         strcmp(current.ssid, settings.ssid) != 0;
 
     if (!state_->preferences ||
-        state_->preferences->putBool("wifi_on", settings.enabled) != 1 ||
+        ChangedPreferences(*state_->preferences).putBool("wifi_on", settings.enabled) != 1 ||
         !savePreferenceText(*state_->preferences, "wifi_ssid", settings.ssid) ||
         !savePreferenceText(*state_->preferences, "wifi_city", settings.city) ||
         !savePreferenceText(*state_->preferences, "wifi_country", country.c_str()) ||
-        state_->preferences->putBool("wifi_coord", settings.coordinates_valid) != 1 ||
-        state_->preferences->putDouble("wifi_lat", settings.latitude) != sizeof(double) ||
-        state_->preferences->putDouble("wifi_lon", settings.longitude) != sizeof(double) ||
+        ChangedPreferences(*state_->preferences).putBool("wifi_coord", settings.coordinates_valid) != 1 ||
+        ChangedPreferences(*state_->preferences).putDouble("wifi_lat", settings.latitude) != sizeof(double) ||
+        ChangedPreferences(*state_->preferences).putDouble("wifi_lon", settings.longitude) != sizeof(double) ||
         !savePreferenceText(*state_->preferences, "wifi_loc", settings.location) ||
         !savePreferenceText(*state_->preferences, "wifi_tz", settings.timezone) ||
-        state_->preferences->putInt("wifi_offset", settings.utc_offset_seconds) != sizeof(int32_t))
+        ChangedPreferences(*state_->preferences).putInt("wifi_offset", settings.utc_offset_seconds) != sizeof(int32_t))
         return false;
 
     WifiBackupSettings normalized = settings;
