@@ -7,7 +7,8 @@
 namespace ProjectContract {
 constexpr size_t MaxBytes = 32768, MaxObjects = 64, MaxTexts = 32, MaxImages = 8;
 
-inline bool valid(const JsonDocument &doc, bool loading, size_t bytes)
+inline bool valid(const JsonDocument &doc, bool loading, size_t bytes,
+                  UiLanguage language = AllLanguages)
 {
     JsonArrayConst objects = doc["objects"];
     if (!bytes || bytes > MaxBytes || doc.overflowed() ||
@@ -42,8 +43,8 @@ inline bool valid(const JsonDocument &doc, bool loading, size_t bytes)
             const char *source = item["template"] | "";
             if (!loading && variants.size()) {
                 for (JsonVariantConst variant : variants)
-                    if (!textFits(variant | source, translations, false)) return false;
-            } else if (!textFits(source, translations, loading)) return false;
+                    if (!textFits(variant | source, translations, false, language)) return false;
+            } else if (!textFits(source, translations, loading, language)) return false;
             const char *font = item["font_family"] | "lv_font_chicago_8";
             if (loading && strcmp(font, "lv_font_chicago_8") && strcmp(font, "lv_font_chicago_24") &&
                 strcmp(font, "lv_font_chicago_32") && strcmp(font, "lv_font_chicago_48"))

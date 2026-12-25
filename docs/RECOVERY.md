@@ -48,6 +48,20 @@ for another file. Resolve the name conflict or exclude that category.
 The limit is 256 entries including the configuration (at most 64 KiB).
 If space is tight, restore fewer groups rather than deleting the only copy.
 
+### Older projects with long translations
+
+An installed project can still run if the requested language (or its English
+fallback) fits. Switching languages may expose an oversized label. Saving a
+project or restoring its files checks **all five languages**: after translation,
+each clock text variant must fit in 191 UTF-8 bytes and each loading label in
+159. Count the whole template, not just the translated word.
+
+Keep the original ZIP. If preview rejects an older project, uncheck its category
+and preview again to recover the other groups without replacing installed
+projects. Shorten the affected text in a copy of the project, including any
+random variants, then save it with the editor and verify the preview before
+switching languages. Keep its images alongside the project.
+
 ## If something goes wrong
 
 1. Keep power stable. Note the running version, message and free space.

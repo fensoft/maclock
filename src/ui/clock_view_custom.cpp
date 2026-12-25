@@ -781,7 +781,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
             file.close();
             JsonArrayConst objects = document["objects"];
             JsonObjectConst translations = document["translations"];
-            if (error || !ProjectContract::valid(document, false, bytes))
+            if (error || !ProjectContract::valid(document, false, bytes, ui().settings.language))
             {
                 custom_face_error(*this, "Invalid project");
             }

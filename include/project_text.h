@@ -42,10 +42,17 @@ inline bool localize(const char *source, JsonObjectConst translations,
     return true;
 }
 
-inline bool textFits(const char *source, JsonObjectConst translations, bool loading)
+// New publications must work in every language. For an installed project,
+// only the requested translation (including its fallback) needs to fit.
+constexpr UiLanguage AllLanguages = UI_LANGUAGE_COUNT;
+
+inline bool textFits(const char *source, JsonObjectConst translations, bool loading,
+                     UiLanguage language)
 {
     const size_t capacity = loading ? LoadingTextCapacity : FaceTextCapacity;
     if (!strstr(source, "{tr.")) return strlen(source) < capacity;
+    if (language != AllLanguages)
+        return localize(source, translations, language, loading, nullptr, capacity);
     for (unsigned i = 0; i < UI_LANGUAGE_COUNT; ++i)
         if (!localize(source, translations, static_cast<UiLanguage>(i), loading, nullptr, capacity))
             return false;

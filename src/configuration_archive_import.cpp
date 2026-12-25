@@ -132,7 +132,7 @@ void ConfigurationArchive::receiveUpload(WebServer &server, bool preview)
 
 // Settings can be restored before media. Report unresolved selections
 // without dropping their IDs or blocking a later media-only import.
-static bool selected_project_ready(const String &directory, bool loading,
+static bool selected_project_ready(const String &directory, bool loading, UiLanguage language,
                                    const std::vector<String> &media)
 {
     const auto incoming = [&](const String &path) {
@@ -146,7 +146,7 @@ static bool selected_project_ready(const String &directory, bool loading,
         return false;
     const size_t bytes = file.size();
     JsonDocument project;
-    if (deserializeJson(project, file) || !ProjectContract::valid(project, loading, bytes))
+    if (deserializeJson(project, file) || !ProjectContract::valid(project, loading, bytes, language))
         return false;
     file.close();
     return ProjectContract::hasAssets(project, [&](const char *name) {
@@ -201,7 +201,7 @@ void ConfigurationArchive::finishUpload(WebServer &server)
             if (!*id) continue;
             const String directory = String(loading ? "loading/" : "clockface/") + id;
             if (strpbrk(id, "/\\") || !valid_relative_path(id) ||
-                !selected_project_ready(directory, loading, media))
+                !selected_project_ready(directory, loading, configuration.settings.language, media))
                 missing_projects.push_back(directory);
         }
     }

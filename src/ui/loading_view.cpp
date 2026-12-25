@@ -106,7 +106,7 @@ bool LoadingView::begin(uint32_t now)
         const size_t bytes = file.size();
         file.close();
         JsonArrayConst objects = document["objects"];
-        if (!ProjectContract::valid(document, true, bytes))
+        if (!ProjectContract::valid(document, true, bytes, ui().settings.language))
         {
             if (!directory) directory = LittleFS.open("/loading");
             selected = "";

@@ -181,6 +181,35 @@ class BackupTests(unittest.TestCase):
                 self.assertEqual(denied.code, 400)  # firmware validator, not a transport rejection
             self.assertEqual(self.export()[path], valid)
 
+    def test_installed_projects_check_only_the_requested_language(self):
+        config = json.loads(self.archive["configuration.json"])
+        config["settings"].update(customClockFace="mine", loadingScreen="custom")
+        manifests = {}
+        for kind, name, size in (("clockface", "mine", 96), ("loading", "custom", 80)):
+            path = f"{kind}/{name}/{kind}.json"
+            project = json.loads(self.archive[path])
+            label = dict(type="text", x=1, y=1, width=280, height=12, template="{tr.hello}")
+            if kind == "clockface":
+                label.update(template="Default", random=["Hi", "{tr.hello}"])
+            project.update(objects=[label], translations={"hello": {"en": "Hi", "fr": "é" * size}})
+            manifests[path] = json.dumps(project).encode()
+            (self.live / path).write_bytes(manifests[path])
+
+        api = self.base.split("configuration/")[0]
+        with urlopen(api + "clockface/select", b"name=mine", timeout=5) as response:
+            self.assertTrue(json.load(response)["ok"])
+        for language, unavailable in ((0, []), (1, ["clockface/mine", "loading/custom"]), (4, [])):
+            config["settings"]["language"] = language
+            backup = {"configuration.json": json.dumps(config), **manifests}
+            preview = self.restore(backup, query="?parts=1", preview=True)
+            self.assertEqual(preview["missingProjects"], unavailable)
+        # Replacing a manifest, unlike selecting it, must be safe in every locale.
+        config["settings"]["language"] = 0
+        for path, content in manifests.items():
+            for preview in (True, False):
+                self.restore({"configuration.json": json.dumps(config), path: content}, 400, preview=preview)
+            self.assertEqual(self.export()[path], content)
+
     def test_project_translation_limits_before_publication(self):
         for kind, name, maximum in (("clockface", "mine", 191), ("loading", "custom", 159)):
             with self.subTest(kind=kind):

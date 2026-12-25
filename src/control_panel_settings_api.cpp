@@ -403,14 +403,15 @@ static void apply_appearance()
         send_result(false, "Invalid loading screen", 400);
         return;
     }
+    const auto requested_language = static_cast<UiLanguage>(language);
     if (custom_clock_face.length() && !ProjectContract::validFile(
-            String("/clockface/") + custom_clock_face + "/clockface.json", false))
+            String("/clockface/") + custom_clock_face + "/clockface.json", false, requested_language))
     {
         send_result(false, "Invalid clock face project", 400);
         return;
     }
     if (loading_screen.length() && !ProjectContract::validFile(
-            String("/loading/") + loading_screen + "/loading.json", true))
+            String("/loading/") + loading_screen + "/loading.json", true, requested_language))
     {
         send_result(false, "Loading screen not found", 404);
         return;
@@ -427,7 +428,7 @@ static void apply_appearance()
     face_customization.continuous_seconds = continuous_seconds != 0;
     const bool applied = g_events &&
         g_events->applyControlAppearance(
-            static_cast<UiLanguage>(language),
+            requested_language,
             static_cast<uint8_t>(brightness),
             face_customization,
             time_format,
@@ -741,7 +742,7 @@ static void preview_loading_screen()
 {
     const String screen = safe_loading_name(g_server.arg("screen"));
     if (!screen.length() || !ProjectContract::validFile(
-            String("/loading/") + screen + "/loading.json", true))
+            String("/loading/") + screen + "/loading.json", true, localization_get_language()))
     {
         send_result(false, "Loading screen not found", 404);
         return;

@@ -378,13 +378,13 @@ static void select_clockface_project()
         send_result(false, "Invalid clock face name", 400);
         return;
     }
+    const ControlPanelSnapshot snapshot = g_events->controlPanelSnapshot();
     if (!clear && !ProjectContract::validFile(
-            String("/clockface/") + name + "/clockface.json", false))
+            String("/clockface/") + name + "/clockface.json", false, snapshot.settings.language))
     {
         send_result(false, "Clock face not found", 404);
         return;
     }
-    const ControlPanelSnapshot snapshot = g_events->controlPanelSnapshot();
     const bool applied = g_events->applyControlAppearance(
         snapshot.settings.language, snapshot.brightness,
         snapshot.settings.face_customization, snapshot.settings.time_format,
