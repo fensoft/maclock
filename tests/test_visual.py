@@ -10,12 +10,23 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from visual_fixtures import capture
+from visual_fixtures import LANGUAGES, PAGES, capture
 
 SIMULATOR = os.environ.get("MACLOCK_SIMULATOR")
 
 
 class ManualLinks(unittest.TestCase):
+    def test_all_current_configuration_pages_are_linked(self):
+        for code in LANGUAGES:
+            suffix = "" if code == "en" else "." + code
+            prefix = "img/manual/" + ("" if code == "en" else code + "/")
+            text = (ROOT / f"manual{suffix}.md").read_text(encoding="utf-8")
+            for name in PAGES:
+                with self.subTest(locale=code, page=name):
+                    self.assertIn(f"]({prefix}{name}.png)", text)
+            for retired in ("display", "face-details"):
+                self.assertNotIn(f"]({prefix}{retired}.png)", text)
+
     def test_local_references(self):
         for suffix in ("", ".fr", ".es", ".de", ".it"):
             manual = ROOT / f"manual{suffix}.md"
@@ -45,16 +56,16 @@ class Visual(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             capture(SIMULATOR, directory, "manual")
-            self.assertEqual(len(list(directory.glob("*.ppm"))), 5 * 19)
+            self.assertEqual(len(list(directory.glob("*.ppm"))), len(LANGUAGES) * len(PAGES))
             repeated = directory / "repeat"
             capture(SIMULATOR, repeated, "manual")
             for path in directory.glob("*.ppm"):
                 self.assertEqual(hashlib.sha256(path.read_bytes()).digest(),
                                  hashlib.sha256((repeated / path.name).read_bytes()).digest(),
                                  f"Unstable manual frame: {path.name}")
-            for page in range(19):
+            for page in PAGES.values():
                 frames = {self.read_frame(directory / f"{language}-{page}.ppm")
-                          for language in range(5)}
+                          for language in LANGUAGES.values()}
                 self.assertGreater(len(frames), 1, f"untranslated page {page}")
 
     def test_frames(self):

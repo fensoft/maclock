@@ -76,9 +76,16 @@ Unter **Allgemein > Datum / Uhrzeit** einen Wert auswählen und mit **-** oder
 
 ## 5. Zifferblätter und Anzeige
 
-**Anzeige > Anzeige** steuert führende Null, Wochentag, Sekunden und helles
-oder dunkles Design. Unter **Anzeige > Zifferblatt** stehen Macintosh, Kompakt,
-Analog, Flip, Kilometerzähler und Mac OS 8 bereit.
+Unter **Anzeige > Zifferblatt** wählst du ein integriertes oder eigenes
+Zifferblatt aus. Mit **Weiter** öffnest du die **Zifferblatt-Einstellungen**.
+Hier kannst du die Animationsgeschwindigkeit, das Blinken des Doppelpunkts,
+die kontinuierliche Bewegung des Sekundenzeigers und die Sekundenanzeige
+einstellen. Die Wirkung hängt vom Zifferblatt ab. Bei eigenen Projekten
+steuert **Sekunden anzeigen** auch die davon abhängigen Ebenen.
+
+| Zifferblatt | Zifferblatt-Einstellungen |
+| --- | --- |
+| ![Zifferblatt](img/manual/de/clock-face.png) | ![Zifferblatt-Einstellungen](img/manual/de/face-style.png) |
 
 | Macintosh | Kompakt | Analog |
 | --- | --- | --- |
@@ -88,13 +95,8 @@ Analog, Flip, Kilometerzähler und Mac OS 8 bereit.
 | --- | --- | --- |
 | ![](img/manual/clock-flip.png) | ![](img/manual/clock-odometer.png) | ![](img/manual/clock-macos8.png) |
 
-Akzentfarbe, Zifferngröße, Wetteranzeige und Flip-Geschwindigkeit sind ebenfalls
-einstellbar.
-
-Eigene Zifferblattprojekte können lokalisierte Inhalte enthalten. Im
-Zifferblatt-Editor lassen sich bedingte Elemente für einen aktiven Alarm und
-für die Option **Sekunden anzeigen** festlegen. Die Editorvorschau zeigt das
-Projekt mit seinen Einstellungen, ohne die Auswahl auf dem Gerät zu ändern.
+Eigene Zifferblätter können übersetzte Texte enthalten und Ebenen nur bei
+aktivem Wecker anzeigen. Die Editorvorschau ändert die Auswahl am Gerät nicht.
 
 ## 6. Bildschirmschoner
 

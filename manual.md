@@ -110,21 +110,15 @@ Open **General > Regional** to choose:
 
 ## 5. Clock Faces and Display
 
-### Display options
+Choose a built-in or custom face under **Display > Clock Face**. Press
+**Next** for **Face Settings**. You can change the animation speed, blinking
+colon, continuous seconds movement and whether seconds appear. The effect
+depends on the selected face. In a custom project, **Show seconds** also
+controls layers that depend on this setting.
 
-Open **Display > Display** to choose whether to show:
-
-- An initial zero before single-digit hours.
-- The weekday.
-- Seconds.
-- A light or dark appearance.
-
-![Basic display options](img/manual/display.png)
-
-### Clock faces
-
-Open **Display > Clock Face** and choose the face you prefer. The selected face
-uses your language and regional time settings where it supports them.
+| Clock Face | Face Settings |
+| --- | --- |
+| ![Clock Face](img/manual/clock-face.png) | ![Face Settings](img/manual/face-style.png) |
 
 | Macintosh | Compact |
 | --- | --- |
@@ -138,14 +132,8 @@ uses your language and regional time settings where it supports them.
 | --- | --- |
 | ![Odometer display mode](img/manual/clock-odometer.png) | ![Mac OS 8 display mode](img/manual/clock-macos8.png) |
 
-You can also choose an accent color, numeral size, weather display, and Flip
-animation speed. Custom faces can provide additional conditional choices, such
-as showing an active alarm or seconds. Changing **Show Seconds** rebuilds a
-custom face so its optional seconds content is applied.
-
-| Clock face | Style | Details |
-| --- | --- | --- |
-| ![Clock face choices](img/manual/clock-face.png) | ![Accent and numeral size](img/manual/face-style.png) | ![Weather and animation detail](img/manual/face-details.png) |
+Faces can use localized text and show a layer only when an alarm is active.
+Preview changes in the editor without switching the clock to that face.
 
 ## 6. Screensavers
 

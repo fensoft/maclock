@@ -79,10 +79,16 @@ parte y usa **-** o **+**. Mantén pulsado para repetir.
 
 ## 5. Esferas y pantalla
 
-En **Pantalla > Pantalla**, elige cero inicial, día de la semana, segundos y
-apariencia clara u oscura. En **Pantalla > Esfera**, elige una esfera integrada
-o personalizada, como Macintosh, Compacta, Analógica, Flip, Odómetro o Mac OS
-8. El contenido de las esferas adaptadas al idioma usa tu idioma elegido.
+En **Pantalla > Esfera**, elige una esfera integrada o personalizada.
+Pulsa **Siguiente** para abrir **Ajustes de esfera**. Puedes cambiar la
+velocidad de animación, el parpadeo de los dos puntos, el movimiento continuo
+del segundero y la visualización de los segundos. El resultado depende de la
+esfera. En las esferas personalizadas, **Mostrar segundos** también controla
+las capas que dependen de esta opción.
+
+| Esfera | Ajustes de esfera |
+| --- | --- |
+| ![Esfera](img/manual/es/clock-face.png) | ![Ajustes de esfera](img/manual/es/face-style.png) |
 
 | Macintosh | Compacta | Analógica |
 | --- | --- | --- |
@@ -92,10 +98,8 @@ o personalizada, como Macintosh, Compacta, Analógica, Flip, Odómetro o Mac OS
 | --- | --- | --- |
 | ![](img/manual/clock-flip.png) | ![](img/manual/clock-odometer.png) | ![](img/manual/clock-macos8.png) |
 
-También puedes ajustar el color de acento, tamaño de números, información
-meteorológica y velocidad de la animación Flip. Las esferas personalizadas
-pueden mostrar condicionalmente la alarma activa y los segundos; la opción
-**Mostrar segundos** reconstruye la esfera para aplicar el cambio.
+Las esferas pueden mostrar texto traducido y capas solo cuando hay una alarma
+activa. La vista previa del editor no cambia la esfera seleccionada en el reloj.
 
 ## 6. Salvapantallas
 

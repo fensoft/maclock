@@ -7,6 +7,16 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 
 
+LANGUAGES = {"en": 0, "fr": 1, "es": 2, "de": 3, "it": 4}
+# BootOptionsPage order. Display and Face Details no longer have standalone pages.
+PAGES = {name: index for index, name in enumerate((
+    "configuration-hub", "language", "regional", "date-time", "clock-face",
+    "face-style", "screensaver", "night-schedule", "night-behavior", "chime-mode",
+    "chime-sound", "chime-volume", "quiet-hours", "start-mode", "preferences",
+    "wifi", "tools", "software-update-page", "about",
+))}
+
+
 def capture(simulator, directory, mode):
     data = directory / f"{mode}-data"
     ignore = ["vMac.ROM", "disk*.dsk*", "._*", ".DS_Store"]

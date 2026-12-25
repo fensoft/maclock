@@ -5,7 +5,7 @@ from pathlib import Path
 import argparse
 import os
 import tempfile
-from visual_fixtures import capture
+from visual_fixtures import LANGUAGES, PAGES, capture
 import json
 import subprocess
 import time
@@ -18,14 +18,6 @@ from PIL import Image, ImageChops, ImageStat
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "img" / "manual"
 PORT = 18112
-LANGUAGES = {"en": 0, "fr": 1, "es": 2, "de": 3, "it": 4}
-# BootOptionsPage order. Display and Face Details no longer have standalone pages.
-PAGES = {name: index for index, name in enumerate((
-    "configuration-hub", "language", "regional", "date-time", "clock-face",
-    "face-style", "screensaver", "night-schedule", "night-behavior", "chime-mode",
-    "chime-sound", "chime-volume", "quiet-hours", "start-mode", "preferences",
-    "wifi", "tools", "software-update-page", "about",
-))}
 
 
 def api(path: str, values: dict | None = None) -> dict:

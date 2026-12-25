@@ -305,6 +305,15 @@ The fixture runner uses temporary data and profile directories. Use
 [the runtime profiling guide](docs/runtime-profiling.md) for measurements and
 [the recovery matrix](docs/RECOVERY.md) for the separate hardware checks.
 
+### Localized settings screenshots
+
+With `MACLOCK_SIMULATOR` set and Pillow installed, use
+`python3 -B scripts/capture_manual_localized.py --simulator "$MACLOCK_SIMULATOR"`
+to refresh the 19 configuration pages in each of the five manuals. Pass
+`--output build/manual-preview` to review them outside the tracked image
+directory. The headless fixture uses a fixed date, stepped animations and
+synthetic emulator files. It does not operate the interactive window.
+
 ### Compare release packages
 
 Run from the root with two local manifests produced by the packager:

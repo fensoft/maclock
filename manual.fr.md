@@ -88,14 +88,16 @@ valeur puis utilisez **-** et **+**. Un appui prolongé répète l’action.
 
 ## 5. Cadrans et affichage
 
-Dans **Affichage > Affichage**, activez selon vos préférences le zéro initial,
-le jour de la semaine, les secondes et le thème clair ou sombre.
+Dans **Affichage > Cadran**, choisissez un cadran intégré ou personnalisé.
+Appuyez sur **Suivant** pour ouvrir **Réglages du cadran**. Vous pouvez
+régler la vitesse d’animation, le clignotement des deux-points, le mouvement
+continu de la trotteuse et l’affichage des secondes. Le résultat dépend du
+cadran. Sur un cadran personnalisé, **Afficher secondes** commande aussi
+les calques qui dépendent de cette option.
 
-![Options d’affichage](img/manual/fr/display.png)
-
-Dans **Affichage > Cadran**, choisissez un cadran intégré ou personnalisé,
-notamment Macintosh, Compact, Analogique, Flip, Compteur ou Mac OS 8. Le texte
-des cadrans adaptés à la langue utilise votre choix de langue.
+| Cadran | Réglages du cadran |
+| --- | --- |
+| ![Cadran](img/manual/fr/clock-face.png) | ![Réglages du cadran](img/manual/fr/face-style.png) |
 
 | Macintosh | Compact | Analogique |
 | --- | --- | --- |
@@ -105,10 +107,8 @@ des cadrans adaptés à la langue utilise votre choix de langue.
 | --- | --- | --- |
 | ![Flip](img/manual/clock-flip.png) | ![Compteur](img/manual/clock-odometer.png) | ![Mac OS 8](img/manual/clock-macos8.png) |
 
-La couleur d’accent, la taille des chiffres, la météo et la vitesse de
-l’animation Flip sont également réglables. Les cadrans personnalisés peuvent
-afficher conditionnellement l’alarme active et les secondes ; l’option
-**Afficher les secondes** reconstruit le cadran pour appliquer ce choix.
+Les cadrans peuvent afficher des textes traduits et un calque uniquement si
+une alarme est active. L’aperçu de l’éditeur ne change pas le cadran de la Maclock.
 
 ## 6. Économiseurs d’écran
 

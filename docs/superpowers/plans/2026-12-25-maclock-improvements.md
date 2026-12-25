@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 66/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 67/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**5 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**4 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -46,7 +46,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **2/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
 | [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **2/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **3/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **3/3** |
-| [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **2/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
+| [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **2/3**<br>[27 — Make visual regressions visible](#task-27) **2/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
 | [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **3/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **4/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
 
 ## Decision summary
@@ -382,7 +382,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 - [x] Use the framebuffer already produced by [`CMakeLists.txt:338`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/CMakeLists.txt#L338). Its current pass expression checks RTC text, not pixels. Freeze time, random seed, locale, peripherals and input; assert viewport position, non-empty required regions and selected reference crops rather than every animated pixel.
 - [ ] **Board: Framebuffer crops pass; compare rotation and colors on the physical TFT.** — Cover boot fallback, custom/legacy loading, 13 faces, language expansion, night dimming, alarm overlay, MQTT interruption and representative screensavers from [`src/ui/screensavers/`](../../../src/ui/screensavers/). Test repeated face changes and stale image caches. Review real TFT colors and rotation separately.
-- [ ] **Partial: Five manuals pass reference checks; localized screenshots were not regenerated for this run.** — Generate documentation screenshots with [`scripts/capture_manual_localized.py`](../../../scripts/capture_manual_localized.py) from the same deterministic states. Check local links and images in all five manuals. Keep generated screenshots out of unrelated development diffs.
+- [x] **All 95 settings screenshots were generated twice from identical headless fixtures. Tests compare every frame and check that all five manuals link current pages.** — Generate documentation screenshots with [`scripts/capture_manual_localized.py`](../../../scripts/capture_manual_localized.py) from the same deterministic states. Check local links and images in all five manuals. Keep generated screenshots out of unrelated development diffs.
 
 <a id="task-28"></a>
 

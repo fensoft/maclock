@@ -78,9 +78,16 @@ usa **-** o **+**. Tieni premuto per ripetere.
 
 ## 5. Quadranti e display
 
-In **Display > Display** scegli zero iniziale, giorno della settimana, secondi
-e tema chiaro o scuro. In **Display > Quadrante** scegli Macintosh, Compatto,
-Analogico, Flip, Contachilometri o Mac OS 8.
+In **Schermo > Quadrante** scegli un quadrante integrato o personalizzato.
+Premi **Successivo** per aprire **Impostazioni quadrante**. Puoi regolare
+la velocità dell’animazione, il lampeggio dei due punti, il movimento continuo
+della lancetta dei secondi e la visualizzazione dei secondi. Il risultato
+dipende dal quadrante. Nei progetti personalizzati, **Mostra secondi**
+controlla anche i livelli che dipendono da questa opzione.
+
+| Quadrante | Impostazioni quadrante |
+| --- | --- |
+| ![Quadrante](img/manual/it/clock-face.png) | ![Impostazioni quadrante](img/manual/it/face-style.png) |
 
 | Macintosh | Compatto | Analogico |
 | --- | --- | --- |
@@ -90,13 +97,8 @@ Analogico, Flip, Contachilometri o Mac OS 8.
 | --- | --- | --- |
 | ![](img/manual/clock-flip.png) | ![](img/manual/clock-odometer.png) | ![](img/manual/clock-macos8.png) |
 
-Sono regolabili anche colore d’accento, dimensione dei numeri, meteo e velocità
-dell’animazione Flip.
-
-I progetti di quadrante personali possono contenere testi localizzati. Nell’Editor
-quadranti puoi definire elementi condizionali per un allarme attivo e per
-l’opzione **Mostra secondi**. L’anteprima dell’editor mostra il progetto con le
-sue impostazioni senza cambiare il quadrante selezionato sul dispositivo.
+I quadranti possono mostrare testi tradotti e livelli solo quando una sveglia
+è attiva. L’anteprima dell’editor non cambia il quadrante selezionato sul dispositivo.
 
 ## 6. Salvaschermo
 
