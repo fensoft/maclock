@@ -101,6 +101,13 @@ jobs:
           fi
           cat build/release-report/comparison.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify the embedded panel and record installed packages
+        run: |
+          pio pkg list -e lolin_s3 > "$RUNNER_TEMP/platformio-list.txt"
+          pio --version > build/release-report/platformio-core.txt
+          python scripts/build_evidence.py .pio/build/lolin_s3 \
+            --pio-list "$RUNNER_TEMP/platformio-list.txt" --output build/release-report/firmware.json
+
       - name: Upload validation reports
         uses: actions/upload-artifact@v4
         with:

@@ -73,10 +73,17 @@ jobs:
         run: |
           "MACLOCK_NPM_EXECUTABLE=$((Get-Command npm.cmd).Source)" >> $env:GITHUB_ENV
 
+      - name: Set up Python for build evidence
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install control-panel dependencies
         working-directory: web/control-panel
         shell: pwsh
-        run: npm ci
+        run: |
+          npm ci
+          npm run build
 
       - name: Prepare Mini vMac source
         run: bash ./prepare.sh
@@ -86,6 +93,17 @@ jobs:
 
       - name: Build simulator
         run: cmake --build --preset windows-ucrt64-debug
+
+      - name: Verify the embedded panel and record desktop dependencies
+        shell: pwsh
+        run: python scripts/build_evidence.py build/windows-ucrt64-debug --output build/release-report/windows.json
+
+      - name: Upload build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: maclock-report-windows
+          path: build/release-report/windows.json
+          if-no-files-found: error
 
       - name: Run simulator tests
         run: ctest --preset windows-ucrt64-debug

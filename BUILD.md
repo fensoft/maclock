@@ -243,8 +243,24 @@ See [README.md](README.md#troubleshooting) for software troubleshooting and
 
 Use PlatformIO Core 6.1.18 (the release workflow version), Node 22 and
 `npm ci`. The library versions in platformio.ini match the validated firmware;
-the desktop target uses the tagged revisions declared in CMake. Record
-`pio pkg list -e lolin_s3`, `node --version` and the Git revision for comparisons.
+the desktop target uses the tagged revisions declared in CMake. The release and
+desktop workflows compare the clean web header to the target-generated
+header, verify the embedded gzip against its ETag and record the source
+revision, lockfile, resolved web versions and HTML digest. Firmware reports
+include the actual PlatformIO package versions; desktop reports include each
+FetchContent tag and resolved Git commit. The two targets share LVGL 9.4.0
+and ArduinoJson 7.4.3; display, audio and network backends are target-specific.
+To generate these JSON reports locally after the automated checks:
+
+```sh
+pio pkg list -e lolin_s3 > build/platformio-list.txt
+python3 scripts/build_evidence.py .pio/build/lolin_s3 --pio-list build/platformio-list.txt --output build/release-report/firmware.json
+python3 scripts/build_evidence.py build/macos-debug --output build/release-report/mac.json
+```
+
+Compare `panel.htmlSha256` across systems independently of gzip packaging.
+The Windows workflow uses `build/windows-ucrt64-debug` in the same command.
+
 `prepare.sh` verifies Mini vMac 36.04 before extraction and stamps the ordered
 patch inputs. For a stale or unstamped existing source tree, move it outside
 `src` for inspection before preparing a replacement. No disks are downloaded.

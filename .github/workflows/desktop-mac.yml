@@ -49,9 +49,16 @@ jobs:
           cache: npm
           cache-dependency-path: web/control-panel/package-lock.json
 
+      - name: Set up Python for build evidence
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install control-panel dependencies
         working-directory: web/control-panel
-        run: npm ci
+        run: |
+          npm ci
+          npm run build
 
       - name: Prepare Mini vMac source
         run: bash ./prepare.sh
@@ -61,6 +68,16 @@ jobs:
 
       - name: Build simulator
         run: cmake --build --preset macos-debug
+
+      - name: Verify the embedded panel and record desktop dependencies
+        run: python scripts/build_evidence.py build/macos-debug --output build/release-report/mac.json
+
+      - name: Upload build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: maclock-report-mac
+          path: build/release-report/mac.json
+          if-no-files-found: error
 
       - name: Run simulator tests
         run: ctest --preset macos-debug
