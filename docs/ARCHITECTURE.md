@@ -450,7 +450,10 @@ expand `{tr.*}` entries with English fallback and localized `{weather}` labels;
 loading projects similarly expand `{tr.*}` entries. The web panel's
 `npm run i18n:check` enforces shared locale coverage. Applying a changed
 12/24-hour or Show Seconds setting hides and rebuilds the active custom face so
-conditional and time-dependent content is recreated.
+conditional and time-dependent content is recreated. The web editor initializes
+its preview from those two settings, using a fixed 16:42:37 example. Preview
+changes are local to the editor. Weather labels follow the preview language,
+but weather image filenames always use the English asset key.
 
 Holding Clock and Alarm together for two seconds remains an alternate
 Configuration shortcut. The floppy level controls the small disk icon.

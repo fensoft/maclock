@@ -35,7 +35,7 @@ const state = {
   alarms: [alarm, { ...alarm, hour: 8 }], timer: {}, screensaver: {}, mqtt: {},
 };
 
-async function mount(t, component, handle = () => {}, storage = { getItem() {}, setItem() {}, removeItem() {} }) {
+async function mount(t, component, handle = () => {}, storage = { getItem() {}, setItem() {}, removeItem() {} }, mode = "loading") {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   globalThis.window = Object.assign(new EventTarget(), {
     location: { hash: "" }, setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {},
@@ -47,7 +47,7 @@ async function mount(t, component, handle = () => {}, storage = { getItem() {}, 
   globalThis.ResizeObserver = class { disconnect() {} };
   globalThis.fetch = async (path, options) => await handle(path, options) ??
     json(path === "/api/state" ? state : options?.method === "POST" ? { ok: true } : {});
-  const app = renderer.createApp({ ...component, render: () => null }, component === Editor ? { mode: "loading" } : {});
+  const app = renderer.createApp({ ...component, render: () => null }, component === Editor ? { mode } : {});
   const vm = app.mount({});
   let disposed = false;
   const dispose = () => { if (!disposed) app.unmount(); disposed = true; };
@@ -685,4 +685,40 @@ test("duplicating a loading screen does not discard edits made during publicatio
   assert.equal(editor.project.objects[0].template, "after");
   assert.equal(editor.selectedFace, "original");
   assert.ok(editor.savedFaces.includes("my_copy"));
+});
+
+test("face preview respects clock format, seconds, language and weather independently", async t => {
+  const appearance = { ...state.appearance, hourFormat: 1, showSeconds: true };
+  const editor = await mount(t, Editor, path =>
+    path === "/api/state" ? json({ ...state, appearance }) : undefined, undefined, "face");
+  assert.equal(editor.format("{time} {meridiem}"), "04:42:37 PM");
+  editor.project.translations = { greeting: { en: "Time {time_min}", fr: "Heure {time_min}" } };
+  const expected = {
+    en: ["Sunny", "Cloudy", "Rainy"], fr: ["Ensoleillé", "Nuageux", "Pluvieux"],
+    es: ["Soleado", "Nublado", "Lluvioso"], de: ["Sonnig", "Bewölkt", "Regnerisch"],
+    it: ["Soleggiato", "Nuvoloso", "Piovoso"],
+  };
+  const original = editor.projectJson();
+  for (const [locale, labels] of Object.entries(expected)) {
+    editor.previewLanguage = locale;
+    for (const [index, condition] of ["sunny", "cloudy", "rainy"].entries()) {
+      editor.setPreviewWeather(condition);
+      assert.equal(editor.format("{weather}"), labels[index]);
+      assert.equal(editor.format("macos8_{weather_asset}.png"), "macos8_" + condition + ".png");
+      for (const twelve of [false, true]) {
+        editor.previewHourFormat = Number(twelve);
+        for (const seconds of [false, true]) {
+          editor.values.show_time_seconds = seconds;
+          const hour = twelve ? "04" : "16";
+          assert.equal(editor.format("{time}"), hour + ":42" + (seconds ? ":37" : ""));
+          assert.equal(editor.format("{hour_tens}{hour_ones} {time_seconds}"), hour + " " + hour + ":42:37");
+          assert.equal(editor.format("{tr.greeting}"), (locale === "fr" ? "Heure " : "Time ") + hour + ":42");
+          assert.equal(editor.isVisible("show_time_seconds == true"), seconds);
+        }
+      }
+    }
+  }
+  editor.values.weather_available = false;
+  assert.equal(editor.format("{weather}"), "--");
+  assert.equal(editor.projectJson(), original);
 });

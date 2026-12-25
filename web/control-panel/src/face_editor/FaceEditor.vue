@@ -6,7 +6,7 @@ import { projectError } from "./projectContract";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { clockFaceAssetUrl, deleteLoadingScreen, fetchClockFaceFonts, fetchClockFaceGlyph, fetchClockFaces, fetchLoadingScreens, fetchState, listClockFaceAssets, listLoadingScreenAssets, loadClockFace, loadLoadingScreen, loadingScreenAssetUrl, previewLoadingScreen, renameLoadingScreen, saveClockFace, saveLoadingScreen, selectClockFace, uploadClockFaceAsset, uploadLoadingScreenAsset } from "../api";
 import { previewUnusedImages, removeUnusedImage } from "../api";
-import { translate } from "../i18n";
+import { languageCodes, translate } from "../i18n";
 
 const props = defineProps({ mode: { type: String, default: "face" } });
 const emit = defineEmits(["project-changed"]);
@@ -28,6 +28,8 @@ const status = ref("");
 const newObjectType = ref("rectangle");
 const selectedPlaceholder = ref("time");
 const previewLanguage = ref("en");
+const previewHourFormat = ref(0);
+const previewLocale = computed(() => Math.max(0, languageCodes.indexOf(previewLanguage.value)));
 const savedFaces = ref([]);
 const savedFaceOptions = ref([]);
 const selectedFace = ref("");
@@ -49,9 +51,21 @@ const project = ref({
   width: W, height: H, background: "#ffffff", random_interval_seconds: 60, translations: {}, objects: [],
 });
 const values = reactive({
-  time: "10:42", time_min: "10:42", time_seconds: "10:42:37", hour: "10", hour12: "10", hour_tens: "1", hour_ones: "0", minute: "42", minute_tens: "4", minute_ones: "2", second: "37", second_tens: "3", second_ones: "7", meridiem: "AM",
-  date: "09/08/2026", date_iso: "2026-08-09", weekday: "Sunday", weekday_short: "Sun", day: "09", month: "08", month_name: "August", month_short: "Aug", year: "2026", face_name: "Compact Digital",
-  internal_temp: "21.5", external_temp: "18.2", external_min: "12.1", external_max: "23.8", temperature_unit: "°C", pressure: "1013", humidity: "48", weather: "Sunny", weather_asset: "sunny", city: "Paris", wifi_ssid: "Mac Host Network", wifi_rssi: "-42", alarm_next: "07:30", alarm_label: "Wake up", timer_remaining: "24:59",
+  // An afternoon sample makes 12/24-hour changes visible in the preview.
+  get time() { return this.show_time_seconds ? this.time_seconds : this.time_min; },
+  get time_min() { return `${this.hour}:${this.minute}`; },
+  get time_seconds() { return `${this.time_min}:${this.second}`; },
+  get hour() { return previewHourFormat.value === 1 ? "04" : "16"; },
+  get hour_tens() { return this.hour[0]; },
+  get hour_ones() { return this.hour[1]; },
+  hour12: "04", minute: "42", minute_tens: "4", minute_ones: "2",
+  second: "37", second_tens: "3", second_ones: "7", meridiem: "PM",
+  get weather() {
+    return this.weather_available ? translate(previewLocale.value, `faceEditorWeather_${this.weather_asset}`) : "--";
+  },
+  get weekday_short() { return ["Sun", "Dim", "Dom", "Son", "Dom"][previewLocale.value]; },
+  date: "09/08/2026", date_iso: "2026-08-09", weekday: "Sunday", day: "09", month: "08", month_name: "August", month_short: "Aug", year: "2026", face_name: "Compact Digital",
+  internal_temp: "21.5", external_temp: "18.2", external_min: "12.1", external_max: "23.8", temperature_unit: "°C", pressure: "1013", humidity: "48", weather_asset: "sunny", city: "Paris", wifi_ssid: "Mac Host Network", wifi_rssi: "-42", alarm_next: "07:30", alarm_label: "Wake up", timer_remaining: "24:59",
   rtc_available: true, weather_available: true, wifi_available: true, external_sensor_available: true, timer_active: false, alarm_active: false, floppy_inserted: true, show_time_seconds: false,
   i2c: { "0x18": true, "0x38": true, "0x47": true, "0x68": true },
 });
@@ -131,8 +145,18 @@ function duplicateObject() {
 }
 function moveObject(direction) { if (!object.value) return; const next = selected.value + direction; if (next < 0 || next >= project.value.objects.length) return; const [item] = project.value.objects.splice(selected.value, 1); project.value.objects.splice(next, 0, item); selected.value = next; render(); }
 function toggleObjectFlag(key) { if (!object.value) return; object.value.editor ||= {}; object.value.editor[key] = !object.value.editor[key]; render(); }
-function translation(key) { const entry = project.value.translations?.[key]; return entry?.[previewLanguage.value] ?? entry?.en ?? Object.values(entry || {}).find(Boolean) ?? `{tr.${key}}`; }
-function format(template = "", context = values) { return template.replace(/\{([\w.]+)\}/g, (_, key) => { if (key.startsWith("tr.")) return translation(key.slice(3)); const value = context[key]; return typeof value === "object" ? JSON.stringify(value) : (value ?? `{${key}}`); }); }
+function translation(key) {
+  const entry = project.value.translations?.[key];
+  return entry?.[previewLanguage.value] ?? entry?.en ?? "";
+}
+function format(template = "", context = values) {
+  // Firmware localizes a template before expanding its clock placeholders.
+  const localized = template.replace(/\{tr\.([^}]+)\}/g, (_, key) => translation(key));
+  return localized.replace(/\{([\w.]+)\}/g, (_, key) => {
+    const value = context[key];
+    return typeof value === "object" ? JSON.stringify(value) : (value ?? `{${key}}`);
+  });
+}
 function valueLabel(key) { if (key === "time") return t("time"); if (key === "alarm_active") return t("faceEditorAlarmActive"); return t(`faceEditorValue_${key}`); }
 function objectTypeLabel(type) { return t(`faceEditorType_${type}`); }
 function alignmentLabel(alignment) { return t(`faceEditorAlignment_${alignment}`); }
@@ -305,7 +329,7 @@ async function addImage(event) {
 function resizeImage(axis) { const item = object.value; if (item?.type === "image" && item.keep_ratio && item.ratio) { if (axis === "height") item.width = Math.round(Number(item.height) * item.ratio); else item.height = Math.round(Number(item.width) / item.ratio); } render(); }
 function insertPlaceholder() { if (!object.value) return; object.value.template = `${object.value.template || ""}{${selectedPlaceholder.value}}`; render(); }
 function insertImagePlaceholder() { if (!object.value) return; object.value.template = `${object.value.template || object.value.source || ""}{${selectedPlaceholder.value}}`; render(); }
-function setPreviewWeather(asset) { values.weather_asset = asset; values.weather = t(`faceEditorWeather_${asset}`); render(); }
+function setPreviewWeather(asset) { values.weather_asset = asset; render(); }
 function addTranslation() { const key = window.prompt(t("faceEditorTranslationKeyPrompt"), t("faceEditorTranslationKeyDefault")); const normalized = key?.trim().replace(/[^a-zA-Z0-9_-]+/g, "_"); if (!normalized) return; project.value.translations ||= {}; project.value.translations[normalized] ||= { en: normalized, fr: normalized, es: normalized, de: normalized, it: normalized }; }
 function removeTranslation(key) { delete project.value.translations?.[key]; }
 function addVisibleRule() { visibleRules.value = [...visibleRules.value, { key: "weather_available", operator: "==", value: "true" }]; }
@@ -672,7 +696,9 @@ onMounted(async () => {
   sounds.value = state.sounds || [];
   freeStorage.value = Number(state.storage?.free) || Infinity;
   language.value = Number(state.appearance?.language) || 0;
-  previewLanguage.value = ["en", "fr", "es", "de", "it"][language.value] || "en";
+  previewLanguage.value = languageCodes[language.value] || "en";
+  previewHourFormat.value = Number(state.appearance?.hourFormat) === 1 ? 1 : 0;
+  values.show_time_seconds = Boolean(state.appearance?.showSeconds);
   await refreshSavedFaces();
   if (lifecycle.signal.aborted) return;
   let lastFace = "";
@@ -687,6 +713,7 @@ onMounted(async () => {
 onMounted(() => { window.addEventListener("pointerdown", closeMenuOnOutsideClick); window.addEventListener("keydown", closeMenuOnEscape, true); });
 onBeforeUnmount(() => { lifecycle.abort(); imageCache.clear(); window.clearInterval(timer); window.removeEventListener("keydown", nudge); window.removeEventListener("keydown", closeMenuOnEscape, true); window.removeEventListener("pointerdown", closeMenuOnOutsideClick); window.removeEventListener("resize", updatePreviewScale); previewResizeObserver?.disconnect(); });
 watch(project, () => nextTick(render), { deep: true });
+watch([previewHourFormat, previewLanguage], () => nextTick(render));
 </script>
 
 <template>
@@ -698,7 +725,14 @@ watch(project, () => nextTick(render), { deep: true });
         <button type="button" role="menuitem" @click="runMenuCommand(() => archiveUpload?.click())">{{ t('faceEditorImportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportArchive)" :disabled="!selectedFace">{{ t('faceEditorExportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(importJson)">{{ t('faceEditorImportJson') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportJson)">{{ t('faceEditorExportJson') }}</button></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'edit'" @click="toggleMenu('edit')">{{ t('edit') }}</button><div v-if="openMenu === 'edit'" class="face-editor__menu-popover" role="menu"><label class="face-editor__menu-label">{{ t('faceEditorNewObject') }}<select v-model="newObjectType"><option v-for="type in objectTypes" :key="type" :value="type">{{ objectTypeLabel(type) }}</option></select></label><button type="button" role="menuitem" @click="runMenuCommand(addSelectedObject)">{{ t('faceEditorAddObject') }}</button><hr><button type="button" role="menuitem" @click="runMenuCommand(() => moveObject(-1))" :disabled="!object || selected === 0">{{ t('faceEditorBringBack') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => moveObject(1))" :disabled="!object || selected === project.objects.length - 1">{{ t('faceEditorBringForward') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => toggleObjectFlag('locked'))" :disabled="!object">{{ object?.editor?.locked ? t('faceEditorUnlock') : t('faceEditorLock') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => toggleObjectFlag('hidden'))" :disabled="!object">{{ object?.editor?.hidden ? t('faceEditorShow') : t('faceEditorHide') }}</button><button type="button" role="menuitem" @click="runMenuCommand(duplicateObject)" :disabled="!object">{{ t('faceEditorDuplicate') }}</button><button type="button" role="menuitem" @click="runMenuCommand(removeObject)" :disabled="!object">{{ t('delete') }}</button></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'object'" @click="toggleMenu('object')">{{ t('faceEditorObject') }}</button><div v-if="openMenu === 'object'" class="face-editor__menu-popover face-editor__object-list" role="menu"><button v-for="(item, index) in project.objects" :key="item.id" type="button" role="menuitem" :class="{ selected: selected === index }" @click="runMenuCommand(() => { selected = index; render(); })">{{ item.id }} <small>{{ objectTypeLabel(item.type) }}</small></button><span v-if="!project.objects.length" class="face-editor__menu-empty">{{ t('faceEditorNoObjects') }}</span></div></div>
-      <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'view'" @click="toggleMenu('view')">{{ t('view') }}</button><div v-if="openMenu === 'view'" class="face-editor__menu-popover" role="menu"><fieldset class="face-editor__availability"><legend>{{ t('faceEditorPreviewAvailability') }}</legend><label v-for="key in availabilityValues" :key="key"><input v-model="values[key]" type="checkbox" @change="render"> {{ valueLabel(key) }}</label><template v-if="isLoading"><strong>{{ t('faceEditorI2cModules') }}</strong><label v-for="(available, address) in values.i2c" :key="address"><input v-model="values.i2c[address]" type="checkbox" @change="render"> {{ address }}</label></template><label><input v-model="values.floppy_inserted" type="checkbox" @change="render"> {{ valueLabel('floppy_inserted') }}</label><label>{{ t('faceEditorWeather') }} <select :value="values.weather_asset" @change="setPreviewWeather($event.target.value)"><option value="sunny">{{ t('faceEditorWeather_sunny') }}</option><option value="cloudy">{{ t('faceEditorWeather_cloudy') }}</option><option value="rainy">{{ t('faceEditorWeather_rainy') }}</option></select></label><label>{{ t('language') }} <select v-model="previewLanguage"><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="it">Italiano</option></select></label></fieldset></div></div>
+      <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'view'" @click="toggleMenu('view')">{{ t('view') }}</button><div v-if="openMenu === 'view'" class="face-editor__menu-popover" role="menu"><fieldset class="face-editor__availability"><legend>{{ t('faceEditorPreviewAvailability') }}</legend><label v-for="key in availabilityValues" :key="key"><input v-model="values[key]" type="checkbox" @change="render"> {{ valueLabel(key) }}</label><template v-if="isLoading"><strong>{{ t('faceEditorI2cModules') }}</strong><label v-for="(available, address) in values.i2c" :key="address"><input v-model="values.i2c[address]" type="checkbox" @change="render"> {{ address }}</label></template><label><input v-model="values.floppy_inserted" type="checkbox" @change="render"> {{ valueLabel('floppy_inserted') }}</label><label>{{ t('faceEditorWeather') }} <select :value="values.weather_asset" @change="setPreviewWeather($event.target.value)"><option value="sunny">{{ t('faceEditorWeather_sunny') }}</option><option value="cloudy">{{ t('faceEditorWeather_cloudy') }}</option><option value="rainy">{{ t('faceEditorWeather_rainy') }}</option></select></label>
+          <label v-if="!isLoading">{{ t('hourFormat') }}
+            <select v-model.number="previewHourFormat">
+              <option :value="0">{{ t('hour24') }}</option>
+              <option :value="1">{{ t('hour12') }}</option>
+            </select>
+          </label>
+          <label>{{ t('language') }} <select v-model="previewLanguage"><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="it">Italiano</option></select></label></fieldset></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'face'" @click="toggleMenu('face')">{{ projectLabel }}</button><div v-if="openMenu === 'face'" class="face-editor__menu-popover" role="menu"><button v-for="face in savedFaceOptions" :key="face.id" type="button" role="menuitem" :class="{ selected: selectedFace === face.id }" @click="runMenuCommand(() => openAndUseFace(face))">{{ face.name }}</button><span v-if="!savedFaceOptions.length" class="face-editor__menu-empty">{{ t('faceEditorNoSaved', { project: projectLabel }) }}</span></div></div>
       <span class="face-editor__status" role="status">{{ status }}</span>
     </nav>
