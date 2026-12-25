@@ -8,8 +8,12 @@ is discarded, never retargeted to a newer release. Retry explicitly. Only a
 boot of the requested version activates a paired set. Old files remain there
 until boot confirmation; a boot into the previous image restores them.
 A standalone refresh activates on restart. The previous asset version in NVS
-remains authoritative until commit. Do not edit projects between staging and
-reboot. Verify power cuts at each rename and bootloader rollback on a spare
+remains authoritative until commit. Between staging and reboot, the web
+panel returns HTTP 409 for project saves, asset uploads, rename, delete,
+revision cleanup and restores selecting either project group. Export,
+preview and restores excluding both project groups remain available.
+Restart before retrying edits. Verify power cuts at each rename and
+bootloader rollback on a spare
 board before deployment; host decision tests do not exercise flash durability.
 
 Install an inventory-aware bridge before relying on installed fingerprints.

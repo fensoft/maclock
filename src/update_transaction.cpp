@@ -2,7 +2,6 @@
 // Nothing in the live tree changes until the matching image actually boots.
 // Each old file is moved, not copied. The index is durable before PendingBoot.
 constexpr char kBatchDir[] = "/.ota";
-constexpr char kBatchIndex[] = "/.ota/index";
 constexpr char kStockFile[] = "/.maclock-stock-v1";
 constexpr char kStagedStock[] = "/.ota/owners";
 

@@ -332,6 +332,7 @@ static void send_clockface_assets()
 
 static void save_clockface_project()
 {
+    if (!allow_project_write()) return;
     String name;
     const String json = g_server.arg("json");
     if (!requested_clockface_name(name) || name.length() >= AppSettings::kCustomClockFaceNameMax || !json.length() ||
@@ -400,6 +401,12 @@ static void receive_clockface_asset_upload()
     HTTPUpload &upload = state.server.upload();
     if (upload.status == UPLOAD_FILE_START)
     {
+        if (LittleFS.exists(kBatchIndex))
+        {
+            // Reject START before creating a project directory or temp file.
+            state.clockface_upload.reset();
+            return;
+        }
         String target;
         String project;
         const String name = safe_clockface_asset_name(upload.filename);
@@ -426,6 +433,11 @@ static void receive_clockface_asset_upload()
 
 static void finish_clockface_asset_upload()
 {
+    if (!allow_project_write())
+    {
+        active_control_panel->state().clockface_upload.reset();
+        return;
+    }
     const char *error = active_control_panel->state().clockface_upload.finish();
     send_result(!error, error ? error : "Clock-face asset saved", error ? 400 : 200);
 }
@@ -472,6 +484,7 @@ static bool unused_revision(const JsonDocument &project, const String &asset)
 
 static void project_orphans(bool remove)
 {
+    if (remove && !allow_project_write()) return;
     const String kind = g_server.arg("kind");
     const bool loading = kind == "loading";
     const String name = g_server.arg("name");

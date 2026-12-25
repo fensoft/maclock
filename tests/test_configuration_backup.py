@@ -417,6 +417,47 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(res.status, 200)
             self.assertTrue(res.read())
 
+    def test_pending_asset_batch_blocks_only_project_writes(self):
+        # The simulator does not flash firmware. Reproduce the durable marker
+        # left by an asset batch while the panel is serving requests again.
+        marker = self.live / ".ota/index"
+        marker.parent.mkdir()
+        marker.write_bytes(b"synthetic transaction")
+        api = self.base.split("configuration/")[0]
+        manifest = self.archive["loading/custom/loading.json"]
+        for route, fields in [
+            ("loading/project", dict(name="custom", json=manifest)),
+            ("clockface/project", dict(name="mine", json=self.archive["clockface/mine/clockface.json"])),
+            ("loading/rename", dict(name="custom", to="changed")),
+            ("loading/delete", dict(name="custom")),
+            ("project/orphans", dict(kind="loading", name="custom")),
+        ]:
+            with self.subTest(route=route):
+                with self.assertRaises(HTTPError) as response:
+                    urlopen(api + route, urlencode(fields).encode(), timeout=4).close()
+                with response.exception as denied:
+                    self.assertEqual(denied.code, 409)
+        for group in ("clockface", "loading"):
+            body = (b'--pending\r\nContent-Disposition: form-data; name="file"; filename="icon.png"'
+                    b'\r\nContent-Type: image/png\r\n\r\n' +
+                    (self.data / "loading/macintosh/boot.png").read_bytes() + b'\r\n--pending--\r\n')
+            request = Request(api + group + "/asset/upload?name=fresh", body,
+                              {"Content-Type": "multipart/form-data; boundary=pending"})
+            with self.assertRaises(HTTPError) as response:
+                urlopen(request, timeout=4).close()
+            self.assertEqual(response.exception.code, 409)
+            self.assertFalse((self.live / group / "fresh").exists())
+        self.restore(self.archive, 409)
+        self.restore(self.archive, 409, query="?parts=4")
+        self.restore(self.archive, 409, query="?parts=8")
+        self.restore(self.archive, preview=True)
+        self.restore(self.archive, query="?parts=2")
+        self.assertEqual(self.export(), self.archive)
+        self.assertFalse((self.live / ".maclock-restore").exists())
+        self.assertEqual(marker.read_bytes(), b"synthetic transaction")
+        marker.unlink()
+        self.restore(self.archive, query="?parts=4")
+
     def test_update_conflicts_in_both_snapshots(self):
         for endpoint in ("status", "update/status"):
             with urlopen(self.base.split("configuration/")[0] + endpoint, timeout=4) as response:

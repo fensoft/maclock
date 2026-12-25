@@ -1,5 +1,6 @@
 #include "transfer_slices.h"
 #include "asset_health.h"
+#include "update_transaction.h"
 #include "runtime_metrics.h"
 #define MACLOCK_CONFIGURATION_ARCHIVE_COMBINED_SOURCE
 #include "project_file.h"

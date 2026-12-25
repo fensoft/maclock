@@ -10,6 +10,7 @@ struct ConfigurationArchive::State
     bool upload_started = false;
     bool upload_finished = false;
     bool transfer_active = false;
+    bool blocked_by_update = false;
     String upload_error;
 };
 
@@ -128,13 +129,17 @@ void ConfigurationArchive::receiveUpload(WebServer &server, bool preview)
     {
         cancelUpload();
         state_->upload_error.clear();
+        const uint8_t parts = restore_parts(server);
+        state_->blocked_by_update = !preview && (parts & (Faces | Loading)) && LittleFS.exists(kBatchIndex);
+        if (state_->blocked_by_update)
+            return;
         if (!state_->events->beginControlPanelNetworkTransfer())
         {
             state_->upload_error = "Transfer busy - try again";
             return;
         }
         state_->transfer_active = true;
-        state_->upload_started = state_->restore.begin(restore_parts(server), preview);
+        state_->upload_started = state_->restore.begin(parts, preview);
         if (state_->upload_started)
             return;
     }
@@ -197,6 +202,12 @@ void ConfigurationArchive::finishUpload(WebServer &server)
         return;
     }
 
+    if (state_->blocked_by_update)
+    {
+        state_->blocked_by_update = false;
+        send_result(server, false, kProjectUpdatePending, warnings, false, 409);
+        return;
+    }
     ControlPanelConfiguration configuration;
     String error = state_->upload_error;
     state_->upload_error.clear();

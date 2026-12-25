@@ -133,6 +133,7 @@ void send_loading_assets()
 
 void save_loading_project()
 {
+    if (!allow_project_write()) return;
     WebServer &server = active_control_panel->state().server;
     String name;
     const String json = server.arg("json");
@@ -171,6 +172,12 @@ void receive_loading_asset_upload()
     HTTPUpload &upload = state.server.upload();
     if (upload.status == UPLOAD_FILE_START)
     {
+        if (LittleFS.exists(kBatchIndex))
+        {
+            // Reject START before creating a project directory or temp file.
+            state.loading_upload.reset();
+            return;
+        }
         String target;
         String project;
         const String name = safe_loading_asset_name(upload.filename);
@@ -197,6 +204,11 @@ void receive_loading_asset_upload()
 
 void finish_loading_asset_upload()
 {
+    if (!allow_project_write())
+    {
+        active_control_panel->state().loading_upload.reset();
+        return;
+    }
     const char *error = active_control_panel->state().loading_upload.finish();
     send_result(!error, error ? error : "Loading-screen asset saved", error ? 400 : 200);
 }
@@ -241,6 +253,7 @@ void remove_loading_tree(const String &path)
 
 void delete_loading_project()
 {
+    if (!allow_project_write()) return;
     String name;
     if (!requested_loading_name(name) || !LittleFS.exists(
             (String("/loading/") + name + "/loading.json").c_str()))
@@ -270,6 +283,7 @@ void delete_loading_project()
 
 void rename_loading_project()
 {
+    if (!allow_project_write()) return;
     WebServer &server = active_control_panel->state().server;
     const String from = safe_loading_name_impl(server.arg("name"));
     const String to = safe_loading_name_impl(server.arg("to"));

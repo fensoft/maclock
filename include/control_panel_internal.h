@@ -2,6 +2,7 @@
 
 #include "control_panel.h"
 #include "maintenance_access.h"
+#include "update_transaction.h"
 #include <functional>
 
 #include <atomic>
@@ -66,6 +67,15 @@ inline void send_json(JsonDocument &document, int status = 200)
 inline void send_result(bool ok, const char *message, int status = 200)
 {
     control_panel_send_result(ok, message, status);
+}
+
+// Do not accept a save that the already-staged update could overwrite.
+// Status, exports, reads and the reboot route must remain available.
+inline bool allow_project_write()
+{
+    if (!LittleFS.exists(kBatchIndex)) return true;
+    control_panel_send_result(false, kProjectUpdatePending, 409);
+    return false;
 }
 
 void send_control_page();
