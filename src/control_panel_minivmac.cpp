@@ -148,120 +148,26 @@ static void download_minivmac_file()
 
 static void receive_minivmac_upload()
 {
-    HTTPUpload &upload = g_server.upload();
     auto &state = active_control_panel->state();
-    if (upload.status == UPLOAD_FILE_START)
-    {
-        state.minivmac_upload_temp.clear();
-        state.minivmac_upload_error = "";
-        state.minivmac_upload_size = 0;
-        state.minivmac_upload_started = true;
-        if (state.provisioning)
-        {
-            state.minivmac_upload_error = "Provisioning in progress - try again";
-            return;
-        }
-        String name;
-        if (!g_server.hasArg("slot") ||
-            !minivmac_slot(
-                g_server.arg("slot"),
-                state.minivmac_upload_target, name))
-        {
-            state.minivmac_upload_error =
-                "Invalid Mini vMac file slot";
-            return;
-        }
-        state.minivmac_upload_temp =
-            state.minivmac_upload_target + ".upload";
-        LittleFS.remove(state.minivmac_upload_temp.c_str());
-        state.minivmac_upload =
-            LittleFS.open(state.minivmac_upload_temp.c_str(), "w");
-        if (!state.minivmac_upload)
-            state.minivmac_upload_error =
-                "Could not create upload staging file";
-    }
-    else if (upload.status == UPLOAD_FILE_WRITE)
-    {
-        if (!state.minivmac_upload_error.length() &&
-            state.minivmac_upload.write(
-                upload.buf, upload.currentSize) != upload.currentSize)
-            state.minivmac_upload_error =
-                "Not enough storage for this file";
-        state.minivmac_upload_size += upload.currentSize;
-    }
-    else if (
-        upload.status == UPLOAD_FILE_END ||
-        upload.status == UPLOAD_FILE_ABORTED)
-    {
-        if (state.minivmac_upload)
-            state.minivmac_upload.close();
-        if (upload.status == UPLOAD_FILE_ABORTED)
-            state.minivmac_upload_error = "Upload was cancelled";
-    }
+    const HTTPUpload &part = g_server.upload();
+    if (part.status != UPLOAD_FILE_START)
+        return state.minivmac_upload.receive(part);
+    if (state.provisioning)
+        return state.minivmac_upload.fail("Provisioning in progress - try again");
+    String target, name;
+    if (!g_server.hasArg("slot") || !minivmac_slot(g_server.arg("slot"), target, name))
+        return state.minivmac_upload.fail("Invalid Mini vMac file slot");
+    state.minivmac_upload.begin(target, target == "/vMac.ROM"
+        ? ControlPanelUpload::Type::Rom : ControlPanelUpload::Type::Disk);
 }
 
 static void finish_minivmac_upload()
 {
     auto &state = active_control_panel->state();
-    if (!state.minivmac_upload_started)
-    {
-        send_result(false, "No Mini vMac upload was received", 400);
-        return;
-    }
-    state.minivmac_upload_started = false;
-    if (state.minivmac_upload)
-        state.minivmac_upload.close();
-    if (!state.minivmac_upload_error.length())
-    {
-        if (state.minivmac_upload_target == "/vMac.ROM" &&
-            state.minivmac_upload_size != 128 * 1024)
-            state.minivmac_upload_error =
-                "The Macintosh Plus ROM must be exactly 128 KiB";
-        else if (
-            state.minivmac_upload_target != "/vMac.ROM" &&
-            (state.minivmac_upload_size == 0 ||
-             state.minivmac_upload_size % 512 != 0))
-            state.minivmac_upload_error =
-                "A disk image must be non-empty and 512-byte aligned";
-    }
-    if (state.minivmac_upload_error.length())
-    {
-        if (state.minivmac_upload_temp.length())
-            LittleFS.remove(state.minivmac_upload_temp.c_str());
-        send_result(
-            false, state.minivmac_upload_error.c_str(), 400);
-        return;
-    }
-
-    const String backup = state.minivmac_upload_target + ".previous";
-    LittleFS.remove(backup.c_str());
-    const bool had_existing =
-        LittleFS.exists(state.minivmac_upload_target.c_str());
-    if (had_existing &&
-        !LittleFS.rename(
-            state.minivmac_upload_target.c_str(), backup.c_str()))
-    {
-        if (state.minivmac_upload_temp.length())
-            LittleFS.remove(state.minivmac_upload_temp.c_str());
-        send_result(false, "Could not stage the existing file", 500);
-        return;
-    }
-    if (!LittleFS.rename(
-            state.minivmac_upload_temp.c_str(),
-            state.minivmac_upload_target.c_str()))
-    {
-        if (had_existing)
-            LittleFS.rename(
-                backup.c_str(),
-                state.minivmac_upload_target.c_str());
-        if (state.minivmac_upload_temp.length())
-            LittleFS.remove(state.minivmac_upload_temp.c_str());
-        send_result(false, "Could not install the uploaded file", 500);
-        return;
-    }
-    if (had_existing)
-        LittleFS.remove(backup.c_str());
-    send_result(true, "Mini vMac file installed");
+    if (state.provisioning)
+        state.minivmac_upload.fail("Provisioning in progress - try again");
+    const char *error = state.minivmac_upload.finish();
+    send_result(!error, error ? error : "Mini vMac file installed", error ? 400 : 200);
 }
 
 // Standard builds only accept owner-supplied media. Optional provisioning

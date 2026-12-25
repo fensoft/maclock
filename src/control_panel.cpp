@@ -89,7 +89,8 @@ void ControlPanelUpload::begin(const String &target, Type type)
         return fail("Invalid upload name");
     target_ = target;
     type_ = type;
-    const char *ext = type == Type::Jpeg ? "jpg" : type == Type::Png ? "png" : "json";
+    const char *ext = type == Type::Jpeg ? "jpg" : type == Type::Png ? "png" :
+                      type == Type::Json ? "json" : "bin";
     // Never truncate an unrelated file, even if it has a staging filename.
     for (unsigned i = 0; i < 16; ++i)
     {
@@ -107,8 +108,11 @@ void ControlPanelUpload::begin(const String &target, Type type)
 void ControlPanelUpload::append(const uint8_t *bytes, size_t count)
 {
     if (!file_ || ended_ || !count) return;
-    if (count > kMaxUploadBytes - written_)
+    if (type_ == Type::Rom && count > 128U * 1024U - written_)
+        return fail("The Macintosh Plus ROM must be exactly 128 KiB");
+    if (type_ != Type::Disk && type_ != Type::Rom && count > kMaxUploadBytes - written_)
         return fail("Uploads are limited to 1 MiB");
+    if (count > SIZE_MAX - written_) return fail("Upload size overflow");
     if (!bytes || file_.write(bytes, count) != count)
         return fail("Could not write upload");
     written_ += count;
@@ -135,7 +139,11 @@ const char *ControlPanelUpload::commit()
     if (!ended_ || !written_) return "No complete file was uploaded";
     File staged = LittleFS.open(temporary_.c_str(), "r");
     if (!staged || staged.size() != written_) return "Incomplete upload";
-    const bool image = type_ != Type::Json;
+    if (type_ == Type::Rom && written_ != 128U * 1024U)
+        return "The Macintosh Plus ROM must be exactly 128 KiB";
+    if (type_ == Type::Disk && written_ % 512)
+        return "A disk image must be 512-byte aligned";
+    const bool image = type_ == Type::Png || type_ == Type::Jpeg;
     const bool valid = !image || valid_signature(staged, type_);
     staged.close();
     if (!valid || (image && !decodes(temporary_)))

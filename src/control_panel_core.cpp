@@ -168,14 +168,7 @@ static void discard_unfinished_uploads(ControlPanelService::State &state)
     state.loading_upload.reset();
     state.configuration_archive.cancelUpload();
     state.sound_library.cancelUpload();
-    if (state.minivmac_upload_started)
-    {
-        if (state.minivmac_upload)
-            state.minivmac_upload.close();
-        if (state.minivmac_upload_temp.length())
-            LittleFS.remove(state.minivmac_upload_temp.c_str());
-        state.minivmac_upload_started = false;
-    }
+    state.minivmac_upload.reset();
 }
 
 void ControlPanelService::tick(const WifiModeSnapshot &wifi)

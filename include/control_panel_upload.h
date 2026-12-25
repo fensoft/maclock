@@ -8,17 +8,17 @@
 class ControlPanelUpload
 {
 public:
-    enum class Type { Png, Jpeg, Json };
+    enum class Type { Png, Jpeg, Json, Disk, Rom };
 
     void begin(const String &target, Type type);
     void receive(const HTTPUpload &upload);
     const char *finish(); // null on success, static error text otherwise
     void reset();
+    void fail(const char *error); // static error text only
     static bool saveJson(const String &target, const String &json);
 
 private:
     void append(const uint8_t *bytes, size_t count);
-    void fail(const char *error);
     const char *commit();
 
     File file_;

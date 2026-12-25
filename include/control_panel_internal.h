@@ -33,12 +33,7 @@ struct ControlPanelService::State
     String update_upload_error;
     ConfigurationArchive configuration_archive;
     ControlPanelSoundLibrary sound_library;
-    File minivmac_upload;
-    String minivmac_upload_target;
-    String minivmac_upload_temp;
-    String minivmac_upload_error;
-    size_t minivmac_upload_size = 0;
-    bool minivmac_upload_started = false;
+    ControlPanelUpload minivmac_upload;
     std::atomic<bool> provisioning{false};
     bool minivmac_bootstrap_attempted = false;
     TaskHandle_t minivmac_bootstrap_task = nullptr;

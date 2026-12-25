@@ -515,6 +515,49 @@ class BackupTests(unittest.TestCase):
                     time.sleep(0.04)
                 self.assertEqual((actual["currentId"], actual["pendingId"]), ("b", ""))
 
+    def upload_file(self, route, name, data, status=200):
+        body = (f'--fixture\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+                'Content-Type: application/octet-stream\r\n\r\n').encode()
+        request = Request(self.base.split("configuration/")[0] + route,
+                          body + data + b"\r\n--fixture--\r\n",
+                          {"Content-Type": "multipart/form-data; boundary=fixture"})
+        try:
+            response = urlopen(request, timeout=10)
+        except HTTPError as exc:
+            response = exc
+        with response:
+            result = json.load(response)
+            self.assertEqual(response.status, status, result)
+            return result
+
+    def test_emulator_upload_requires_end_and_preserves_neighbors(self):
+        self.stop()
+        self.start({"MACLOCK_TEST_SKIP_UPLOAD_END": "unfinished.dsk",
+                    "MACLOCK_TEST_ABORT_AFTER_END": "cancelled.dsk"})
+        disk = self.live / "disk2.dsk"
+        neighbors = [self.live / name for name in
+                     ("disk2.dsk.previous", "disk2.dsk.upload", ".maclock-upload-0.bin")]
+        for path in neighbors:
+            path.write_bytes(b"keep")
+        route = "minivmac/upload?slot=disk2"
+        for name, size in (("bad.dsk", 513), ("cancelled.dsk", 512), ("unfinished.dsk", 512)):
+            with self.subTest(name=name):
+                self.upload_file(route, name, b"x" * size, 400)
+                self.assertEqual(disk.read_bytes(), b"original")
+                self.assertTrue(all(path.read_bytes() == b"keep" for path in neighbors))
+        self.upload_file("minivmac/upload?slot=rom", "invalid.rom", b"x" * 512, 400)
+        self.assertEqual((self.data / "vMac.ROM").read_bytes(), b"synthetic")
+        replacement = bytes(range(256)) * 5760  # 1.44 MB, not subject to the 1 MiB image limit
+        self.upload_file(route, "complete.dsk", replacement)
+        self.assertEqual(disk.read_bytes(), replacement)
+        self.assertTrue(all(path.read_bytes() == b"keep" for path in neighbors))
+        self.assertFalse((self.live / ".maclock-upload-1.bin").exists())
+        self.stop()
+        self.start({"MACLOCK_TEST_FAIL_WRITE": "/.maclock-upload-1.bin"})
+        self.upload_file(route, "failed.dsk", b"x" * 512, 400)
+        self.assertEqual(disk.read_bytes(), replacement)
+        self.assertFalse((self.live / ".maclock-upload-1.bin").exists())
+
     def test_cancel_after_file_end_does_not_commit_restore(self):
         self.stop()
         self.start({"MACLOCK_TEST_ABORT_AFTER_END": "backup.zip"})

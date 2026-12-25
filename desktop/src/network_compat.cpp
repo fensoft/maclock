@@ -560,6 +560,12 @@ void WebServer::begin()
                                 return;
                             }
                         }
+                        const char *skip_end = std::getenv("MACLOCK_TEST_SKIP_UPLOAD_END");
+                        if (skip_end && request->upload_filename == skip_end)
+                        {
+                            handler();
+                            return;
+                        }
                         upload.status = UPLOAD_FILE_END;
                         upload.currentSize = 0;
                         upload.buf = nullptr;
