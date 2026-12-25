@@ -12,9 +12,12 @@
 
 static constexpr size_t k_plugin_max = 4;
 
+struct UiContext;
+
 class UiShell
 {
 public:
+    UiContext &ctx;
     void init();
     void hideAll();
     void updateMenuTitles();
@@ -95,7 +98,10 @@ public:
 
 class LoadingView
 {
+    UiContext &ctx;
+
 public:
+    explicit LoadingView(UiContext &context) : ctx(context) {}
     bool begin(uint32_t now);
     void setPreviewScreen(const char *screen);
     void show(uint32_t now);
@@ -169,6 +175,7 @@ static constexpr size_t kFilesystemClockFaceMax = 32;
 class BootOptionsView
 {
 public:
+    UiContext &ctx;
     void init(lv_obj_t *screen);
     void show();
     void setPage(BootOptionsPage page);
@@ -289,6 +296,7 @@ static constexpr size_t kScreensaverFlyingClockCount = 5;
 
 struct FlipCardAnimation
 {
+    const FlipAnimationSpeed *speed;
     lv_obj_t *card;
     lv_obj_t *left_pin;
     lv_obj_t *right_pin;
@@ -404,6 +412,7 @@ struct DiagnosticsSnapshot
 class ClockView
 {
 public:
+    UiContext &ctx;
     void init(lv_obj_t *screen);
     void show(const ClockRenderSnapshot &snapshot);
     void update(const ClockRenderSnapshot &snapshot);
@@ -528,6 +537,7 @@ public:
 class DiagnosticsView
 {
 public:
+    UiContext &ctx;
     void init(lv_obj_t *screen);
     void update(const DiagnosticsSnapshot &snapshot);
 
@@ -541,6 +551,7 @@ public:
 class WifiSetupView
 {
 public:
+    UiContext &ctx;
     void init(lv_obj_t *screen);
 
     lv_obj_t *panel;
@@ -554,6 +565,7 @@ public:
 class MqttNotificationView
 {
 public:
+    UiContext &ctx;
     void init(lv_obj_t *screen);
     void show(const MqttMessage &message);
     void hide();

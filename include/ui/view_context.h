@@ -5,29 +5,25 @@
 class MaclockApp;
 
 // All mutable view state belongs to one application. LVGL and the board
-// support one active display owner; only callback code needs the binding.
+// still have one display owner, passed explicitly to callbacks.
 struct UiContext
 {
     UiContext(MaclockApp &owner, AppSettings &config) : app(owner), settings(config) {}
     UiContext(const UiContext &) = delete;
     UiContext &operator=(const UiContext &) = delete;
-    ~UiContext() { if (bound_ == this) bound_ = nullptr; }
-
-    void bind() { bound_ = this; }
-    static UiContext &current() { return *bound_; }
 
     MaclockApp &app;
     AppSettings &settings;
 
-    UiShell shell = {};
+    UiShell shell{*this};
     CalibrationView calibration = {};
     StartupView startup = {};
-    LoadingView loading = {};
-    BootOptionsView boot = {};
-    ClockView clock = {};
-    DiagnosticsView diagnostics = {};
-    WifiSetupView wifi_setup = {};
-    MqttNotificationView notification = {};
+    LoadingView loading{*this};
+    BootOptionsView boot{*this};
+    ClockView clock{*this};
+    DiagnosticsView diagnostics{*this};
+    WifiSetupView wifi_setup{*this};
+    MqttNotificationView notification{*this};
     lv_obj_t *cursor = nullptr;
     lv_timer_t *cursor_timer = nullptr;
     int last_saved_encoder = -1;
@@ -72,7 +68,4 @@ struct UiContext
     const char *wifi_enabled_map[3] = {};
 
     EmulatorResult emulator_result = EmulatorResult::Returned;
-
-private:
-    static inline UiContext *bound_ = nullptr;
 };

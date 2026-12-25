@@ -59,7 +59,7 @@ ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
             sizeof(snapshot.alarms[i].sound));
     }
     UpcomingAlarm upcoming;
-    if (this->alarms().upcoming(rtc_now(), upcoming))
+    if (this->alarms().upcoming(rtc_now(ui_), upcoming))
     {
         snapshot.upcoming_alarm.valid = true;
         snapshot.upcoming_alarm.snoozed =
@@ -231,7 +231,7 @@ bool MaclockApp::applyControlConfiguration(
         ui_.boot.brightness_options,
         static_cast<uint8_t>(
             settings_.boot_brightness));
-    update_regional_options_ui();
+    update_regional_options_ui(ui_);
 
     this->alarms().clearPending();
     for (size_t index = 0;
@@ -252,10 +252,10 @@ bool MaclockApp::applyControlConfiguration(
         return false;
     }
 
-    update_wifi_options_ui();
+    update_wifi_options_ui(ui_);
     if (current_state_ == UiState::AlarmEditor)
     {
-        this->alarmView().enter(rtc_now());
+        this->alarmView().enter(rtc_now(ui_));
         this->alarmView().showEditor();
     }
     if (current_state_ == UiState::TimerEditor)
@@ -313,13 +313,13 @@ bool MaclockApp::applyControlAppearance(
     this->input().setEncoderPosition(brightness);
     ui_.last_saved_encoder = brightness;
     last_encoder_save_ms_ = millis();
-    update_clock_face_selection(false);
-    update_face_customization_options_ui();
-    update_regional_options_ui();
+    update_clock_face_selection(ui_, false);
+    update_face_customization_options_ui(ui_);
+    update_regional_options_ui(ui_);
     if (language_changed)
     {
         localization_set_language(language);
-        refresh_language_ui();
+        refresh_language_ui(ui_);
     }
 
     if (current_state_ == UiState::Normal)
@@ -328,7 +328,7 @@ bool MaclockApp::applyControlAppearance(
             ui_.clock.hideCustomFace();
         ui_.clock.last_second = -1;
         const ClockRenderSnapshot snapshot =
-            make_clock_snapshot(millis());
+            make_clock_snapshot(ui_, millis());
         ui_.clock.show(snapshot);
         ui_.clock.update(snapshot);
     }
@@ -366,8 +366,8 @@ bool MaclockApp::applyControlScreensaver(
         if (!this->settingsStore().saveScreensaverMode(mode) ||
             !this->settingsStore().saveScreensaverDelay(delay_index))
             return false;
-        update_screensaver_mode_button();
-        update_screensaver_delay_selection(false);
+        update_screensaver_mode_button(ui_);
+        update_screensaver_delay_selection(ui_, false);
     }
     return true;
 }
@@ -399,7 +399,7 @@ bool MaclockApp::applyControlAlarm(
     if (configured &&
         current_state_ == UiState::AlarmEditor)
     {
-        this->alarmView().enter(rtc_now());
+        this->alarmView().enter(rtc_now(ui_));
         this->alarmView().showEditor();
         lv_timer_handler();
     }
@@ -440,7 +440,7 @@ bool MaclockApp::applyControlNightMode(
     settings_.night_mode = night_mode;
     if (!this->settingsStore().saveNightMode(night_mode))
         return false;
-    update_night_options_ui();
+    update_night_options_ui(ui_);
     last_night_check_ms_ = 0;
     return true;
 }
@@ -467,7 +467,7 @@ bool MaclockApp::applyControlChime(
         sizeof(ui_.chime_sound_path));
     if (!this->settingsStore().saveChime(settings_.chime, ui_.chime_sound_path))
         return false;
-    update_chime_options_ui();
+    update_chime_options_ui(ui_);
     return true;
 }
 
@@ -532,7 +532,7 @@ void MaclockApp::clockProjectCommitted(const char *name)
     ui_.clock.custom_loaded_name[0] = '\0';
     ui_.clock.custom_loaded = false;
     if (current_state_ == UiState::Normal && !ui_.clock.screensaver_active)
-        ui_.clock.showCustomFace(make_clock_snapshot(millis()));
+        ui_.clock.showCustomFace(make_clock_snapshot(ui_, millis()));
 }
 
 bool MaclockApp::moveLoadingSelection(const char *from, const char *to)
@@ -584,13 +584,13 @@ void MaclockApp::serviceTransferSlice(uint32_t now)
     if (now - last_alarm_check_ms_ >= 250)
     {
         last_alarm_check_ms_ = now;
-        const DateTime time = rtc_now();
+        const DateTime time = rtc_now(ui_);
         if (this->rtc().valid()) this->alarms().poll(time, now);
     }
     if (current_state_ == UiState::Normal && !ui_.clock.screensaver_active &&
         now - ui_.clock.last_update_ms >= 100)
     {
-        ui_.clock.update(make_clock_snapshot(now));
+        ui_.clock.update(make_clock_snapshot(ui_, now));
         ui_.clock.last_update_ms = now;
     }
     lv_timer_handler();
@@ -817,7 +817,7 @@ void MaclockApp::showMqttMessage(const MqttMessage &message)
     {
         ui_.clock.screensaver_active = false;
         const ClockRenderSnapshot snapshot =
-            make_clock_snapshot(millis());
+            make_clock_snapshot(ui_, millis());
         ui_.clock.show(snapshot);
         ui_.clock.update(snapshot);
     }

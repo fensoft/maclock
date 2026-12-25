@@ -98,7 +98,7 @@ void style_boot_options_matrix(lv_obj_t *matrix)
     enable_hard_pixel_button_drawing(matrix);
 }
 
-static lv_obj_t *create_boot_checkbox(
+static lv_obj_t *create_boot_checkbox(UiContext &ctx,
     lv_obj_t *parent, const char *text,
     lv_event_cb_t callback)
 {
@@ -173,11 +173,11 @@ static lv_obj_t *create_boot_checkbox(
     lv_obj_set_ext_click_area(checkbox, 0);
     enable_hard_pixel_button_drawing(checkbox);
     lv_obj_add_event_cb(
-        checkbox, callback, LV_EVENT_VALUE_CHANGED, nullptr);
+        checkbox, callback, LV_EVENT_VALUE_CHANGED, &ctx);
     return checkbox;
 }
 
-lv_obj_t *create_action_button(lv_obj_t *parent,
+lv_obj_t *create_action_button(UiContext &ctx, lv_obj_t *parent,
                                       const char *text,
                                       lv_event_cb_t callback)
 {
@@ -204,7 +204,7 @@ lv_obj_t *create_action_button(lv_obj_t *parent,
                         LV_EVENT_RELEASED, label);
     lv_obj_add_event_cb(button, boot_options_continue_visual_event,
                         LV_EVENT_PRESS_LOST, label);
-    lv_obj_add_event_cb(button, callback, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(button, callback, LV_EVENT_CLICKED, &ctx);
     return button;
 }
 

@@ -2,10 +2,10 @@
 
 void BootOptionsView::refreshUpdate()
 {
-    if (!ui().boot.update_status)
+    if (!ctx.boot.update_status)
         return;
 
-    const UpdateSnapshot update = ui().app.updates().snapshot();
+    const UpdateSnapshot update = ctx.app.updates().snapshot();
     const bool show_progress =
         update.stage == UpdateStage::DownloadingAssets ||
         update.stage == UpdateStage::InstallingAssets ||
@@ -101,17 +101,17 @@ void BootOptionsView::refreshUpdate()
         break;
     }
     lv_label_set_text(
-        ui().boot.update_status, status);
+        ctx.boot.update_status, status);
     lv_bar_set_value(
-        ui().boot.update_progress,
+        ctx.boot.update_progress,
         overall_progress, LV_ANIM_OFF);
     if (show_progress)
         lv_obj_clear_flag(
-            ui().boot.update_progress,
+            ctx.boot.update_progress,
             LV_OBJ_FLAG_HIDDEN);
     else
         lv_obj_add_flag(
-            ui().boot.update_progress,
+            ctx.boot.update_progress,
             LV_OBJ_FLAG_HIDDEN);
 
     const bool busy = update.busy;
@@ -121,60 +121,60 @@ void BootOptionsView::refreshUpdate()
     const bool ready =
         update.stage == UpdateStage::ReadyToReboot;
     lv_label_set_text(
-        ui().boot.update_primary_label,
+        ctx.boot.update_primary_label,
         ready
             ? tr("Reboot")
             : (available ? tr("Update") : tr("Check Now")));
     lv_label_set_text(
-        ui().boot.update_later_label,
+        ctx.boot.update_later_label,
         tr("Later"));
     lv_label_set_text(
-        ui().boot.update_ignore_label,
+        ctx.boot.update_ignore_label,
         tr("Ignore"));
     lv_label_set_text(
-        ui().boot.update_refresh_assets_label,
+        ctx.boot.update_refresh_assets_label,
         tr("Refresh Assets"));
 
     if (busy)
         lv_obj_add_state(
-            ui().boot.update_primary,
+            ctx.boot.update_primary,
             LV_STATE_DISABLED);
     else
         lv_obj_remove_state(
-            ui().boot.update_primary,
+            ctx.boot.update_primary,
             LV_STATE_DISABLED);
 
     if (busy || ready || !update.supported)
         lv_obj_add_flag(
-            ui().boot.update_refresh_assets,
+            ctx.boot.update_refresh_assets,
             LV_OBJ_FLAG_HIDDEN);
     else
         lv_obj_clear_flag(
-            ui().boot.update_refresh_assets,
+            ctx.boot.update_refresh_assets,
             LV_OBJ_FLAG_HIDDEN);
 
     if (available)
     {
         lv_obj_align(
-            ui().boot.update_primary,
+            ctx.boot.update_primary,
             LV_ALIGN_BOTTOM_LEFT, 0, 0);
         lv_obj_clear_flag(
-            ui().boot.update_later,
+            ctx.boot.update_later,
             LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(
-            ui().boot.update_ignore,
+            ctx.boot.update_ignore,
             LV_OBJ_FLAG_HIDDEN);
     }
     else
     {
         lv_obj_align(
-            ui().boot.update_primary,
+            ctx.boot.update_primary,
             LV_ALIGN_BOTTOM_MID, 0, 0);
         lv_obj_add_flag(
-            ui().boot.update_later,
+            ctx.boot.update_later,
             LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(
-            ui().boot.update_ignore,
+            ctx.boot.update_ignore,
             LV_OBJ_FLAG_HIDDEN);
     }
 }

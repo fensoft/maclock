@@ -47,16 +47,27 @@ class UiSources(unittest.TestCase):
     def test_update_units(self):
         self.check_service_units("update_")
 
-    def test_editor_contexts(self):
-        for pattern in ["src/alarm_*.cpp","include/alarm_ui_internal.h","src/timer_ui.cpp","src/datetime_ui.cpp"]:
-            for unit in ROOT.glob(pattern):
+    def check_contexts(self, patterns, forbidden):
+        for pattern in patterns:
+            units = list(ROOT.glob(pattern))
+            self.assertTrue(units, pattern)
+            for unit in units:
                 source = unit.read_text()
-                for marker in ["active_alarm_service","active_timer_service","active_datetime_editor","#define g_"]:
+                for marker in forbidden:
                     self.assertFalse(marker in source, f"{unit.name}: {marker}")
 
+    def test_editor_contexts(self):
+        self.check_contexts(
+            ["src/alarm_*.cpp", "include/alarm_ui_internal.h", "src/timer_ui.cpp", "src/datetime_ui.cpp"],
+            ["active_alarm_service", "active_timer_service", "active_datetime_editor", "#define g_"])
+
     def test_panel_contexts(self):
-        for pattern in ["src/control_panel_*.cpp","include/control_panel_internal.h","src/control_panel_runtime.inc"]:
-            for unit in ROOT.glob(pattern):
-                source = unit.read_text()
-                for marker in ["active_control_panel","#define g_"]:
-                    self.assertFalse(marker in source, f"{unit.name}: {marker}")
+        self.check_contexts(
+            ["src/control_panel_*.cpp", "include/control_panel_internal.h", "src/control_panel_runtime.inc"],
+            ["active_control_panel", "#define g_"])
+
+    def test_view_callbacks(self):
+        self.check_contexts(
+            ["src/ui/*.cpp", "src/ui/view_actions.h", "src/maclock_app.cpp",
+             "include/ui/view_context.h", "desktop/src/visual_fixtures.h"],
+            ["UiContext::current()", "UiContext *bound_", "ui_.bind()"])

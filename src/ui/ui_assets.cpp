@@ -4,129 +4,129 @@ void UiShell::init()
 {
     lv_obj_t *scr = lv_screen_active();
     lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
-    ui().shell.background = lv_image_create(scr);
-    ui().shell.background_buf = load_png_once("S:/background.png");
-    set_image_src(ui().shell.background, ui().shell.background_buf,
+    ctx.shell.background = lv_image_create(scr);
+    ctx.shell.background_buf = load_png_once("S:/background.png");
+    set_image_src(ctx.shell.background, ctx.shell.background_buf,
         "S:/background.png");
-    lv_obj_center(ui().shell.background);
+    lv_obj_center(ctx.shell.background);
 
-    ui().shell.corners = lv_image_create(scr);
-    ui().shell.corners_buf = load_png_once("S:/corners.png");
-    set_image_src(ui().shell.corners, ui().shell.corners_buf,
+    ctx.shell.corners = lv_image_create(scr);
+    ctx.shell.corners_buf = load_png_once("S:/corners.png");
+    set_image_src(ctx.shell.corners, ctx.shell.corners_buf,
         "S:/corners.png");
-    lv_obj_center(ui().shell.corners);
+    lv_obj_center(ctx.shell.corners);
 
-    ui().shell.white_bar = lv_obj_create(scr);
-    lv_obj_remove_flag(ui().shell.white_bar, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_style_all(ui().shell.white_bar);
-    lv_obj_set_size(ui().shell.white_bar, lv_pct(100), 19);
-    lv_obj_set_pos(ui().shell.white_bar, 0, 0);
-    lv_obj_set_style_bg_color(ui().shell.white_bar, lv_color_white(), 0);
-    lv_obj_set_style_bg_opa(ui().shell.white_bar, LV_OPA_COVER, 0);
+    ctx.shell.white_bar = lv_obj_create(scr);
+    lv_obj_remove_flag(ctx.shell.white_bar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_style_all(ctx.shell.white_bar);
+    lv_obj_set_size(ctx.shell.white_bar, lv_pct(100), 19);
+    lv_obj_set_pos(ctx.shell.white_bar, 0, 0);
+    lv_obj_set_style_bg_color(ctx.shell.white_bar, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(ctx.shell.white_bar, LV_OPA_COVER, 0);
 
-    ui().shell.black_line = lv_obj_create(scr);
-    lv_obj_remove_flag(ui().shell.black_line, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_style_all(ui().shell.black_line);
-    lv_obj_set_size(ui().shell.black_line, lv_pct(100), 1);
-    lv_obj_set_pos(ui().shell.black_line, 0, 19);
-    lv_obj_set_style_bg_color(ui().shell.black_line, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(ui().shell.black_line, LV_OPA_COVER, 0);
-    ui().shell.disk_missing_1_buf = load_png_once("S:/disk_missing_1.png");
-    ui().shell.disk_missing_2_buf = load_png_once("S:/disk_missing_2.png");
-    ui().shell.boot_buf = load_png_once("S:/boot.png");
-    ui().shell.plugin_buf = load_png_once("S:/plugin.png");
-    ui().shell.plugin_missing_buf = make_plugin_missing_buf(ui().shell.plugin_buf);
+    ctx.shell.black_line = lv_obj_create(scr);
+    lv_obj_remove_flag(ctx.shell.black_line, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_style_all(ctx.shell.black_line);
+    lv_obj_set_size(ctx.shell.black_line, lv_pct(100), 1);
+    lv_obj_set_pos(ctx.shell.black_line, 0, 19);
+    lv_obj_set_style_bg_color(ctx.shell.black_line, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(ctx.shell.black_line, LV_OPA_COVER, 0);
+    ctx.shell.disk_missing_1_buf = load_png_once("S:/disk_missing_1.png");
+    ctx.shell.disk_missing_2_buf = load_png_once("S:/disk_missing_2.png");
+    ctx.shell.boot_buf = load_png_once("S:/boot.png");
+    ctx.shell.plugin_buf = load_png_once("S:/plugin.png");
+    ctx.shell.plugin_missing_buf = make_plugin_missing_buf(ctx.shell.plugin_buf);
 
-    ui().shell.disk_missing_1 = lv_image_create(scr);
-    set_image_src(ui().shell.disk_missing_1, ui().shell.disk_missing_1_buf, "S:/disk_missing_1.png");
-    lv_obj_center(ui().shell.disk_missing_1);
+    ctx.shell.disk_missing_1 = lv_image_create(scr);
+    set_image_src(ctx.shell.disk_missing_1, ctx.shell.disk_missing_1_buf, "S:/disk_missing_1.png");
+    lv_obj_center(ctx.shell.disk_missing_1);
 
-    ui().shell.disk_missing_2 = lv_image_create(scr);
-    set_image_src(ui().shell.disk_missing_2, ui().shell.disk_missing_2_buf, "S:/disk_missing_2.png");
-    lv_obj_center(ui().shell.disk_missing_2);
+    ctx.shell.disk_missing_2 = lv_image_create(scr);
+    set_image_src(ctx.shell.disk_missing_2, ctx.shell.disk_missing_2_buf, "S:/disk_missing_2.png");
+    lv_obj_center(ctx.shell.disk_missing_2);
 
-    ui().shell.boot = lv_image_create(scr);
-    set_image_src(ui().shell.boot, ui().shell.boot_buf, "S:/boot.png");
-    lv_obj_center(ui().shell.boot);
+    ctx.shell.boot = lv_image_create(scr);
+    set_image_src(ctx.shell.boot, ctx.shell.boot_buf, "S:/boot.png");
+    lv_obj_center(ctx.shell.boot);
 
-    ui().shell.boot_message = lv_label_create(ui().shell.boot);
-    lv_obj_remove_style_all(ui().shell.boot_message);
-    lv_obj_set_size(ui().shell.boot_message, 188, 24);
-    lv_obj_set_pos(ui().shell.boot_message, 68, 25);
+    ctx.shell.boot_message = lv_label_create(ctx.shell.boot);
+    lv_obj_remove_style_all(ctx.shell.boot_message);
+    lv_obj_set_size(ctx.shell.boot_message, 188, 24);
+    lv_obj_set_pos(ctx.shell.boot_message, 68, 25);
     lv_obj_set_style_bg_opa(
-        ui().shell.boot_message, LV_OPA_COVER, 0);
+        ctx.shell.boot_message, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(
-        ui().shell.boot_message, lv_color_white(), 0);
+        ctx.shell.boot_message, lv_color_white(), 0);
     lv_obj_set_style_text_color(
-        ui().shell.boot_message, lv_color_black(), 0);
+        ctx.shell.boot_message, lv_color_black(), 0);
     lv_obj_set_style_text_font(
-        ui().shell.boot_message, &lv_font_chicago_8, 0);
-    lv_obj_set_style_pad_left(ui().shell.boot_message, 6, 0);
-    lv_obj_set_style_pad_top(ui().shell.boot_message, 2, 0);
+        ctx.shell.boot_message, &lv_font_chicago_8, 0);
+    lv_obj_set_style_pad_left(ctx.shell.boot_message, 6, 0);
+    lv_obj_set_style_pad_top(ctx.shell.boot_message, 2, 0);
     lv_label_set_long_mode(
-        ui().shell.boot_message, LV_LABEL_LONG_CLIP);
-    ui().shell.updateBootMessage();
+        ctx.shell.boot_message, LV_LABEL_LONG_CLIP);
+    ctx.shell.updateBootMessage();
 
-    ui().shell.boot_progress = lv_bar_create(ui().shell.boot);
+    ctx.shell.boot_progress = lv_bar_create(ctx.shell.boot);
     lv_obj_remove_flag(
-        ui().shell.boot_progress, LV_OBJ_FLAG_SCROLLABLE);
-    lv_bar_set_range(ui().shell.boot_progress, 0, 100);
-    lv_bar_set_value(ui().shell.boot_progress, 0, LV_ANIM_OFF);
-    lv_obj_set_size(ui().shell.boot_progress, 176, 10);
-    lv_obj_set_pos(ui().shell.boot_progress, 74, 56);
-    lv_obj_set_style_radius(ui().shell.boot_progress, 0, 0);
-    lv_obj_set_style_border_width(ui().shell.boot_progress, 1, 0);
+        ctx.shell.boot_progress, LV_OBJ_FLAG_SCROLLABLE);
+    lv_bar_set_range(ctx.shell.boot_progress, 0, 100);
+    lv_bar_set_value(ctx.shell.boot_progress, 0, LV_ANIM_OFF);
+    lv_obj_set_size(ctx.shell.boot_progress, 176, 10);
+    lv_obj_set_pos(ctx.shell.boot_progress, 74, 56);
+    lv_obj_set_style_radius(ctx.shell.boot_progress, 0, 0);
+    lv_obj_set_style_border_width(ctx.shell.boot_progress, 1, 0);
     lv_obj_set_style_border_color(
-        ui().shell.boot_progress, lv_color_black(), 0);
+        ctx.shell.boot_progress, lv_color_black(), 0);
     lv_obj_set_style_bg_color(
-        ui().shell.boot_progress, lv_color_white(), 0);
+        ctx.shell.boot_progress, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(
-        ui().shell.boot_progress, LV_OPA_COVER, 0);
+        ctx.shell.boot_progress, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(
-        ui().shell.boot_progress, 0, LV_PART_INDICATOR);
+        ctx.shell.boot_progress, 0, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(
-        ui().shell.boot_progress, lv_color_black(),
+        ctx.shell.boot_progress, lv_color_black(),
         LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(
-        ui().shell.boot_progress, LV_OPA_COVER,
+        ctx.shell.boot_progress, LV_OPA_COVER,
         LV_PART_INDICATOR);
     lv_obj_add_flag(
-        ui().shell.boot_progress, LV_OBJ_FLAG_HIDDEN);
+        ctx.shell.boot_progress, LV_OBJ_FLAG_HIDDEN);
 
     for (size_t i = 0; i < k_plugin_max; ++i)
     {
-        ui().shell.plugin_icons[i] = lv_image_create(scr);
-        set_image_src(ui().shell.plugin_icons[i], ui().shell.plugin_buf, "S:/plugin.png");
+        ctx.shell.plugin_icons[i] = lv_image_create(scr);
+        set_image_src(ctx.shell.plugin_icons[i], ctx.shell.plugin_buf, "S:/plugin.png");
     }
 
-    ui().clock.init(scr);
-    ui().app.dateTimeEditor().begin(scr, ui().app);
-    ui().app.alarmView().begin(scr, ui().app);
-    ui().app.timerView().begin(scr, ui().app);
+    ctx.clock.init(scr);
+    ctx.app.dateTimeEditor().begin(scr, ctx.app);
+    ctx.app.alarmView().begin(scr, ctx.app);
+    ctx.app.timerView().begin(scr, ctx.app);
 
-    ui().calibration.label = lv_label_create(scr);
-    lv_label_set_text(ui().calibration.label, tr("Touch the crosshair"));
-    lv_obj_set_style_text_font(ui().calibration.label, &lv_font_chicago_8, 0);
-    lv_obj_set_style_text_letter_space(ui().calibration.label, 1, 0);
-    lv_obj_align(ui().calibration.label, LV_ALIGN_TOP_MID, 0, 24);
+    ctx.calibration.label = lv_label_create(scr);
+    lv_label_set_text(ctx.calibration.label, tr("Touch the crosshair"));
+    lv_obj_set_style_text_font(ctx.calibration.label, &lv_font_chicago_8, 0);
+    lv_obj_set_style_text_letter_space(ctx.calibration.label, 1, 0);
+    lv_obj_align(ctx.calibration.label, LV_ALIGN_TOP_MID, 0, 24);
 
-    ui().calibration.cross = lv_label_create(scr);
-    lv_label_set_text(ui().calibration.cross, "+");
-    lv_obj_set_style_text_font(ui().calibration.cross, &lv_font_chicago_32, 0);
+    ctx.calibration.cross = lv_label_create(scr);
+    lv_label_set_text(ctx.calibration.cross, "+");
+    lv_obj_set_style_text_font(ctx.calibration.cross, &lv_font_chicago_32, 0);
 
-    ui().cursor = lv_image_create(scr);
-    lv_image_set_src(ui().cursor, "S:/cursor.png");
-    lv_obj_clear_flag(ui().cursor, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(ui().cursor, LV_OBJ_FLAG_HIDDEN);
+    ctx.cursor = lv_image_create(scr);
+    lv_image_set_src(ctx.cursor, "S:/cursor.png");
+    lv_obj_clear_flag(ctx.cursor, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(ctx.cursor, LV_OBJ_FLAG_HIDDEN);
 
-    lv_obj_add_event_cb(scr, screen_touch_event, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(scr, screen_touch_event, LV_EVENT_PRESSED, &ctx);
 
-    ui().boot.init(scr);
-    ui().diagnostics.init(scr);
-    ui().wifi_setup.init(scr);
-    ui().notification.init(scr);
+    ctx.boot.init(scr);
+    ctx.diagnostics.init(scr);
+    ctx.wifi_setup.init(scr);
+    ctx.notification.init(scr);
 
-    ui().shell.hideAll();
+    ctx.shell.hideAll();
 }
 
 bool MaclockApp::run_emulator()
@@ -154,10 +154,10 @@ bool MaclockApp::run_emulator()
     this->mqtt().stop(false);
     if (lv_is_initialized())
         lv_image_cache_drop(nullptr);
-    maclock_hal().emulatorModeChanged(true);
+    hal_.emulatorModeChanged(true);
     ui_.emulator_result = minivmac();
     last_backlight_pwm_ = -1; // emulator owns PWM while active
-    maclock_hal().emulatorModeChanged(false);
+    hal_.emulatorModeChanged(false);
     // Mini vMac restores the clock's I2S format itself.
     this->audio().resumeTask();
     --network_transfer_depth_;
@@ -246,5 +246,5 @@ void DiagnosticsView::update(
              tr("IP/RSSI"),
              network_address,
              snapshot.rtc_status);
-    lv_label_set_text(ui().diagnostics.status, status);
+    lv_label_set_text(ctx.diagnostics.status, status);
 }

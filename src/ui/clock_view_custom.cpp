@@ -37,49 +37,49 @@ static void flip_scale_y_animation(void *object, int32_t scale)
         static_cast<lv_obj_t *>(object), scale, 0);
 }
 
-static uint32_t custom_flip_collapse_duration()
+static uint32_t custom_flip_collapse_duration(UiContext &ctx)
 {
-    return ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Slow ? 260 :
-        ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Fast ? 100 : 170;
+    return ctx.settings.face_customization.flip_speed == FlipAnimationSpeed::Slow ? 260 :
+        ctx.settings.face_customization.flip_speed == FlipAnimationSpeed::Fast ? 100 : 170;
 }
 
-static uint32_t custom_flip_expand_duration()
+static uint32_t custom_flip_expand_duration(FlipAnimationSpeed speed)
 {
-    return ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Slow ? 320 :
-        ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Fast ? 130 : 210;
+    return speed == FlipAnimationSpeed::Slow ? 320 :
+        speed == FlipAnimationSpeed::Fast ? 130 : 210;
 }
 
-static uint32_t custom_odometer_duration()
+static uint32_t custom_odometer_duration(UiContext &ctx)
 {
-    return ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Slow ? 480 :
-        ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Fast ? 160 : 320;
+    return ctx.settings.face_customization.flip_speed == FlipAnimationSpeed::Slow ? 480 :
+        ctx.settings.face_customization.flip_speed == FlipAnimationSpeed::Fast ? 160 : 320;
 }
 
-static uint32_t custom_colon_blink_period()
+static uint32_t custom_colon_blink_period(UiContext &ctx)
 {
-    return ui().settings.face_customization.colon_blink == ColonBlinkInterval::HalfSecond
+    return ctx.settings.face_customization.colon_blink == ColonBlinkInterval::HalfSecond
         ? 500 : 1000;
 }
 
-static uint32_t custom_second_refresh_interval();
+static uint32_t custom_second_refresh_interval(UiContext &ctx);
 static uint32_t custom_elapsed_in_second(const ClockRenderSnapshot &snapshot);
 
-static bool custom_colon_visible(const ClockRenderSnapshot &snapshot)
+static bool custom_colon_visible(UiContext &ctx, const ClockRenderSnapshot &snapshot)
 {
-    if (ui().settings.face_customization.colon_blink == ColonBlinkInterval::None)
+    if (ctx.settings.face_customization.colon_blink == ColonBlinkInterval::None)
         return true;
-    if (ui().settings.face_customization.colon_blink == ColonBlinkInterval::OneSecond)
+    if (ctx.settings.face_customization.colon_blink == ColonBlinkInterval::OneSecond)
         return snapshot.current.unixtime() % 2;
     return (custom_elapsed_in_second(snapshot) /
-        custom_colon_blink_period()) % 2;
+        custom_colon_blink_period(ctx)) % 2;
 }
 
-static uint32_t custom_face_refresh_interval()
+static uint32_t custom_face_refresh_interval(UiContext &ctx)
 {
-    if (ui().settings.face_customization.colon_blink == ColonBlinkInterval::None)
-        return custom_second_refresh_interval();
-    const uint32_t blink = custom_colon_blink_period();
-    const uint32_t seconds = custom_second_refresh_interval();
+    if (ctx.settings.face_customization.colon_blink == ColonBlinkInterval::None)
+        return custom_second_refresh_interval(ctx);
+    const uint32_t blink = custom_colon_blink_period(ctx);
+    const uint32_t seconds = custom_second_refresh_interval(ctx);
     return blink < seconds ? blink : seconds;
 }
 
@@ -93,12 +93,12 @@ static int16_t custom_text_width(const lv_font_t *font, const char *text)
     return width;
 }
 
-static bool custom_face_localize_template(
+static bool custom_face_localize_template(UiContext &ctx,
     const char *source, JsonObjectConst translations,
     char *destination, size_t destination_size)
 {
     static_assert(sizeof(face_render::Variant::program) == ProjectContract::FaceTextCapacity);
-    return ProjectContract::localize(source, translations, ui().settings.language, false,
+    return ProjectContract::localize(source, translations, ctx.settings.language, false,
                                      destination, destination_size);
 }
 
@@ -119,7 +119,7 @@ static void set_face_opacity(lv_obj_t *object, lv_opa_t opacity)
         lv_obj_set_style_opa(object, opacity, 0);
 }
 
-static bool render_custom_text(
+static bool render_custom_text(UiContext &ctx,
     lv_obj_t *parent, CustomFaceDynamicText &state,
     const char *text, const ClockRenderSnapshot &snapshot)
 {
@@ -192,16 +192,16 @@ static bool render_custom_text(
         lv_obj_set_width(colon, colon_width);
         lv_obj_set_style_text_align(colon, LV_TEXT_ALIGN_LEFT, 0);
         set_face_opacity(colon,
-            custom_colon_visible(snapshot) ? LV_OPA_COVER : LV_OPA_TRANSP);
+            custom_colon_visible(ctx, snapshot) ? LV_OPA_COVER : LV_OPA_TRANSP);
         cursor_x += colon_width;
         segment_start = cursor + 1;
     }
     return true;
 }
 
-static uint32_t custom_second_refresh_interval()
+static uint32_t custom_second_refresh_interval(UiContext &ctx)
 {
-    return ui().settings.face_customization.continuous_seconds ? 20 : 1000;
+    return ctx.settings.face_customization.continuous_seconds ? 20 : 1000;
 }
 
 static uint32_t custom_elapsed_in_second(const ClockRenderSnapshot &snapshot)
@@ -219,9 +219,9 @@ static uint32_t custom_elapsed_in_second(const ClockRenderSnapshot &snapshot)
     return raw_elapsed > 999 ? 999 : raw_elapsed;
 }
 
-static float custom_precise_second(const ClockRenderSnapshot &snapshot)
+static float custom_precise_second(UiContext &ctx, const ClockRenderSnapshot &snapshot)
 {
-    const uint32_t interval = custom_second_refresh_interval();
+    const uint32_t interval = custom_second_refresh_interval(ctx);
     const uint32_t elapsed = custom_elapsed_in_second(snapshot);
     const float fraction = interval >= 1000 ? 0.0f :
         (elapsed / interval) * interval / 1000.0f;
@@ -255,14 +255,14 @@ static void custom_flip_collapse_completed(lv_anim_t *animation)
     lv_anim_set_var(&expand, state->bottom_flap);
     lv_anim_set_exec_cb(&expand, flip_scale_y_animation);
     lv_anim_set_values(&expand, 12, LV_SCALE_NONE);
-    lv_anim_set_duration(&expand, custom_flip_expand_duration());
+    lv_anim_set_duration(&expand, custom_flip_expand_duration(*state->speed));
     lv_anim_set_path_cb(&expand, lv_anim_path_ease_out);
     lv_anim_set_user_data(&expand, state);
     lv_anim_set_completed_cb(&expand, custom_flip_expand_completed);
     lv_anim_start(&expand);
 }
 
-static void update_flip_card(FlipCardAnimation &state, const char *value)
+static void update_flip_card(UiContext &ctx, FlipCardAnimation &state, const char *value)
 {
     if (!state.initialized)
     {
@@ -286,13 +286,14 @@ static void update_flip_card(FlipCardAnimation &state, const char *value)
     lv_obj_clear_flag(state.top_flap, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(state.bottom_flap, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(state.top_flap);
+    state.speed = &ctx.settings.face_customization.flip_speed;
     state.animating = true;
     lv_anim_t collapse;
     lv_anim_init(&collapse);
     lv_anim_set_var(&collapse, state.top_flap);
     lv_anim_set_exec_cb(&collapse, flip_scale_y_animation);
     lv_anim_set_values(&collapse, LV_SCALE_NONE, 12);
-    lv_anim_set_duration(&collapse, custom_flip_collapse_duration());
+    lv_anim_set_duration(&collapse, custom_flip_collapse_duration(ctx));
     lv_anim_set_path_cb(&collapse, lv_anim_path_ease_in);
     lv_anim_set_user_data(&collapse, &state);
     lv_anim_set_completed_cb(&collapse, custom_flip_collapse_completed);
@@ -435,7 +436,7 @@ static void create_custom_flip_card(
     lv_obj_set_y(state.bottom_flap_label, label_y - bottom_y);
 }
 
-static void custom_widget_set_text(
+static void custom_widget_set_text(UiContext &ctx,
     CustomFaceWidget &widget, const char *text, bool initial)
 {
     if (!initial && !strcmp(widget.displayed, text))
@@ -454,7 +455,7 @@ static void custom_widget_set_text(
         for (uint8_t i = 0; i < widget.character_count && text[i]; ++i)
         {
             char digit[2] = {text[i], '\0'};
-            update_flip_card(widget.flip_cards[i], digit);
+            update_flip_card(ctx, widget.flip_cards[i], digit);
         }
         strlcpy(widget.displayed, text, sizeof(widget.displayed));
         return;
@@ -529,7 +530,7 @@ static void custom_widget_set_text(
                 label == widget.current[i] ? widget.text_y - widget.height : widget.text_y);
             lv_anim_set_duration(&animation,
                 widget.type == CustomFaceWidgetType::Flip ? 180 :
-                custom_odometer_duration());
+                custom_odometer_duration(ctx));
             lv_anim_set_exec_cb(&animation, [](void *object, int32_t value) {
                 lv_obj_set_y(static_cast<lv_obj_t *>(object), value);
             });
@@ -542,7 +543,7 @@ static void custom_widget_set_text(
     strlcpy(widget.displayed, text, sizeof(widget.displayed));
 }
 
-static bool custom_face_expand(
+static bool custom_face_expand(UiContext &ctx,
     const char *source, const ClockRenderSnapshot &snapshot,
     char *destination, size_t destination_size)
 {
@@ -550,13 +551,13 @@ static bool custom_face_expand(
         return false;
     const DateTime &now = snapshot.current;
     char time[12];
-    format_configured_time(now, time, sizeof(time));
-    if (ui().settings.time_format.show_seconds)
+    format_configured_time(ctx, now, time, sizeof(time));
+    if (ctx.settings.time_format.show_seconds)
     {
         const size_t length = strlen(time);
         snprintf(time + length, sizeof(time) - length, ":%02u", now.second());
     }
-    const uint8_t hour = configured_display_hour(now.hour());
+    const uint8_t hour = configured_display_hour(ctx, now.hour());
     const char *value = source;
     size_t length = 0;
     while (*value && length + 1 < destination_size)
@@ -573,7 +574,7 @@ static bool custom_face_expand(
             replacement = time;
         else if (key == face_render::Key::TimeMin)
         {
-            format_configured_time(now, buffer, sizeof(buffer));
+            format_configured_time(ctx, now, buffer, sizeof(buffer));
             replacement = buffer;
         }
         else if (key == face_render::Key::TimeSeconds)
@@ -609,7 +610,7 @@ static bool custom_face_expand(
             replacement = configured_meridiem(now.hour());
         else if (key == face_render::Key::Date)
         {
-            format_display_date(now, buffer, sizeof(buffer)); replacement = buffer;
+            format_display_date(ctx, now, buffer, sizeof(buffer)); replacement = buffer;
         }
         else if (key == face_render::Key::Newline)
             replacement = "\n";
@@ -662,7 +663,7 @@ static bool custom_face_expand(
             snprintf(buffer, sizeof(buffer), "%.1f", snapshot.online.current_temperature); replacement = buffer;
         }
         else if (key == face_render::Key::TemperatureUnit)
-            replacement = ui().settings.temperature_unit == UI_TEMPERATURE_FAHRENHEIT
+            replacement = ctx.settings.temperature_unit == UI_TEMPERATURE_FAHRENHEIT
                 ? "\xC2\xB0" "F" : "\xC2\xB0" "C";
         else if (key == face_render::Key::ExternalMin)
         {
@@ -685,7 +686,7 @@ static bool custom_face_expand(
     return !*value;
 }
 
-static bool custom_face_visible(
+static bool custom_face_visible(UiContext &ctx,
     face_render::Condition condition, const ClockRenderSnapshot &snapshot)
 {
     using namespace face_render;
@@ -694,17 +695,17 @@ static bool custom_face_visible(
     if (snapshot.online.connected) flags |= Wifi;
     if (snapshot.timer_active) flags |= Timer;
     if (snapshot.alarm_indicator) flags |= Alarm;
-    if (ui().settings.time_format.show_seconds) flags |= Seconds;
+    if (ctx.settings.time_format.show_seconds) flags |= Seconds;
     if (((condition.required | condition.forbidden) & Floppy) &&
         digitalRead(GPIO_FLOPPY) == LOW) flags |= Floppy;
     return condition.matches(flags);
 }
 
-static void update_custom_line(
+static void update_custom_line(UiContext &ctx,
     CustomFaceDynamicLine &line, const ClockRenderSnapshot &snapshot)
 {
     const DateTime &now = snapshot.current;
-    const float precise_second = custom_precise_second(snapshot);
+    const float precise_second = custom_precise_second(ctx, snapshot);
     float value = line.fixed_angle;
     if (line.hand == face_render::Key::Hour)
         value = (now.hour() % 12) + now.minute() / 60.0f +
@@ -729,14 +730,14 @@ static void update_custom_line(
 }
 }
 
-bool custom_face_visible(const char *expression, const ClockRenderSnapshot &snapshot)
+bool custom_face_visible(UiContext &ctx, const char *expression, const ClockRenderSnapshot &snapshot)
 {
-    return custom_face_visible(face_render::condition(expression), snapshot);
+    return custom_face_visible(ctx, face_render::condition(expression), snapshot);
 }
 
 bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
 {
-    const char *name = ui().settings.custom_clock_face;
+    const char *name = ctx.settings.custom_clock_face;
     if (!custom_face_name_valid(name))
         return false;
     if (!custom_face)
@@ -781,7 +782,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
             file.close();
             JsonArrayConst objects = document["objects"];
             JsonObjectConst translations = document["translations"];
-            if (error || !ProjectContract::valid(document, false, bytes, ui().settings.language))
+            if (error || !ProjectContract::valid(document, false, bytes, ctx.settings.language))
             {
                 custom_face_error(*this, "Invalid project");
             }
@@ -839,9 +840,9 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         custom_line_points[object_index][0] = {0, 0};
                         char angle[48];
                         char program[64];
-                        if (!custom_face_localize_template(item["angle"] | "", translations,
+                        if (!custom_face_localize_template(ctx, item["angle"] | "", translations,
                                 program, sizeof(program)) || !face_render::compile(program) ||
-                            !custom_face_expand(program, snapshot, angle, sizeof(angle)))
+                            !custom_face_expand(ctx, program, snapshot, angle, sizeof(angle)))
                         { valid = false; break; }
                         float value = strtof(angle, nullptr);
                         const float maximum = item["max"].as<float>();
@@ -849,7 +850,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         {
                             const char *angle_template = item["angle"] | "";
                             const DateTime &now = snapshot.current;
-                            const float precise_second = custom_precise_second(snapshot);
+                            const float precise_second = custom_precise_second(ctx, snapshot);
                             if (!strcmp(angle_template, "{hour}"))
                                 value = (now.hour() % 12) +
                                     now.minute() / 60.0f +
@@ -902,7 +903,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                                 !strcmp(angle_template, "{hour}") ? face_render::Key::Hour :
                                 face_render::Key::Unknown;
                             line.fixed_angle = strtof(angle_template, nullptr);
-                            update_custom_line(line, snapshot);
+                            update_custom_line(ctx, line, snapshot);
                         }
                     }
                     else if (!strcmp(type, "text"))
@@ -928,7 +929,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         const JsonArrayConst random = item["random"];
                         const char *template_text = item["template"] | "";
                         const char *face_name = document["name"] | "";
-                        const bool blink = ui().settings.face_customization.colon_blink != ColonBlinkInterval::None &&
+                        const bool blink = ctx.settings.face_customization.colon_blink != ColonBlinkInterval::None &&
                             strcmp(face_name, "Departure Board");
                         if (random.size())
                         {
@@ -945,7 +946,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         {
                             auto &variant = random.size() ? dynamic_text.variants[n] : single;
                             const char *source = random.size() ? (random[n] | template_text) : template_text;
-                            if (!custom_face_localize_template(source, translations,
+                            if (!custom_face_localize_template(ctx, source, translations,
                                     variant.program, sizeof(variant.program)))
                             { valid = false; break; }
                             variant.blink = blink &&
@@ -961,9 +962,9 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         dynamic_text.blink_colons = selected->blink;
                         strlcpy(dynamic_text.template_text, selected->program, sizeof(dynamic_text.template_text));
                         char text[192];
-                        if (!custom_face_expand(dynamic_text.template_text,
+                        if (!custom_face_expand(ctx, dynamic_text.template_text,
                                 snapshot, text, sizeof(text)) ||
-                            !render_custom_text(custom_face, dynamic_text,
+                            !render_custom_text(ctx, custom_face, dynamic_text,
                                 text, snapshot))
                         { valid = false; break; }
                         object = dynamic_text.parts[0];
@@ -971,14 +972,14 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                     else if (!strcmp(type, "image"))
                     {
                         char image_template[128];
-                        if (!custom_face_localize_template(
+                        if (!custom_face_localize_template(ctx,
                                 item["template"] | item["source"] | "",
                                 translations, image_template,
                                 sizeof(image_template)))
                         { valid = false; break; }
                         char asset[128];
                         if (!face_render::compile(image_template) ||
-                            !custom_face_expand(image_template, snapshot,
+                            !custom_face_expand(ctx, image_template, snapshot,
                                 asset, sizeof(asset)) || !asset[0] || strchr(asset, '/'))
                         { valid = false; break; }
                         auto &path = custom_image_paths[object_index];
@@ -1017,7 +1018,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         widget.type = !strcmp(type, "flip")
                             ? CustomFaceWidgetType::Flip
                             : CustomFaceWidgetType::Odometer;
-                        if (!custom_face_localize_template(
+                        if (!custom_face_localize_template(ctx,
                                 item["template"] | "", translations,
                                 widget.template_text,
                                 sizeof(widget.template_text)))
@@ -1048,9 +1049,9 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                             ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_CENTER;
                         char text[64];
                         if (!face_render::compile(widget.template_text) ||
-                            !custom_face_expand(widget.template_text, snapshot, text, sizeof(text)))
+                            !custom_face_expand(ctx, widget.template_text, snapshot, text, sizeof(text)))
                         { valid = false; break; }
-                        custom_widget_set_text(widget, text, true);
+                        custom_widget_set_text(ctx, widget, text, true);
                         object = widget.root;
                     }
                     else if (!strcmp(type, "colon"))
@@ -1082,7 +1083,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                     }
                     else
                     { valid = false; break; }
-                    const bool visible = custom_face_visible(visible_if, snapshot);
+                    const bool visible = custom_face_visible(ctx, visible_if, snapshot);
                     if (!strcmp(type, "text"))
                     {
                         CustomFaceDynamicText &dynamic_text =
@@ -1160,12 +1161,12 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
     {
         CustomFaceVisibility &visibility = custom_visibility[i];
         set_face_visibility(visibility.object,
-            custom_face_visible(visibility.expression, snapshot));
+            custom_face_visible(ctx, visibility.expression, snapshot));
     }
 
     const uint32_t now = millis();
     if (custom_last_refresh_ms &&
-        now - custom_last_refresh_ms < custom_face_refresh_interval())
+        now - custom_last_refresh_ms < custom_face_refresh_interval(ctx))
         return;
     custom_last_refresh_ms = now;
 
@@ -1173,10 +1174,10 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
     {
         CustomFaceDynamicText &text_state = custom_texts[i];
         char text[192];
-        if (custom_face_expand(text_state.template_text, snapshot,
+        if (custom_face_expand(ctx, text_state.template_text, snapshot,
                 text, sizeof(text)))
-            render_custom_text(custom_face, text_state, text, snapshot);
-        const bool visible = custom_face_visible(text_state.visible_if, snapshot);
+            render_custom_text(ctx, custom_face, text_state, text, snapshot);
+        const bool visible = custom_face_visible(ctx, text_state.visible_if, snapshot);
         for (size_t part = 0; part < text_state.part_count; ++part)
         {
             set_face_visibility(text_state.parts[part], visible && part < text_state.active_parts);
@@ -1187,7 +1188,7 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
     {
         CustomFaceDynamicImage &image = custom_images[i];
         char asset[128];
-        if (!custom_face_expand(image.template_text, snapshot,
+        if (!custom_face_expand(ctx, image.template_text, snapshot,
                 asset, sizeof(asset)) || !asset[0] || strchr(asset, '/'))
             continue;
         char path[sizeof(custom_image_paths[0])];
@@ -1208,11 +1209,11 @@ void ClockView::refreshCustomFaceLines(
     const ClockRenderSnapshot &snapshot)
 {
     const uint32_t now = millis();
-    if (custom_line_ms && now - custom_line_ms < custom_second_refresh_interval())
+    if (custom_line_ms && now - custom_line_ms < custom_second_refresh_interval(ctx))
         return;
     custom_line_ms = now;
     for (size_t i = 0; i < custom_line_count; ++i)
-        update_custom_line(custom_lines[i], snapshot);
+        update_custom_line(ctx, custom_lines[i], snapshot);
 }
 
 void ClockView::refreshCustomFaceWidgets(
@@ -1224,12 +1225,12 @@ void ClockView::refreshCustomFaceWidgets(
         if (widget.type == CustomFaceWidgetType::Colon)
         {
             set_face_opacity(widget.root,
-                !widget.blink || custom_colon_visible(snapshot) ? LV_OPA_COVER : LV_OPA_TRANSP);
+                !widget.blink || custom_colon_visible(ctx, snapshot) ? LV_OPA_COVER : LV_OPA_TRANSP);
             continue;
         }
         char text[64];
-        if (custom_face_expand(widget.template_text, snapshot, text, sizeof(text)))
-            custom_widget_set_text(widget, text, false);
+        if (custom_face_expand(ctx, widget.template_text, snapshot, text, sizeof(text)))
+            custom_widget_set_text(ctx, widget, text, false);
     }
 }
 

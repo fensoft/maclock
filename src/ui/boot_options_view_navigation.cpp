@@ -41,41 +41,41 @@ static bool boot_options_page_position(
     return false;
 }
 
-void update_boot_mode_button()
+void update_boot_mode_button(UiContext &ctx)
 {
-    if (!ui().boot.boot_mode_button_label)
+    if (!ctx.boot.boot_mode_button_label)
         return;
     lv_label_set_text(
-        ui().boot.boot_mode_button_label,
-        (!ui().app.touchscreenAvailable())
+        ctx.boot.boot_mode_button_label,
+        (!ctx.app.touchscreenAvailable())
             ? tr("Boot: Clock")
-            : ui().settings.boot_floppy_emulator
+            : ctx.settings.boot_floppy_emulator
             ? tr("Boot: Emulator")
             : tr("Boot: Clock"));
 }
 
 void BootOptionsView::tick(uint32_t now)
 {
-    if (ui().boot.page == BOOT_OPTIONS_WIFI &&
-        now - ui().boot.wifi_refresh_ms >= 1000)
+    if (ctx.boot.page == BOOT_OPTIONS_WIFI &&
+        now - ctx.boot.wifi_refresh_ms >= 1000)
     {
-        ui().boot.wifi_refresh_ms = now;
-        update_wifi_options_ui();
+        ctx.boot.wifi_refresh_ms = now;
+        update_wifi_options_ui(ctx);
     }
-    if (ui().boot.page == BOOT_OPTIONS_DATETIME &&
-        (!ui().boot.datetime_last_refresh_ms ||
-         now - ui().boot.datetime_last_refresh_ms >= 250))
+    if (ctx.boot.page == BOOT_OPTIONS_DATETIME &&
+        (!ctx.boot.datetime_last_refresh_ms ||
+         now - ctx.boot.datetime_last_refresh_ms >= 250))
     {
-        ui().boot.datetime_last_refresh_ms = now;
-        ui().boot.refreshDateTime();
+        ctx.boot.datetime_last_refresh_ms = now;
+        ctx.boot.refreshDateTime();
     }
     else if (
-        ui().boot.page == BOOT_OPTIONS_UPDATE &&
-        (!ui().boot.update_last_refresh_ms ||
-         now - ui().boot.update_last_refresh_ms >= 250))
+        ctx.boot.page == BOOT_OPTIONS_UPDATE &&
+        (!ctx.boot.update_last_refresh_ms ||
+         now - ctx.boot.update_last_refresh_ms >= 250))
     {
-        ui().boot.update_last_refresh_ms = now;
-        ui().boot.refreshUpdate();
+        ctx.boot.update_last_refresh_ms = now;
+        ctx.boot.refreshUpdate();
     }
 }
 
@@ -84,7 +84,7 @@ void BootOptionsView::setPage(BootOptionsPage page)
     if (page >= BOOT_OPTIONS_PAGE_COUNT)
         return;
     if (page != BOOT_OPTIONS_UPDATE)
-        ui().boot.standalone_update_prompt = false;
+        ctx.boot.standalone_update_prompt = false;
 
     const char *page_names[BOOT_OPTIONS_PAGE_COUNT] = {
         tr("Configuration"), tr("Language"),
@@ -96,61 +96,61 @@ void BootOptionsView::setPage(BootOptionsPage page)
         tr("Tools"), tr("Software Update"), tr("About")};
     const char *section_names[BOOT_OPTIONS_SECTION_COUNT] = {
         tr("General"), tr("Display"), tr("Sound"), tr("System")};
-    ui().boot.page = page;
+    ctx.boot.page = page;
     for (size_t i = 0; i < BOOT_OPTIONS_PAGE_COUNT; ++i)
         lv_obj_add_flag(
-            ui().boot.pages[i], LV_OBJ_FLAG_HIDDEN);
+            ctx.boot.pages[i], LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(
-        ui().boot.pages[page], LV_OBJ_FLAG_HIDDEN);
+        ctx.boot.pages[page], LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_height(
-        ui().boot.pages[BOOT_OPTIONS_UPDATE], 130);
+        ctx.boot.pages[BOOT_OPTIONS_UPDATE], 130);
     lv_obj_clear_flag(
-        ui().boot.exit, LV_OBJ_FLAG_HIDDEN);
+        ctx.boot.exit, LV_OBJ_FLAG_HIDDEN);
     if (page == BOOT_OPTIONS_DATETIME)
     {
-        ui().boot.datetime_last_refresh_ms = 0;
-        ui().boot.refreshDateTime();
+        ctx.boot.datetime_last_refresh_ms = 0;
+        ctx.boot.refreshDateTime();
     }
     else if (page == BOOT_OPTIONS_UPDATE)
     {
-        ui().boot.update_last_refresh_ms = 0;
-        ui().boot.refreshUpdate();
-        if (ui().boot.standalone_update_prompt)
+        ctx.boot.update_last_refresh_ms = 0;
+        ctx.boot.refreshUpdate();
+        if (ctx.boot.standalone_update_prompt)
         {
             lv_obj_set_height(
-                ui().boot.pages[BOOT_OPTIONS_UPDATE],
+                ctx.boot.pages[BOOT_OPTIONS_UPDATE],
                 168);
             lv_label_set_text(
-                ui().boot.title,
+                ctx.boot.title,
                 tr("Software Update"));
             lv_obj_add_flag(
-                ui().boot.previous,
+                ctx.boot.previous,
                 LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(
-                ui().boot.exit,
+                ctx.boot.exit,
                 LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(
-                ui().boot.next,
+                ctx.boot.next,
                 LV_OBJ_FLAG_HIDDEN);
             return;
         }
     }
     else if (page == BOOT_OPTIONS_CHIME_SOUND)
     {
-        ui().boot.chime_sound_selector.reload(
-            ui().chime_sound_path);
+        ctx.boot.chime_sound_selector.reload(
+            ctx.chime_sound_path);
     }
 
     if (page == BOOT_OPTIONS_HOME)
     {
         lv_label_set_text(
-            ui().boot.title, tr("Configuration"));
+            ctx.boot.title, tr("Configuration"));
         lv_obj_add_flag(
-            ui().boot.previous, LV_OBJ_FLAG_HIDDEN);
+            ctx.boot.previous, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(
-            ui().boot.next, LV_OBJ_FLAG_HIDDEN);
+            ctx.boot.next, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(
-            ui().boot.exit_label, tr("Exit"));
+            ctx.boot.exit_label, tr("Exit"));
         return;
     }
 
@@ -168,57 +168,58 @@ void BootOptionsView::setPage(BootOptionsPage page)
         title, sizeof(title), "%s - %s (%u/%u)",
         section_names[section], page_names[page],
         (unsigned)position + 1, (unsigned)page_count);
-    lv_label_set_text(ui().boot.title, title);
+    lv_label_set_text(ctx.boot.title, title);
     lv_label_set_text(
-        ui().boot.exit_label, tr("Sections"));
+        ctx.boot.exit_label, tr("Sections"));
 
     if (position == 0)
         lv_obj_add_flag(
-            ui().boot.previous, LV_OBJ_FLAG_HIDDEN);
+            ctx.boot.previous, LV_OBJ_FLAG_HIDDEN);
     else
         lv_obj_clear_flag(
-            ui().boot.previous, LV_OBJ_FLAG_HIDDEN);
+            ctx.boot.previous, LV_OBJ_FLAG_HIDDEN);
 
     if (position + 1 >= page_count)
         lv_obj_add_flag(
-            ui().boot.next, LV_OBJ_FLAG_HIDDEN);
+            ctx.boot.next, LV_OBJ_FLAG_HIDDEN);
     else
         lv_obj_clear_flag(
-            ui().boot.next, LV_OBJ_FLAG_HIDDEN);
+            ctx.boot.next, LV_OBJ_FLAG_HIDDEN);
 }
 
 void boot_options_previous_event(lv_event_t *event)
 {
-    (void)event;
+    auto &ctx = event_context(event);
     uint8_t position = 0;
     if (boot_options_page_position(
-            ui().boot.page, nullptr, &position, nullptr) &&
+            ctx.boot.page, nullptr, &position, nullptr) &&
         position > 0)
-        ui().boot.setPage(static_cast<BootOptionsPage>(
-            ui().boot.page - 1));
+        ctx.boot.setPage(static_cast<BootOptionsPage>(
+            ctx.boot.page - 1));
 }
 
 void boot_options_next_event(lv_event_t *event)
 {
-    (void)event;
+    auto &ctx = event_context(event);
     uint8_t position = 0;
     uint8_t page_count = 0;
     if (boot_options_page_position(
-            ui().boot.page, nullptr,
+            ctx.boot.page, nullptr,
             &position, &page_count) &&
         position + 1 < page_count)
-        ui().boot.setPage(static_cast<BootOptionsPage>(
-            ui().boot.page + 1));
+        ctx.boot.setPage(static_cast<BootOptionsPage>(
+            ctx.boot.page + 1));
 }
 
 void boot_options_section_event(lv_event_t *event)
 {
+    auto &ctx = event_context(event);
     lv_obj_t *button =
         (lv_obj_t *)lv_event_get_target(event);
     const uint32_t section =
         (uint32_t)(uintptr_t)lv_obj_get_user_data(button);
     if (section >= BOOT_OPTIONS_SECTION_COUNT)
         return;
-    ui().boot.setPage(
+    ctx.boot.setPage(
         g_boot_options_section_first[section]);
 }

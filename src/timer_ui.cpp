@@ -504,7 +504,6 @@ uint8_t TimerService::volumeIndex() const
 void TimerView::begin(lv_obj_t *screen, AppEventSink &events)
 {
     auto &model = service_.state();
-    service_.state();
     model.view = this;
     model.events = &events;
     InitTimerPanel(service_, screen);

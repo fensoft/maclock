@@ -7,10 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 
-LV_FONT_DECLARE(lv_font_chicago_8);
-LV_FONT_DECLARE(lv_font_chicago_48);
-
-static constexpr uint32_t kAlarmSunriseDurationMs = 60000;
 using AlarmConfig = AlarmSettings;
 LV_FONT_DECLARE(lv_font_chicago_8);
 LV_FONT_DECLARE(lv_font_chicago_48);

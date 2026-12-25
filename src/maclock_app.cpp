@@ -6,9 +6,9 @@ UiState advance_state(UiState state, uint8_t count)
         static_cast<uint8_t>(state) + count);
 }
 
-void request_state(UiState state)
+void request_state(UiContext &ctx, UiState state)
 {
-    ui().app.requestState(state);
+    ctx.app.requestState(state);
 }
 
 MaclockApp::MaclockApp(MaclockHal &hal)
@@ -53,24 +53,24 @@ void MaclockApp::adjustRtc(const DateTime &date_time)
     this->rtc().adjust(date_time);
 }
 
-DateTime rtc_now()
+DateTime rtc_now(UiContext &ctx)
 {
-    return ui().app.rtc().now();
+    return ctx.app.rtc().now();
 }
 
-ClockRenderSnapshot make_clock_snapshot(
+ClockRenderSnapshot make_clock_snapshot(UiContext &ctx,
     unsigned long now_ms)
 {
     ClockRenderSnapshot snapshot = {
-        rtc_now(),
-        ui().app.weather().read(),
-        ui().app.wifi().snapshot(),
-        ui().app.timer().active(),
+        rtc_now(ctx),
+        ctx.app.weather().read(),
+        ctx.app.wifi().snapshot(),
+        ctx.app.timer().active(),
         {},
-        ui().app.alarms().hasActiveIndicator()};
+        ctx.app.alarms().hasActiveIndicator()};
     if (snapshot.timer_active)
     {
-        ui().app.timer().formatRemaining(
+        ctx.app.timer().formatRemaining(
             now_ms,
             snapshot.timer_remaining,
             sizeof(snapshot.timer_remaining));
@@ -78,26 +78,26 @@ ClockRenderSnapshot make_clock_snapshot(
     return snapshot;
 }
 
-DiagnosticsSnapshot make_diagnostics_snapshot()
+DiagnosticsSnapshot make_diagnostics_snapshot(UiContext &ctx)
 {
     DiagnosticsSnapshot snapshot = {
         digitalRead(GPIO_CLOCK) == LOW,
         digitalRead(GPIO_ALARM) == LOW,
         digitalRead(GPIO_FLOPPY) == LOW,
-        ui().app.input().discreteTouchPressed(),
-        ui().app.touchscreenAvailable(),
+        ctx.app.input().discreteTouchPressed(),
+        ctx.app.touchscreenAvailable(),
         digitalRead(GPIO_CHARGING) == HIGH,
-        ui().app.input().encoderPosition(),
+        ctx.app.input().encoderPosition(),
         {},
         {},
-        ui().app.wifi().snapshot()};
+        ctx.app.wifi().snapshot()};
 
     static constexpr uint8_t addresses[] = {
         0x18, 0x38, 0x40, 0x47, 0x50, 0x68};
     size_t length = 0;
     for (uint8_t address : addresses)
     {
-        if (!ui().app.i2cBus().present(address))
+        if (!ctx.app.i2cBus().present(address))
             continue;
         const int written = snprintf(
             snapshot.i2c_devices + length,
@@ -115,7 +115,7 @@ DiagnosticsSnapshot make_diagnostics_snapshot()
             break;
         }
     }
-    format_rtc_health(
+    format_rtc_health(ctx,
         snapshot.rtc_status, sizeof(snapshot.rtc_status));
     return snapshot;
 }
@@ -147,55 +147,55 @@ void MaclockApp::dismissTimer()
     requestState(alert_return_state_);
 }
 
-bool format_rtc_health(char *text, size_t text_size)
+bool format_rtc_health(UiContext &ctx, char *text, size_t text_size)
 {
-    return ui().app.rtc().formatHealth(text, text_size);
+    return ctx.app.rtc().formatHealth(text, text_size);
 }
 
 static void cursor_hide_timer_cb(lv_timer_t *timer)
 {
-    (void)timer;
-    if (ui().cursor)
-        lv_obj_add_flag(ui().cursor, LV_OBJ_FLAG_HIDDEN);
+    auto &ctx = *static_cast<UiContext *>(lv_timer_get_user_data(timer));
+    if (ctx.cursor)
+        lv_obj_add_flag(ctx.cursor, LV_OBJ_FLAG_HIDDEN);
 }
 
-static void cursor_show_at(const lv_point_t &p)
+static void cursor_show_at(UiContext &ctx, const lv_point_t &p)
 {
-    if (!ui().cursor)
+    if (!ctx.cursor)
         return;
     const int16_t hot_x = 0;
     const int16_t hot_y = 0;
-    lv_obj_clear_flag(ui().cursor, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_pos(ui().cursor, p.x - hot_x, p.y - hot_y);
-    lv_obj_move_foreground(ui().cursor);
-    if (!ui().cursor_timer)
-        ui().cursor_timer = lv_timer_create(cursor_hide_timer_cb, 2000, nullptr);
+    lv_obj_clear_flag(ctx.cursor, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_pos(ctx.cursor, p.x - hot_x, p.y - hot_y);
+    lv_obj_move_foreground(ctx.cursor);
+    if (!ctx.cursor_timer)
+        ctx.cursor_timer = lv_timer_create(cursor_hide_timer_cb, 2000, &ctx);
     else
-        lv_timer_reset(ui().cursor_timer);
+        lv_timer_reset(ctx.cursor_timer);
 }
 
 void screen_touch_event(lv_event_t *e)
 {
-    (void)e;
-    if (ui().calibration.cross &&
-        !lv_obj_has_flag(ui().calibration.cross, LV_OBJ_FLAG_HIDDEN))
+    auto &ctx = event_context(e);
+    if (ctx.calibration.cross &&
+        !lv_obj_has_flag(ctx.calibration.cross, LV_OBJ_FLAG_HIDDEN))
         return;
     lv_indev_t *indev = lv_indev_get_act();
     if (!indev)
         return;
     lv_point_t p;
     lv_indev_get_point(indev, &p);
-    cursor_show_at(p);
+    cursor_show_at(ctx, p);
 }
 
-void calib_set_cross_pos(const lv_point_t &pt)
+void calib_set_cross_pos(UiContext &ctx, const lv_point_t &pt)
 {
-    if (!ui().calibration.cross)
+    if (!ctx.calibration.cross)
         return;
     lv_obj_t *scr = lv_screen_active();
-    lv_obj_update_layout(ui().calibration.cross);
-    int w = lv_obj_get_width(ui().calibration.cross);
-    int h = lv_obj_get_height(ui().calibration.cross);
+    lv_obj_update_layout(ctx.calibration.cross);
+    int w = lv_obj_get_width(ctx.calibration.cross);
+    int h = lv_obj_get_height(ctx.calibration.cross);
     int sw = lv_obj_get_width(scr);
     int sh = lv_obj_get_height(scr);
     int x = pt.x - (w / 2);
@@ -208,7 +208,7 @@ void calib_set_cross_pos(const lv_point_t &pt)
         x = sw - w;
     if (y > sh - h)
         y = sh - h;
-    lv_obj_set_pos(ui().calibration.cross, x, y);
+    lv_obj_set_pos(ctx.calibration.cross, x, y);
 }
 
 bool calib_axis_bounds(uint16_t near_a, uint16_t near_b,
@@ -258,21 +258,21 @@ void MaclockApp::setBacklight(uint8_t pwm)
     last_backlight_pwm_ = pwm;
 }
 
-void apply_boot_brightness(BootBrightness choice, bool save_choice)
+void apply_boot_brightness(UiContext &ctx, BootBrightness choice, bool save_choice)
 {
-    ui().settings.boot_brightness = choice;
+    ctx.settings.boot_brightness = choice;
     if (save_choice)
-        ui().app.settingsStore().saveBootBrightness(choice);
+        ctx.app.settingsStore().saveBootBrightness(choice);
 
-    int brightness = ui().app.settingsStore().loadBrightness();
+    int brightness = ctx.app.settingsStore().loadBrightness();
     if (choice == BOOT_BRIGHTNESS_LOWEST)
         brightness = 1;
     else if (choice == BOOT_BRIGHTNESS_HIGHEST)
         brightness = kBrightnessMax;
 
-    ui().app.input().setEncoderPosition(brightness);
-    ui().last_saved_encoder = brightness;
-    ui().app.setBacklight(brightness_to_pwm(brightness));
+    ctx.app.input().setEncoderPosition(brightness);
+    ctx.last_saved_encoder = brightness;
+    ctx.app.setBacklight(brightness_to_pwm(brightness));
 }
 
 uint8_t adjusted_hour(uint8_t hour, int delta)
@@ -291,10 +291,10 @@ static bool time_in_interval(uint16_t current,
     return current >= start || current < end;
 }
 
-NightDisplayState night_display_state(const DateTime &current)
+NightDisplayState night_display_state(UiContext &ctx, const DateTime &current)
 {
-    if (!ui().settings.night_mode.enabled ||
-        !ui().app.rtc().valid() ||
+    if (!ctx.settings.night_mode.enabled ||
+        !ctx.app.rtc().valid() ||
         current.year() < 2024)
     {
         return NIGHT_DISPLAY_NORMAL;
@@ -303,16 +303,16 @@ NightDisplayState night_display_state(const DateTime &current)
     const uint16_t current_minutes =
         (uint16_t)current.hour() * 60 + current.minute();
     const uint16_t start_minutes =
-        (uint16_t)ui().settings.night_mode.start_hour * 60;
+        (uint16_t)ctx.settings.night_mode.start_hour * 60;
     const uint16_t end_minutes =
-        (uint16_t)ui().settings.night_mode.end_hour * 60;
+        (uint16_t)ctx.settings.night_mode.end_hour * 60;
     if (!time_in_interval(current_minutes, start_minutes, end_minutes))
         return NIGHT_DISPLAY_NORMAL;
 
-    if (ui().settings.night_mode.screen_off_enabled)
+    if (ctx.settings.night_mode.screen_off_enabled)
     {
         const uint16_t off_minutes =
-            (uint16_t)ui().settings.night_mode.screen_off_hour * 60;
+            (uint16_t)ctx.settings.night_mode.screen_off_hour * 60;
         const uint16_t night_duration =
             (end_minutes + 1440 - start_minutes) % 1440;
         const uint16_t off_offset =
@@ -326,23 +326,23 @@ NightDisplayState night_display_state(const DateTime &current)
     return NIGHT_DISPLAY_DIMMED;
 }
 
-static bool chime_quiet_now(const DateTime &current)
+static bool chime_quiet_now(UiContext &ctx, const DateTime &current)
 {
-    if (!ui().settings.chime.quiet_enabled)
+    if (!ctx.settings.chime.quiet_enabled)
         return false;
     const uint16_t current_minutes =
         (uint16_t)current.hour() * 60 + current.minute();
     return time_in_interval(
         current_minutes,
-        (uint16_t)ui().settings.chime.quiet_start_hour * 60,
-        (uint16_t)ui().settings.chime.quiet_end_hour * 60);
+        (uint16_t)ctx.settings.chime.quiet_start_hour * 60,
+        (uint16_t)ctx.settings.chime.quiet_end_hour * 60);
 }
 
-void maybe_start_chime(const DateTime &current)
+void maybe_start_chime(UiContext &ctx, const DateTime &current)
 {
     static uint32_t last_chime_minute = UINT32_MAX;
-    if (ui().settings.chime.mode == CHIME_MODE_OFF ||
-        !ui().app.rtc().valid() ||
+    if (ctx.settings.chime.mode == CHIME_MODE_OFF ||
+        !ctx.app.rtc().valid() ||
         current.year() < 2024)
     {
         return;
@@ -351,7 +351,7 @@ void maybe_start_chime(const DateTime &current)
     const uint8_t minute = current.minute();
     const bool due =
         minute == 0 ||
-        (ui().settings.chime.mode == CHIME_MODE_QUARTER_HOUR &&
+        (ctx.settings.chime.mode == CHIME_MODE_QUARTER_HOUR &&
          (minute % 15) == 0);
     if (!due || current.second() > 4)
         return;
@@ -361,15 +361,15 @@ void maybe_start_chime(const DateTime &current)
         return;
     last_chime_minute = minute_key;
 
-    if (chime_quiet_now(current) || ui().app.audio().running())
+    if (chime_quiet_now(ctx, current) || ctx.app.audio().running())
         return;
 
-    if (ui().settings.chime.volume >= kAudioVolumeLevelCount)
+    if (ctx.settings.chime.volume >= kAudioVolumeLevelCount)
         return;
-    ui().app.audio().play(
+    ctx.app.audio().play(
         SoundSelector::resolvePath(
-            ui().chime_sound_path, "/quack.mp3"),
-        audio_volume_from_index(ui().settings.chime.volume));
+            ctx.chime_sound_path, "/quack.mp3"),
+        audio_volume_from_index(ctx.settings.chime.volume));
 }
 
 #ifdef MACLOCK_LOCAL

@@ -432,10 +432,10 @@ void ClockView::activateScreensaverMode(
 
 void ClockView::showScreensaver(ScreensaverMode mode)
 {
-    ui().shell.hideAll();
+    ctx.shell.hideAll();
     screensaver_active = true;
-    if (ui().cursor)
-        lv_obj_add_flag(ui().cursor, LV_OBJ_FLAG_HIDDEN);
+    if (ctx.cursor)
+        lv_obj_add_flag(ctx.cursor, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(screensaver, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(screensaver);
     screensaver_snapshot_ms = 0;

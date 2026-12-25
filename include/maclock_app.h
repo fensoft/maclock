@@ -35,6 +35,7 @@ public:
 
 #ifdef MACLOCK_LOCAL
     bool showLocalManualPage(uint8_t page) override;
+    const BootOptionsView &manualBootView() const { return ui_.boot; }
 #endif
 
     void begin();
@@ -119,6 +120,7 @@ public:
     void hideMqttMessage() override;
 
     // Internal accessors used only by LVGL and emulator compatibility thunks.
+    bool isLocal() const { return hal_.isLocal(); }
     SettingsStore &settingsStore() { return settings_store_; }
     AppSettings &settings() { return settings_; }
     I2cBus &i2cBus() { return i2c_bus_; }

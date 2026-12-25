@@ -2,9 +2,10 @@
 
 namespace
 {
-void mqtt_notification_ok_event(lv_event_t *)
+void mqtt_notification_ok_event(lv_event_t *event)
 {
-    ui().app.mqtt().acknowledgeCurrent();
+    auto &ctx = event_context(event);
+    ctx.app.mqtt().acknowledgeCurrent();
 }
 }
 
@@ -35,7 +36,7 @@ void MqttNotificationView::init(lv_obj_t *screen)
     lv_obj_set_style_text_line_space(message, 3, 0);
     lv_obj_align(message, LV_ALIGN_TOP_LEFT, 6, 24);
 
-    ok_button = create_action_button(
+    ok_button = create_action_button(ctx,
         panel, "OK", mqtt_notification_ok_event);
     lv_obj_set_size(ok_button, 82, 28);
     lv_obj_align(ok_button, LV_ALIGN_BOTTOM_MID, 0, 0);

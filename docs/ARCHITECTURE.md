@@ -175,9 +175,12 @@ Application code is divided by ownership:
 
 The 18 top-level UI sources compile independently under PlatformIO and CMake.
 Each `MaclockApp` owns its `UiContext` (see `include/ui/`). Members use their
-own state directly. Free view helpers and LVGL callbacks use the single
-display binding established in `begin()` and cleared on destruction. Their
-declarations live in `src/ui/view_actions.h`; service aliases are no longer macros. The two screensaver renderers still include
+own state directly. Free view helpers receive a context reference, and LVGL
+callbacks recover their owner from the event descriptor or timer. Object user
+data remains available for row indices. Cross-unit declarations live in
+`src/ui/view_actions.h`. Alarm, timer, date and HTTP callbacks carry their
+service instance; the Arduino HAL bridge remains process-wide for device APIs.
+The two screensaver renderers still include
 their own algorithm fragments. All LVGL mutations remain on the application
 loop, irrespective of how many translation units contain the views.
 
@@ -400,7 +403,9 @@ control overlay above the emulated screen.
 `MaclockApp::tick()` maintains a typed `UiState`, state-entry timestamp, and
 common scheduling state as class members. Views report transitions and RTC,
 alarm, or timer actions through `AppEventSink`, implemented by `MaclockApp`.
-LVGL callbacks are static thunks with instance context at the boundary.
+The pure policy in `include/ui/navigation.h` determines editor exits, draft
+resumption, and whether an alarm or timer can be consumed this frame. The
+loop retains alarm priority, scheduling and all LVGL calls.
 
 | State | Behavior |
 | --- | --- |

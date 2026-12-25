@@ -3,7 +3,6 @@
 
 void MaclockApp::begin()
 {
-    ui_.bind();
     hal_.begin();
     Serial.begin(115200);
     setBacklight(0);
@@ -39,7 +38,7 @@ void MaclockApp::begin()
         panel.drawString("Maclock recovery", 12, 72);
         panel.drawString(detail, 12, 96);
         panel.drawString("Restart to retry. Storage not formatted.", 12, 120);
-        apply_boot_brightness(settings_.boot_brightness, false);
+        apply_boot_brightness(ui_, settings_.boot_brightness, false);
     };
     if (!this->updates().begin(this->settingsStore().preferences(), mounted))
     {
@@ -81,7 +80,7 @@ void MaclockApp::begin()
     if (touchscreen_available_)
         touch_load_calibration();
 
-    apply_boot_brightness(settings_.boot_brightness, false);
+    apply_boot_brightness(ui_, settings_.boot_brightness, false);
 
     const bool boot_options_requested = !digitalRead(GPIO_CLOCK);
     hal_.appReady();
@@ -136,7 +135,7 @@ void MaclockApp::begin()
     this->rtc().begin();
     {
         char rtc_status[64];
-        format_rtc_health(rtc_status, sizeof(rtc_status));
+        format_rtc_health(ui_, rtc_status, sizeof(rtc_status));
         Serial.println(rtc_status);
     }
 
@@ -172,7 +171,7 @@ void MaclockApp::begin()
     }
 
     if (boot_options_requested || emulator_returned_to_menu)
-        request_state(UI_STATE_BOOT_OPTIONS);
+        request_state(ui_, UI_STATE_BOOT_OPTIONS);
 }
 
 void MaclockApp::tick()
@@ -315,7 +314,7 @@ void MaclockApp::tick()
         (!last_alarm_check_ms_ || now - last_alarm_check_ms_ >= 250))
     {
         last_alarm_check_ms_ = now;
-        const DateTime sample = rtc_now();
+        const DateTime sample = rtc_now(ui_);
         if (this->rtc().valid())
             this->alarms().poll(sample, millis());
     }
@@ -341,14 +340,14 @@ void MaclockApp::tick()
 
     if (!last_night_check_ms_ || now - last_night_check_ms_ >= 1000)
     {
-        const DateTime current = rtc_now();
-        scheduled_display_state_ = night_display_state(current);
+        const DateTime current = rtc_now(ui_);
+        scheduled_display_state_ = night_display_state(ui_, current);
         if (current_state_ == UI_STATE_NORMAL ||
             current_state_ == UI_STATE_SET_DATETIME ||
             current_state_ == UI_STATE_ALARM_EDITOR ||
             current_state_ == UI_STATE_TIMER_EDITOR)
         {
-            maybe_start_chime(current);
+            maybe_start_chime(ui_, current);
         }
         last_night_check_ms_ = now;
     }
@@ -637,7 +636,7 @@ void MaclockApp::tick()
             ui_.clock.last_activity_ms = now;
             screensaver_last_encoder_ = observed_encoder;
             const ClockRenderSnapshot snapshot =
-                make_clock_snapshot(now);
+                make_clock_snapshot(ui_, now);
             ui_.clock.show(snapshot);
             ui_.clock.update(snapshot);
             lv_timer_handler();
@@ -651,7 +650,7 @@ void MaclockApp::tick()
             ui_.clock.showScreensaver(screensaver_preview_mode_);
             screensaver_preview_mode_ = ScreensaverMode::Off;
             ui_.clock.updateScreensaver(
-                make_clock_snapshot(now));
+                make_clock_snapshot(ui_, now));
             lv_timer_handler();
             break;
         }
@@ -673,7 +672,7 @@ void MaclockApp::tick()
                 clock_press_pending_ = false;
                 alarm_press_pending_ = false;
                 const ClockRenderSnapshot snapshot =
-                    make_clock_snapshot(now);
+                    make_clock_snapshot(ui_, now);
                 ui_.clock.show(snapshot);
                 ui_.clock.update(snapshot);
             }
@@ -682,7 +681,7 @@ void MaclockApp::tick()
                 if (!ui_.clock.screensaver_snapshot_ms ||
                     now - ui_.clock.screensaver_snapshot_ms >= 250)
                 {
-                    ui_.clock.screensaver_snapshot.current = rtc_now();
+                    ui_.clock.screensaver_snapshot.current = rtc_now(ui_);
                     ui_.clock.screensaver_snapshot_ms = now;
                 }
                 ui_.clock.updateScreensaver(
@@ -704,7 +703,7 @@ void MaclockApp::tick()
                 screensaver_delay_ms)
         {
             ui_.clock.showScreensaver(settings_.screensaver_mode);
-            ui_.clock.screensaver_snapshot.current = rtc_now();
+            ui_.clock.screensaver_snapshot.current = rtc_now(ui_);
             ui_.clock.screensaver_snapshot_ms = now;
             ui_.clock.updateScreensaver(
                 ui_.clock.screensaver_snapshot);
@@ -716,7 +715,7 @@ void MaclockApp::tick()
         {
             if (ui_.shell.icon)
                 lv_obj_add_flag(ui_.shell.icon, LV_OBJ_FLAG_HIDDEN);
-            ui_.clock.update(make_clock_snapshot(now));
+            ui_.clock.update(make_clock_snapshot(ui_, now));
             ui_.clock.last_update_ms = now;
         }
         else if (ui_.clock.custom_loaded && ui_.clock.custom_seconds_hand && settings_.face_customization.continuous_seconds &&
@@ -725,7 +724,7 @@ void MaclockApp::tick()
         {
             // Interpolate hands between full snapshots without polling weather or widgets.
             ClockRenderSnapshot hands = {};
-            hands.current = rtc_now();
+            hands.current = rtc_now(ui_);
             ui_.clock.refreshCustomFaceLines(hands);
         }
         lv_timer_handler();
@@ -782,7 +781,7 @@ void MaclockApp::tick()
     case UI_STATE_SET_DATETIME: // change date/time
         if (current_state_ != last_state_ && !resuming_alert)
         {
-            DateTime current = rtc_now();
+            DateTime current = rtc_now(ui_);
             this->dateTimeEditor().enter(current);
         }
         if (now - state_start_ms_ >= 0)
@@ -798,7 +797,7 @@ void MaclockApp::tick()
         break;
     case UI_STATE_ALARM_EDITOR:
         if (current_state_ != last_state_)
-            this->alarmView().enter(rtc_now(), resuming_alert);
+            this->alarmView().enter(rtc_now(ui_), resuming_alert);
         ui_.shell.hideAll();
         lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(ui_.shell.white_bar, LV_OBJ_FLAG_HIDDEN);
@@ -933,7 +932,7 @@ void MaclockApp::tick()
             now - ui_.diagnostics.last_update_ms >= 250)
         {
             ui_.diagnostics.update(
-                make_diagnostics_snapshot());
+                make_diagnostics_snapshot(ui_));
             lv_timer_handler();
             ui_.diagnostics.last_update_ms = now;
         }
@@ -957,7 +956,7 @@ void MaclockApp::tick()
             now - ui_.wifi_setup.last_update_ms >= 500)
         {
             const WifiModeSnapshot wifi = this->wifi().snapshot();
-            update_wifi_setup_status_label(
+            update_wifi_setup_status_label(ui_,
                 wifi.status);
             lv_timer_handler();
             ui_.wifi_setup.last_update_ms = now;
@@ -989,7 +988,7 @@ void MaclockApp::tick()
             if (ui_.cursor)
                 lv_obj_add_flag(ui_.cursor, LV_OBJ_FLAG_HIDDEN);
             lv_label_set_text(ui_.calibration.label, tr("Touch the crosshair"));
-            calib_set_cross_pos(ui_.calibration.targets[0]);
+            calib_set_cross_pos(ui_, ui_.calibration.targets[0]);
         }
         if (now - state_start_ms_ >= 0)
         {
@@ -1034,7 +1033,7 @@ void MaclockApp::tick()
                 ui_.calibration.step++;
                 if (ui_.calibration.step < 4)
                 {
-                    calib_set_cross_pos(ui_.calibration.targets[ui_.calibration.step]);
+                    calib_set_cross_pos(ui_, ui_.calibration.targets[ui_.calibration.step]);
                 }
                 else
                 {
@@ -1073,7 +1072,7 @@ void MaclockApp::tick()
                         lv_label_set_text(
                             ui_.calibration.label,
                             tr("Calibration failed - try again"));
-                        calib_set_cross_pos(ui_.calibration.targets[0]);
+                        calib_set_cross_pos(ui_, ui_.calibration.targets[0]);
                     }
                 }
             }

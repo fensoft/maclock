@@ -1,8 +1,8 @@
 #include "view_actions.h"
 
-uint8_t configured_display_hour(uint8_t hour)
+uint8_t configured_display_hour(UiContext &ctx, uint8_t hour)
 {
-    if (ui().settings.time_format.hour_format == HourFormat::Hour24)
+    if (ctx.settings.time_format.hour_format == HourFormat::Hour24)
         return hour;
     const uint8_t hour12 = hour % 12;
     return hour12 ? hour12 : 12;
@@ -13,11 +13,11 @@ const char *configured_meridiem(uint8_t hour)
     return hour < 12 ? "AM" : "PM";
 }
 
-void format_configured_time(
+void format_configured_time(UiContext &ctx,
     const DateTime &current, char *text, size_t text_size)
 {
     snprintf(text, text_size, "%02u:%02u",
-        configured_display_hour(current.hour()), current.minute());
+        configured_display_hour(ctx, current.hour()), current.minute());
 }
 
 lv_obj_t *create_clock_face_root(

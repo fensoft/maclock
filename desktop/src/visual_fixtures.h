@@ -2,6 +2,7 @@
 
 #include "local_maclock_hal.h"
 #include "maclock_app.h"
+#include "alarm_ui_internal.h"
 #include <cstdlib>
 #include <cstdio>
 #include <string>
@@ -52,7 +53,7 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
                     return false;
                 if (page == BOOT_OPTIONS_FACE_SETTINGS)
                 {
-                    const auto &boot = UiContext::current().boot;
+                    const auto &boot = app.manualBootView();
                     for (auto *label : {boot.flip_speed_label, boot.colon_blink_label,
                                         boot.continuous_seconds_label, boot.regional_seconds_label})
                     {
@@ -67,7 +68,18 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
                 }
             }
         }
-        return true;
+        // Exercise the real LVGL registrations, including the independent
+        // section index stored on each button, after the reference captures.
+        const auto &boot = app.manualBootView();
+        auto click = [](lv_obj_t *button) {
+            return button && lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr) == LV_RESULT_OK;
+        };
+        return click(boot.exit) && boot.page == BOOT_OPTIONS_HOME &&
+               click(lv_obj_get_parent(boot.section_labels[BOOT_OPTIONS_SECTION_DISPLAY])) &&
+               boot.page == BOOT_OPTIONS_CLOCK_FACE &&
+               click(boot.next) && boot.page == BOOT_OPTIONS_FACE_SETTINGS &&
+               click(boot.previous) && boot.page == BOOT_OPTIONS_CLOCK_FACE &&
+               click(boot.exit) && boot.page == BOOT_OPTIONS_HOME;
     }
 
     app.requestState(UiState::EmptyScreen);
@@ -134,5 +146,39 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     app.alarms().poll(DateTime(hal.rtcEpoch()));
     app.tick();
     app.tick(); // The next loop hides the outgoing custom face.
-    return save("alarm");
+    if (!save("alarm"))
+        return false;
+
+    // Suspend an unsaved change with a second alarm. Drive the real callback
+    // descriptors, not just the pure navigation decisions.
+    auto &model = app.alarms().state();
+    const auto click = [](lv_obj_t *button) {
+        return button && lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr) == LV_RESULT_OK;
+    };
+    const auto dismiss = [&] {
+        return !lv_obj_has_flag(model.ringing.panel, LV_OBJ_FLAG_HIDDEN) &&
+               click(lv_obj_get_parent(model.ringing.dismiss_label));
+    };
+    if (!dismiss()) return false;
+    app.tick();
+    if (!app.applyControlAlarm(1, alarm)) return false;
+    app.requestState(UiState::AlarmEditor);
+    app.tick();
+    const auto editMinute = [&] {
+        lv_buttonmatrix_set_selected_button(model.editor.time_matrix, 3);
+        return lv_obj_send_event(model.editor.time_matrix, LV_EVENT_VALUE_CHANGED, nullptr) == LV_RESULT_OK;
+    };
+    if (!editMinute() || model.edit_alarms[0].minute != 43) return false;
+    app.alarms().poll(DateTime(hal.rtcEpoch()));
+    app.tick();
+    if (!dismiss()) return false;
+    app.tick();
+    if (lv_obj_has_flag(model.editor.panel, LV_OBJ_FLAG_HIDDEN) ||
+        model.edit_alarms[0].minute != 43 || !click(model.editor.exit)) return false;
+    app.tick();
+    if (app.alarms().settings(0).minute != 42) return false;
+    app.requestState(UiState::AlarmEditor);
+    app.tick();
+    return editMinute() && click(lv_obj_get_parent(model.editor.save_label)) &&
+           app.alarms().settings(0).minute == 43;
 }
