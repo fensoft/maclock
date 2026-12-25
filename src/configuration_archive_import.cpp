@@ -161,6 +161,33 @@ void ConfigurationArchive::receiveUpload(WebServer &server, bool preview)
     cancelUpload();
 }
 
+// Settings can be restored before media. Report unresolved selections
+// without dropping their IDs or blocking a later media-only import.
+static bool selected_project_ready(const String &directory, bool loading,
+                                   const std::vector<String> &media)
+{
+    const auto incoming = [&](const String &path) {
+        return std::find(media.begin(), media.end(), path) != media.end();
+    };
+    const String manifest = directory + (loading ? "/loading.json" : "/clockface.json");
+    if (incoming(manifest))
+        return true; // Already validated by RestoreParser.
+    auto file = LittleFS.open((String("/") + manifest).c_str(), "r");
+    if (!file || file.isDirectory() || file.size() > ProjectContract::MaxBytes)
+        return false;
+    const size_t bytes = file.size();
+    JsonDocument project;
+    if (deserializeJson(project, file) || !ProjectContract::valid(project, loading, bytes))
+        return false;
+    file.close();
+    return ProjectContract::hasAssets(project, [&](const char *name) {
+        const String path = directory + "/" + name;
+        if (incoming(path)) return true;
+        auto asset = LittleFS.open((String("/") + path).c_str(), "r");
+        return asset && !asset.isDirectory() && asset.size();
+    });
+}
+
 void ConfigurationArchive::finishUpload(WebServer &server)
 {
     std::vector<String> warnings;
@@ -187,9 +214,25 @@ void ConfigurationArchive::finishUpload(WebServer &server)
     const auto previous = events.controlPanelConfiguration();
     const bool settings = state_->restore.settingsSelected();
     const bool conflict = settings && configuration.mqtt.conflictsWith(previous.mqtt);
+    std::vector<String> missing_projects;
+    if (settings)
+    {
+        for (bool loading : {false, true})
+        {
+            const char *id = loading ? configuration.settings.loading_screen
+                                     : configuration.settings.custom_clock_face;
+            if (!*id) continue;
+            const String directory = String(loading ? "loading/" : "clockface/") + id;
+            if (strpbrk(id, "/\\") || !valid_relative_path(id) ||
+                !selected_project_ready(directory, loading, media))
+                missing_projects.push_back(directory);
+        }
+    }
     if (state_->restore.preview())
     {
         JsonDocument result;
+        auto missing = result["missingProjects"].to<JsonArray>();
+        for (const auto &directory : missing_projects) missing.add(directory);
         result["settings"] = settings;
         result["mqttConflict"] = conflict;
         // Bit order matches the selector. Null means excluded, zero means
@@ -235,6 +278,8 @@ void ConfigurationArchive::finishUpload(WebServer &server)
     }
     bool network_changed = false;
     bool settings_started = false;
+    for (const auto &directory : missing_projects)
+        warnings.push_back(String("Selected project unavailable: ") + directory);
     if (!prepare_restore(media, previous, settings))
         error = "Could not prepare restore; check storage space";
     else if (!install_media(media))

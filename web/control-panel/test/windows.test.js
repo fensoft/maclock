@@ -49,6 +49,17 @@ test("backup coverage matches the seven restore categories in every manual", asy
   }
 });
 
+test("unavailable projects warn without blocking a settings-only restore", async () => {
+  const { default: Dialog } = await import("../src/components/RestoreConfirmationDialog.vue");
+  const t = (key, values) => translate(1, key, values);
+  const preview = { fits: true, required: 1, available: 2, replace: [], add: [],
+                    missingProjects: ["clockface/mine", "loading/custom"] };
+  const html = await renderToString(h(Dialog, { open: true, parts: [1], preview, busy: "", t }));
+  assert.ok(html.includes(t("restoreMissingProjects")));
+  assert.ok(html.includes("clockface/mine, loading/custom"));
+  assert.doesNotMatch(html, /<button[^>]* disabled/);
+});
+
 test("dialog focuses Cancel, wraps in both directions and returns focus", async () => {
   const { vDialogFocus } = await import("../src/components/dialogFocus.js");
   const ownerDocument = new EventTarget();

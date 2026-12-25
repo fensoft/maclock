@@ -103,6 +103,38 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(response.status, status, result)
             return result
 
+    def test_restore_warns_about_missing_selected_projects(self):
+        config = json.loads(self.archive["configuration.json"])
+        settings = config["settings"]
+        settings.update(customClockFace="mine", loadingScreen="custom")
+        self.assertEqual(self.restore({"configuration.json": json.dumps(config)},
+                                      preview=True).get("missingProjects"), [])
+        settings.update(customClockFace="new-face", loadingScreen="new-boot")
+        incoming = {"configuration.json": json.dumps(config),
+                    "clockface/new-face/clockface.json": self.archive["clockface/mine/clockface.json"],
+                    "loading/new-boot/loading.json": self.archive["loading/custom/loading.json"]}
+        face, boot = "clockface/new-face", "loading/new-boot"
+        for mask, expected in ((127, []), (1, [face, boot]),
+                               (5, [boot]), (9, [face]), (4, [])):
+            with self.subTest(mask=mask):
+                result = self.restore(incoming, query=f"?parts={mask}", preview=True)
+                self.assertEqual(result["missingProjects"], expected)
+        self.assertEqual(self.export(), self.archive)
+        # A retained project can be repaired by an incoming asset alone.
+        manifest = self.live / "clockface/new-face/clockface.json"
+        manifest.parent.mkdir()
+        original = json.loads(incoming["clockface/new-face/clockface.json"])
+        original["objects"] = [dict(type="image", template="new.png", x=1, y=1, width=8, height=8)]
+        manifest.write_text(json.dumps(original))
+        repair = {"configuration.json": incoming["configuration.json"],
+                  "clockface/new-face/new.png": b"synthetic"}
+        self.assertEqual(self.restore(repair, preview=True)["missingProjects"], [boot])
+        result = self.restore(incoming, query="?parts=1")
+        for name in ("new-face", "new-boot"):
+            self.assertTrue(any(name in warning for warning in result["warnings"]))
+        self.assertEqual(json.loads(manifest.read_text()), original)
+        self.assertFalse((self.live / "loading/new-boot").exists())
+
     def test_project_preview_matches_import(self):
         manifest = "clockface/mine/clockface.json"
         project = json.loads(self.archive[manifest])

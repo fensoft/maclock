@@ -1,5 +1,5 @@
 <script setup>
-import { vDialogFocus } from "./dialogFocus";
+import { vDialogFocus } from "./dialogFocus.js";
 import MacButton from "./MacButton.vue";
 defineProps({ open: Boolean, preview: Object, file: Object, busy: String, t: Function });
 defineEmits(["cancel", "confirm"]);
@@ -23,6 +23,9 @@ const parts = defineModel("parts", { type: Array, required: true });
           </div>
           <div v-if="preview" aria-live="polite">
             <p>{{ t('restoreSpace', { required: Math.ceil(preview.required / 1024), free: Math.floor(preview.available / 1024) }) }}</p>
+            <p v-if="preview.missingProjects?.length" class="missing-projects">
+              <strong>{{ t('restoreMissingProjects') }}:</strong> {{ preview.missingProjects.join(', ') }}
+            </p>
             <strong v-if="preview.mqttConflict">{{ t('restoreMqttConflict') }}</strong>
             <strong v-if="!preview.fits">{{ t('restoreFull') }}</strong>
             <details v-for="group in ['replace', 'add']" :key="group" :open="group === 'replace' && !!preview[group].length">
@@ -44,6 +47,7 @@ const parts = defineModel("parts", { type: Array, required: true });
 </template>
 
 <style scoped>
+.missing-projects { overflow-wrap: anywhere; }
 .restore-groups { display:grid; gap:6px; margin:14px 0; grid-template-columns:repeat(auto-fit, minmax(145px,1fr)); }
 .restore-groups label { display:flex; align-items:center; gap:6px; }
 </style>

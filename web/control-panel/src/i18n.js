@@ -1405,6 +1405,7 @@ const backupTranslations = [
     restoreFull: "Not enough space",
     restoreReplace: "Replace",
     restoreAdd: "Add",
+    restoreMissingProjects: "Unavailable projects",
     restoreMqttConflict: "MQTT broker differs. Exclude settings or clear the saved MQTT password first.",
     restoreGroups: "Settings and alarms + MQTT | Sounds | Clock faces | Loading screens | Slideshow photos | Floppy disks | ROM",
     restoreConfirmNetwork:
@@ -1443,6 +1444,7 @@ const backupTranslations = [
     restoreFull: "Espace insuffisant",
     restoreReplace: "Remplacer",
     restoreAdd: "Ajouter",
+    restoreMissingProjects: "Projets indisponibles",
     restoreMqttConflict: "Courtier MQTT différent. Décochez les réglages ou effacez d’abord le mot de passe MQTT enregistré.",
     restoreGroups: "Réglages et alarmes + MQTT | Sons | Cadrans | Écrans de chargement | Photos du diaporama | Disquettes | ROM",
     restoreConfirmNetwork:
@@ -1481,6 +1483,7 @@ const backupTranslations = [
     restoreFull: "Espacio insuficiente",
     restoreReplace: "Sustituir",
     restoreAdd: "Añadir",
+    restoreMissingProjects: "Proyectos no disponibles",
     restoreMqttConflict: "El servidor MQTT es distinto. Excluye los ajustes o borra la contraseña MQTT guardada.",
     restoreGroups: "Ajustes y alarmas + MQTT | Sonidos | Esferas | Pantallas de carga | Fotos | Disquetes | ROM",
     restoreConfirmNetwork:
@@ -1519,6 +1522,7 @@ const backupTranslations = [
     restoreFull: "Zu wenig Speicher",
     restoreReplace: "Ersetzen",
     restoreAdd: "Hinzufügen",
+    restoreMissingProjects: "Nicht verfügbare Projekte",
     restoreMqttConflict: "Anderer MQTT-Broker. Einstellungen abwählen oder das gespeicherte MQTT-Passwort löschen.",
     restoreGroups: "Einstellungen und Wecker + MQTT | Töne | Zifferblätter | Ladebildschirme | Fotos | Disketten | ROM",
     restoreConfirmNetwork:
@@ -1557,6 +1561,7 @@ const backupTranslations = [
     restoreFull: "Spazio insufficiente",
     restoreReplace: "Sostituisci",
     restoreAdd: "Aggiungi",
+    restoreMissingProjects: "Progetti non disponibili",
     restoreMqttConflict: "Broker MQTT diverso. Escludi le impostazioni o cancella la password MQTT salvata.",
     restoreGroups: "Impostazioni e sveglie + MQTT | Suoni | Quadranti | Schermate di caricamento | Foto | Dischetti | ROM",
     restoreConfirmNetwork:

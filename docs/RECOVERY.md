@@ -37,7 +37,9 @@ unchanged. Confirmation sends the ZIP again; keep the original file available.
 Preview checks each selected project and its image references against both
 the archive and retained files, regardless of ZIP order. A count of zero means
 the category was selected but has no entries; unchecked categories have no
-count. Neither deletes files. Empty project PNGs are rejected. The estimate
+count. Neither deletes files. Empty project PNGs are rejected. An unavailable
+selected project is a warning, not a reason to block settings-only restore:
+include its category or restore its files separately to make it usable. The estimate
 is not a reservation: import repeats validation and recalculates free space.
 The limit is 256 entries including the configuration (at most 64 KiB).
 If space is tight, restore fewer groups rather than deleting the only copy.
