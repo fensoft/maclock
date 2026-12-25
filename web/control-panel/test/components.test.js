@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { unzipEntries } from "../src/face_editor/archive.js";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
@@ -581,7 +582,7 @@ test("ZIP export and duplication include distinct draft pixels even with identic
   for (const item of items.slice(1))
     editor.imageCache.setLocal(item, { naturalWidth: 10, naturalHeight: 10, pixels: item.id });
   await editor.exportArchive();
-  const entries = editor.unzipEntries(await zip.arrayBuffer());
+  const entries = await unzipEntries(await zip.arrayBuffer());
   const decode = bytes => new TextDecoder().decode(bytes);
   const exported = JSON.parse(decode(entries.get("loading.json")));
   for (const item of exported.objects) assert.equal(decode(entries.get(item.template)), item.id);

@@ -1760,6 +1760,7 @@ const loadingTranslations = [
 
 // Face Editor strings are kept together because the editor is a self-contained tool.
 export const faceEditorTranslations = {
+  editorArchiveSound: ["Choose the original MP3 for {path} to include it in the ZIP.","Sélectionnez le MP3 original de {path} pour l’inclure dans le ZIP.","Elige el MP3 original de {path} para incluirlo en el ZIP.","Original-MP3 für {path} auswählen und ins ZIP aufnehmen.","Seleziona l’MP3 originale di {path} per includerlo nello ZIP."],
   editorUndo: ["Undo","Annuler","Deshacer","Rückgängig","Annulla"],
   editorRedo: ["Redo","Rétablir","Rehacer","Wiederholen","Ripristina"],
   unusedImages: ["Review unused images…", "Examiner les images inutilisées…", "Revisar imágenes sin usar…", "Ungenutzte Bilder prüfen…", "Controlla immagini inutilizzate…"],

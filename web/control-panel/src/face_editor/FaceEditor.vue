@@ -1,4 +1,6 @@
 <script setup>
+import { maxArchive, readProjectArchive, zipEntries } from "./archive";
+import { uploadSound } from "../api";
 import { editorHistory } from "./history";
 import { createImageCache, encodeChanges, missingModuleImage, nextLayerId, planProjectCopy, serializeProject } from "./projectAssets";
 import { projectOptions } from "./projectOptions";
@@ -340,12 +342,9 @@ function fileToDataUrl(file) { return new Promise((resolve, reject) => { const r
 function loadImage(source) { return new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = reject; image.src = source; }); }
 function projectJson() { return serializeProject(project.value); }
 function download(name, blob) { const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
-function crc32(bytes) { let crc = 0xFFFFFFFF; for (const byte of bytes) { crc ^= byte; for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1)); } return (crc ^ 0xFFFFFFFF) >>> 0; }
-function zipEntries(entries) { const encoder = new TextEncoder(); const chunks = []; const central = []; let offset = 0; const u16 = (value) => Uint8Array.of(value & 255, (value >>> 8) & 255); const u32 = (value) => Uint8Array.of(value & 255, (value >>> 8) & 255, (value >>> 16) & 255, (value >>> 24) & 255); const join = (parts) => { const size = parts.reduce((sum, part) => sum + part.length, 0); const data = new Uint8Array(size); let at = 0; parts.forEach((part) => { data.set(part, at); at += part.length; }); return data; }; entries.forEach(({ name, data }) => { const nameBytes = encoder.encode(name); const crc = crc32(data); const local = join([u32(0x04034B50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0), nameBytes, data]); chunks.push(local); central.push(join([u32(0x02014B50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset), nameBytes])); offset += local.length; }); const centralData = join(central); return new Blob([...chunks, centralData, join([u32(0x06054B50), u16(0), u16(0), u16(entries.length), u16(entries.length), u32(centralData.length), u32(offset), u16(0)])], { type: "application/zip" }); }
-function unzipEntries(buffer) { const data = new Uint8Array(buffer); const view = new DataView(buffer); const decoder = new TextDecoder(); const files = new Map(); let offset = 0; while (offset + 4 <= data.length && view.getUint32(offset, true) === 0x04034B50) { const method = view.getUint16(offset + 8, true); const size = view.getUint32(offset + 18, true); const nameLength = view.getUint16(offset + 26, true); const extraLength = view.getUint16(offset + 28, true); if (method !== 0) throw new Error(t("faceEditorCompressedZipUnsupported")); const start = offset + 30 + nameLength + extraLength; files.set(decoder.decode(data.slice(offset + 30, offset + 30 + nameLength)), data.slice(start, start + size)); offset = start + size; } return files; }
 async function exportJson() { try { await navigator.clipboard.writeText(projectJson()); status.value = t("faceEditorJsonCopied"); } catch { status.value = t("faceEditorClipboardExportUnavailable"); } }
 async function* projectFiles(source, snapshot, captured) {
-  const { assets } = await listAssets(source);
+  const { assets } = source ? await listAssets(source) : { assets: [] };
   const files = planProjectCopy(snapshot, assets, captured);
   const error = projectError(snapshot, isLoading.value);
   if (error) throw new Error(error);
@@ -364,18 +363,32 @@ async function* projectFiles(source, snapshot, captured) {
 
 async function exportArchive() {
   const source = selectedFace.value;
-  if (!source) {
-    status.value = t("faceEditorOpenSavedBeforeExport", { project: projectLabel.value });
-    return;
-  }
   try {
     const snapshot = JSON.parse(projectJson());
     const captured = imageCache.capture(snapshot);
     const entries = [];
+    // The device has no sound-download route. Supply the original MP3 for
+    // custom sounds; all three built-in paths exist on standard installations.
+    if (isLoading.value && snapshot.sound && !/^\/(floppy|startup|quack)\.mp3$/i.test(snapshot.sound)) {
+      if (!window.confirm(t("editorArchiveSound", { path: snapshot.sound }))) return;
+      const picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = ".mp3,audio/mpeg";
+      const file = await new Promise(resolve => {
+        picker.onchange = () => resolve(picker.files[0]);
+        picker.oncancel = () => resolve();
+        picker.click();
+      });
+      if (!file) return;
+      if (file.size > maxArchive) throw new Error();
+      entries.push({ name: "sound.mp3", data: new Uint8Array(await file.arrayBuffer()) });
+    }
     for await (const { name, blob } of projectFiles(source, snapshot, captured))
       entries.push({ name, data: new Uint8Array(await blob.arrayBuffer()) });
     entries.unshift({ name: projectFilename.value, data: new TextEncoder().encode(JSON.stringify(snapshot)) });
-    download(`${source}.zip`, zipEntries(entries));
+    const zip = zipEntries(entries);
+    if (zip.size > maxArchive || entries.length > 256) throw new Error();
+    download(`${source || safeFaceName(snapshot.name)}.zip`, zip);
     status.value = t("faceEditorArchiveExported", { count: entries.length });
   } catch {
     status.value = t("faceEditorArchiveExportFailed", { project: projectLabel.value });
@@ -385,11 +398,11 @@ async function importArchive(event) {
   const file = event.target.files?.[0];
   if (!file) return;
   try {
-    if (file.size > freeStorage.value) { status.value = t("faceEditorArchiveStorageFull"); return; }
-    const entries = unzipEntries(await file.arrayBuffer());
-    const parsed = JSON.parse(new TextDecoder().decode(entries.get(projectFilename.value)));
-    const error = projectError(parsed, isLoading.value);
-    if (error) { status.value = error; return; }
+    if (file.size > maxArchive) throw new Error();
+    const draft = project.value, before = projectJson();
+    const { entries, project: parsed } = await readProjectArchive(await file.arrayBuffer(), isLoading.value, freeStorage.value);
+    if (lifecycle.signal.aborted) return;
+    if (isLoading.value) parsed.protected = false;
     const name = window.prompt(t("faceEditorImportAs", { project: projectLabel.value }), safeFaceName(parsed.name));
     if (name === null) return;
     const face = safeFaceName(name);
@@ -399,8 +412,15 @@ async function importArchive(event) {
       const result = await uploadAsset(face, asset, new Blob([data], { type: "image/png" }), "create");
       if (result?.ok !== true) throw new Error();
     }
+    if (entries.has("sound.mp3")) {
+      const result = await uploadSound(new File([entries.get("sound.mp3")], face + ".mp3", { type: "audio/mpeg" }));
+      if (result?.ok !== true || !result.path) throw new Error();
+      parsed.sound = result.path;
+    }
     if ((await saveProject(face, JSON.stringify(parsed), true))?.ok !== true) throw new Error();
+    if (isLoading.value) emit("project-changed");
     await refreshSavedFaces();
+    if (lifecycle.signal.aborted || draft !== project.value || before !== projectJson()) return;
     if (await openFromMaclock(face)) status.value = t("faceEditorArchiveImported", { count: entries.size });
   } catch { status.value = t("faceEditorArchiveUnsupported", { project: projectLabel.value }); }
   finally { event.target.value = ""; }
@@ -716,7 +736,7 @@ onMounted(async () => {
   if (lifecycle.signal.aborted) return;
   lvglFonts.value = fontResult.fonts || [];
   sounds.value = state.sounds || [];
-  freeStorage.value = Number(state.storage?.free) || Infinity;
+  freeStorage.value = Number(state.storage?.free ?? Infinity);
   language.value = Number(state.appearance?.language) || 0;
   previewLanguage.value = languageCodes[language.value] || "en";
   previewHourFormat.value = Number(state.appearance?.hourFormat) === 1 ? 1 : 0;
@@ -744,7 +764,7 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
     <nav ref="menuBar" class="face-editor__menu-bar" :aria-label="t('faceEditorMenus')">
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'file'" @click="toggleMenu('file')">{{ t('file') }}</button><div v-if="openMenu === 'file'" class="face-editor__menu-popover" role="menu"><button type="button" role="menuitem" @click="runMenuCommand(newProject)">{{ t('faceEditorNew') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => saveToMaclock())">{{ t('save') }}</button><button type="button" role="menuitem" @click="runMenuCommand(saveAsToMaclock)">{{ t('faceEditorSaveAs') }}</button><template v-if="isLoading"><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(previewProject)">{{ t('previewLoadingScreen') }}</button><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(duplicateLoadingProject)">{{ t('faceEditorDuplicate') }}...</button><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(renameLoadingProject)">{{ t('rename') }}...</button><button type="button" role="menuitem" :disabled="!selectedFace || project.protected" @click="runMenuCommand(deleteLoadingProject)">{{ t('delete') }}</button></template><hr>
         <button type="button" role="menuitem" :disabled="!selectedFace || cleaning || project.protected" @click="runMenuCommand(cleanUnusedImages)">{{ t('unusedImages') }}</button>
-        <button type="button" role="menuitem" @click="runMenuCommand(() => archiveUpload?.click())">{{ t('faceEditorImportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportArchive)" :disabled="!selectedFace">{{ t('faceEditorExportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(importJson)">{{ t('faceEditorImportJson') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportJson)">{{ t('faceEditorExportJson') }}</button></div></div>
+        <button type="button" role="menuitem" @click="runMenuCommand(() => archiveUpload?.click())">{{ t('faceEditorImportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportArchive)">{{ t('faceEditorExportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(importJson)">{{ t('faceEditorImportJson') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportJson)">{{ t('faceEditorExportJson') }}</button></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'edit'" @click="toggleMenu('edit')">{{ t('edit') }}</button><div v-if="openMenu === 'edit'" class="face-editor__menu-popover" role="menu">
         <button type="button" role="menuitem" :disabled="!canUndo" @click="runMenuCommand(undo)">{{ t('editorUndo') }} ⌘Z</button>
         <button type="button" role="menuitem" :disabled="!canRedo" @click="runMenuCommand(redo)">{{ t('editorRedo') }} ⇧⌘Z</button>
