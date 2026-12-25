@@ -1,6 +1,10 @@
 #pragma once
 
 #include <Arduino.h>
+#if defined(ARDUINO_ARCH_ESP32) && !defined(MACLOCK_LOCAL)
+#include "heap_trend.h"
+#include <esp_heap_caps.h>
+#endif
 #include <freertos/FreeRTOS.h>
 #include <freertos/portmacro.h>
 #include <freertos/task.h>
@@ -117,8 +121,31 @@ inline LoopState &loopState()
     return state;
 }
 
+#if defined(ARDUINO_ARCH_ESP32) && !defined(MACLOCK_LOCAL)
+inline HeapTrend &heapTrend(bool psram)
+{
+    static HeapTrend trends[2];
+    return trends[psram ? 1 : 0];
+}
+
+inline void sampleHeap(uint32_t now, bool psram)
+{
+    auto &trend = heapTrend(psram);
+    if (!trend.due(now)) return;
+    multi_heap_info_t info{};
+    const auto pool = psram ? MALLOC_CAP_SPIRAM : MALLOC_CAP_INTERNAL;
+    heap_caps_get_info(&info, pool | MALLOC_CAP_8BIT);
+    trend.record(now, info.total_free_bytes, info.minimum_free_bytes, info.largest_free_block);
+}
+#endif
+
 inline void beginLoop()
 {
+#if defined(ARDUINO_ARCH_ESP32) && !defined(MACLOCK_LOCAL)
+    const uint32_t ms = millis();
+    sampleHeap(ms, false);
+    sampleHeap(ms, true);
+#endif
     auto &state = loopState();
     const uint32_t now = micros();
     if (state.started)

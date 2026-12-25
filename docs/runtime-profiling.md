@@ -50,3 +50,14 @@ audible alarm within one second. Validate with a physical display and audio
 capture before enforcing either goal. Desktop numbers are not board evidence.
 Run `sh tests/runtime/metrics.sh` for deterministic percentiles, saturation,
 concurrent updates, coalescing and microsecond wrap.
+
+## Heap trends
+
+The clock loop samples internal memory and PSRAM once a minute, before the
+HTTP request allocates its JSON document. The simulator does not imitate ESP
+heap statistics. Compare `largestDelta` (bytes since first sample),
+`lowestLargest` (smallest sampled maximum block) and `free` alongside
+`sampleAgeMs`. `fragmentationPermille` is 1000 × (free − largest) / free,
+reported as zero if no memory is available; check free bytes first. Separate
+physical heaps can also increase this ratio. Compare like-for-like workloads;
+the ratio alone neither proves fragmentation nor identifies a leak.

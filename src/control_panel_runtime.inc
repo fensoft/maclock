@@ -36,15 +36,21 @@ static void send_runtime_metrics()
     for (size_t i = 0; i < static_cast<size_t>(Task::Count); ++i)
         if (low[i])
             document["stackLowBytes"][task_names[i]] = low[i];
-    const auto heap = [&](const char *name, uint32_t caps)
+    const auto heap = [&](const char *name, const HeapTrend &trend)
     {
         JsonObject row = document["heapBytes"][name].to<JsonObject>();
-        row["free"] = heap_caps_get_free_size(caps);
-        row["minimum"] = heap_caps_get_minimum_free_size(caps);
-        row["largest"] = heap_caps_get_largest_free_block(caps);
+        row["free"] = trend.available;
+        row["minimum"] = trend.minimumFree;
+        row["largest"] = trend.largest;
+        row["lowestLargest"] = trend.lowestLargest;
+        row["largestDelta"] = trend.largestDelta();
+        row["fragmentationPermille"] = trend.fragmentationPermille();
+        row["peakFragmentationPermille"] = trend.peakFragmentation;
+        row["samples"] = trend.count;
+        row["sampleAgeMs"] = uint32_t(millis() - trend.sampledAt);
     };
-    heap("internal", MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    heap("psram", MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    heap("internal", heapTrend(false));
+    heap("psram", heapTrend(true));
 #else
     document["target"] = "desktop";
 #endif
