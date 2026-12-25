@@ -378,3 +378,25 @@ test("Escape dismisses confirmation before closing its parent; busy transfers st
   escape();
   assert.equal(app.activeApp, null);
 });
+
+test("hidden panels suspend status and refresh on return, but not after unmount", async t => {
+  let polls = 0;
+  const app = await mount(t, App, path => {
+    if (path === "/api/status") { polls++; return json({ timer: {}, screensaver: {} }); }
+  });
+  const visibility = hidden => {
+    document.hidden = hidden;
+    window.dispatchEvent(new Event("visibilitychange"));
+  };
+  visibility(true);
+  await advance(t, 9000);
+  assert.equal(polls, 0);
+  visibility(false);
+  await flush();
+  assert.equal(polls, 1);
+  await advance(t, 3000);
+  assert.equal(polls, 2);
+  app.disposeTestApp();
+  visibility(false);
+  assert.equal(polls, 2);
+});

@@ -7,7 +7,7 @@ export function useStatusPolling(panelState, timerRemaining) {
   const controller = new AbortController();
 
   function pollStatus() {
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted || document.hidden) return;
     if (pending) return pending;
     window.clearTimeout(timer);
     pending = readStatus().finally(() => {
@@ -18,6 +18,7 @@ export function useStatusPolling(panelState, timerRemaining) {
   }
 
   function schedule() {
+    if (document.hidden) return;
     timer = window.setTimeout(pollStatus, 3000);
   }
 
@@ -64,8 +65,15 @@ export function useStatusPolling(panelState, timerRemaining) {
     }
   }
 
+  function visibilityChanged() {
+    if (document.hidden) window.clearTimeout(timer);
+    else pollStatus();
+  }
+
+  window.addEventListener("visibilitychange", visibilityChanged);
   schedule();
   onBeforeUnmount(() => {
+    window.removeEventListener("visibilitychange", visibilityChanged);
     invalidateStatus();
     controller.abort();
     window.clearTimeout(timer);
