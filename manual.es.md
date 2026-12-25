@@ -190,6 +190,8 @@ el panel web.
 
 ## 12. Panel de control web
 
+Para gestionar copias, archivos de Mini vMac, credenciales MQTT y actualizaciones, elige **Sistema → Wi-Fi → Web: 5 min** en el reloj. El permiso se aplica a todos los equipos de la red local. Pulsa **Bloquear** para revocarlo. Debes aportar los archivos del emulador.
+
 Desde la misma red, abre la dirección de **Sistema > Herramientas >
 Diagnóstico**. En ordenador, un clic selecciona y dos abren; en pantalla táctil,
 un toque abre. Cierra la ventana o pulsa fuera para volver al lanzador.
@@ -237,7 +239,7 @@ Abre **Sistema > Actualización de software** o la aplicación web equivalente.
 | ![](img/manual/es/software-update-page.png) | ![](img/manual/software-update.png) |
 
 Elige **Actualizar**, **Más tarde** o **Ignorar**. Mantén Maclock conectado a
-la corriente y al Wi-Fi. Tras una interrupción, reinícialo para que continúe.
+la corriente y al Wi-Fi. Tras una interrupción, reinicia y espera a que termine la recuperación. Si la descarga quedó incompleta, vuelve a iniciarla.
 Los sonidos y archivos del emulador se conservan; si falta espacio, elimina
 sonidos que no necesites.
 

@@ -189,6 +189,8 @@ synchronisieren, Wetter anzeigen, Updates suchen und das Web-Bedienfeld öffnen.
 
 ## 12. Web-Bedienfeld
 
+Für Sicherungen, Mini-vMac-Dateien, MQTT-Zugangsdaten und Updates am Gerät **System → Wi-Fi → Web: 5 Min.** wählen. Alle Geräte im lokalen Netzwerk erhalten Zugriff. Mit **Sperren** den Zugriff beenden. Eigene Emulatordateien bereitstellen; es erfolgt kein automatischer Download.
+
 Im selben Netzwerk die Adresse aus **System > Werkzeuge > Diagnose** öffnen.
 Am Computer einmal zum Markieren und doppelt zum Öffnen klicken; auf Touchgeräten
 einmal tippen. Fenster schließen oder außerhalb klicken, um zurückzukehren.
@@ -236,8 +238,7 @@ Medien überschreiben. Diese vorher separat sichern.
 | ![](img/manual/de/software-update-page.png) | ![](img/manual/software-update.png) |
 
 **Aktualisieren**, **Später** oder **Ignorieren** wählen. Strom und WLAN bis zum
-Ende angeschlossen lassen. Nach einer Unterbrechung neu starten, damit Maclock
-fortsetzt. Eigene Klänge und Emulatordateien bleiben erhalten; bei Platzmangel
+Ende angeschlossen lassen. Nach einer Unterbrechung neu starten und die Wiederherstellung abwarten. Unvollständige Downloads erneut starten. Eigene Klänge und Emulatordateien bleiben erhalten; bei Platzmangel
 nicht benötigte Klänge löschen.
 
 ## 14. Werkzeuge und Über

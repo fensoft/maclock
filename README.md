@@ -24,6 +24,9 @@ It combines two experiences:
 - **[Troubleshooting](TROUBLESHOOTING.md)** — startup, touchscreen, RTC,
   filesystem, emulator, and network problems.
 - **[Architecture](docs/ARCHITECTURE.md)** — firmware and service design.
+- **[Update and recovery matrix](docs/RECOVERY.md)** — what each operation changes and how to preserve user data.
+- **[Maintenance access](docs/local-access.md)** — authorize sensitive LAN operations on the device.
+- **[Performance diagnostics](docs/runtime-profiling.md)** — capture loop, display and resource measurements.
 
 ## Highlights
 
@@ -61,7 +64,7 @@ required. Windows builds use the MSYS2 UCRT64 environment; install the
 prerequisites from an MSYS2 shell with:
 
 ```sh
-pacman -S --needed git make patch tar wget \
+pacman -S --needed git make patch tar curl \
   mingw-w64-ucrt-x86_64-gcc \
   mingw-w64-ucrt-x86_64-cmake \
   mingw-w64-ucrt-x86_64-ninja \
@@ -147,8 +150,9 @@ development:
 
 ```sh
 cd web/control-panel
-npm install
-npm run dev
+npm ci
+npm test
+ npm run dev
 npm run i18n:check
 npm run build
 ```
@@ -161,7 +165,7 @@ build` runs that check, builds the Vue bundle, and regenerates
 
 ## Firmware Development
 
-Prepare generated Mini vMac sources and local assets once:
+Prepare the verified Mini vMac sources once. Supply your own ROM and disks separately:
 
 ```sh
 ./prepare.sh

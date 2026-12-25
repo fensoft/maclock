@@ -154,9 +154,8 @@ The rear USB connection remains accessible on the completed build.
 `prepare.sh` downloads and extracts the Mini vMac source and applies the
 tracked patches.
 
-After the finished Maclock joins Wi-Fi, it downloads `vMac.ROM` and the
-System 7 `disk1.dsk` only when those files are absent. You can also install or
-save the ROM and disk images with **Mini vMac Files** in the web control panel.
+Standard builds never download emulator media on Wi-Fi connection. Supply
+your own files through **Mini vMac Files** after granting [maintenance access](docs/local-access.md).
 Use only ROMs and software that you are legally entitled to use.
 
 The generated `src/minivmac/` tree, downloaded archives, ROM, and `disk*.dsk`
@@ -190,9 +189,8 @@ The `data/` directory is packaged into LittleFS:
 - `vMac.ROM`, sequential `disk1.dsk`, `disk2.dsk`, and later images are mutable
   Mini vMac media; downloaded user media is also mutable.
 
-The device provisions the initial ROM and first disk after Wi-Fi connects; they
-no longer need to be downloaded by `prepare.sh` or included in the initial
-LittleFS upload.
+Do not include personal media in release packages. Before any upload,
+check the [operation and recovery matrix](docs/RECOVERY.md).
 
 Mini vMac stops mounting disks at the first missing number. Keep disk names
 contiguous.
@@ -212,7 +210,7 @@ or unexpected project assets. It never removes files.
 Run the relevant checks before release or filesystem validation:
 
 ```sh
-cd web/control-panel && npm run i18n:check && npm run build
+(cd web/control-panel && npm test && npm run i18n:check && npm run build)
 pio run -e lolin_s3
 pio run -e lolin_s3 -t buildfs
 cmake --build --preset macos-debug
@@ -252,3 +250,26 @@ patch inputs. For a stale or unstamped existing source tree, move it outside
 `src` for inspection before preparing a replacement. No disks are downloaded.
 LittleFS builds filter OS metadata from temporary inputs only. Local ROM and
 disk files still enter a local filesystem image; do not distribute that image.
+
+### Automated checks on macOS
+
+Use Node 22, Python 3.12 and PlatformIO Core 6.1.18 as in CI. From the root
+of a prepared checkout:
+
+```sh
+(cd web/control-panel && npm ci && npm test && npm run i18n:check && npm run build)
+node scripts/audit_littlefs_assets.mjs
+cmake --preset macos-debug
+cmake --build --preset macos-debug
+ctest --preset macos-debug
+for probe in tests/runtime/*.sh; do sh "$probe" || exit 1; done
+export MACLOCK_SIMULATOR="$PWD/build/macos-debug/Maclock Simulator.app/Contents/MacOS/Maclock Simulator"
+python3 -B -m unittest discover -s tests -v
+pio run -e lolin_s3
+pio run -e lolin_s3 -t buildfs
+```
+
+Without the simulator variable, discovery skips live panel and framebuffer tests.
+The fixture runner uses temporary data and profile directories. Use
+[the runtime profiling guide](docs/runtime-profiling.md) for measurements and
+[the recovery matrix](docs/RECOVERY.md) for the separate hardware checks.

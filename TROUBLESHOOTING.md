@@ -29,16 +29,26 @@ Clock startup expects:
 | --- | --- |
 | ![All plugin icons detected](img/clock_booting.jpg) | ![Red missing-plugin icon](img/clock_booting_error.jpg) |
 
-A missing device appears red and blinks continuously. This is a deliberate
-stop: correct power, ground, SDA/SCL wiring, and device address, then restart.
-The 115200-baud serial output reports detection details.
+A red module indicates a missing peripheral, not a request to erase flash.
+Check wiring and serial detection at 115200 baud. Rotary navigation works
+without touch; Mini vMac requires the touchscreen.
+
+## Web panel reports 403
+
+On the clock choose **System → Wi-Fi → Web: 5 min**. This temporarily
+authorizes all clients on the trusted LAN. [Access details](docs/local-access.md).
+
+## Interrupted restore, update or mount failure
+
+Follow the [non-destructive recovery order](docs/RECOVERY.md#if-something-goes-wrong).
+Do not reset or upload the filesystem before preserving personal files.
 
 ## Missing-disk pictures alternate forever
 
 Clock startup is waiting for the floppy lever. Check its connection and
 activate it.
 
-## A red plugin icon blinks forever
+## A plugin icon is red
 
 An expected I²C device did not respond. Check power, ground, SDA/SCL, and the
 addresses in [Startup diagnostics](#startup-diagnostics). Correct the failed
@@ -60,8 +70,9 @@ Confirm that:
 
 ## Images or sounds are missing
 
-Install the LittleFS image. A firmware-only upload does not install files from
-`data/`.
+Check the selected project and try **Refresh Assets** first. A firmware-only
+USB upload does not install project files. A filesystem upload replaces user
+media, so consult the [recovery matrix](docs/RECOVERY.md) before attempting it.
 
 Run `node scripts/audit_littlefs_assets.mjs` before rebuilding LittleFS. It
 reports missing static, weather, and I2C module project assets without deleting
@@ -87,10 +98,9 @@ loading project and then the legacy boot view.
 
 ## The Loading Screen Editor list is empty in the simulator
 
-The desktop overlay may contain deletion markers from an older state. Close the
-simulator and restart it with `--reset-state` to remove only its Preferences,
-EEPROM, and LittleFS overlay state. Recreated directories also clear stale
-markers automatically, so built-in projects are enumerated again.
+Start with a separate empty `--state-dir` to distinguish a profile problem
+from a missing project. Copy the original profile before `--reset-state`:
+that option destroys its preferences, EEPROM, writable disks and overlay.
 
 On Windows, run the executable and all CMake commands from the MSYS2 UCRT64
 shell. The plain MSYS shell selects the wrong compiler/runtime. Simulator state
@@ -113,8 +123,8 @@ conditional and time-dependent content can update.
 ## Backing up before filesystem changes
 
 Use the control panel's configuration export/import workflow and verify that an
-export can be imported successfully. Archives include settings, loading-screen
-projects and assets, downloaded media, Mini vMac ROM, and root disk images.
+export can be imported successfully. Archives include settings, clock faces, loading projects, slideshow photos,
+downloaded media, Mini vMac ROM and root disk images.
 Still make a separate host backup of emulator disks before filesystem upload,
 because a new LittleFS image can replace mutable media.
 

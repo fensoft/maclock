@@ -300,6 +300,8 @@ weather, check for updates, and provide its web control panel.
 
 ## 12. Web Control Panel
 
+For backups, Mini vMac files, MQTT credentials and system updates, choose **System → Wi-Fi → Web: 5 min** on the device. All clients on your local network have access during that window. Use **Lock Web** to close it. Supply your own emulator files; standard firmware does not download them automatically.
+
 Use a phone or computer connected to the same network as Maclock. Open the
 address shown by Maclock in **System > Tools > Diagnostics**.
 
@@ -382,7 +384,7 @@ Maclock checks for updates when it is online. You can also open
 
 Keep Maclock connected to power and Wi-Fi until the update has finished. A
 progress bar shows the installation status. If an update is interrupted,
-restart Maclock and leave it connected so it can continue.
+restart Maclock and let recovery finish. If the download was incomplete, start the update again.
 
 Sounds and emulator files that you added are kept during normal updates. If
 Maclock reports that it needs more space, remove unwanted sounds in Sound
@@ -446,10 +448,9 @@ were backed up first.
 
 ### Desktop simulator recovery
 
-If you use the desktop simulator and its editor lists or previews show stale
-projects, reset its local overlay state with its `--reset-state` option, then
-restart the simulator. This resets simulator state only; it does not change
-Maclock hardware. Opening a recreated project directory clears its old deleted
+Try a separate empty `--state-dir` before using `--reset-state`. Resetting the
+profile also deletes its writable disks, settings and calibration. Copy the
+whole profile first. Recreating a project directory clears its old deletion
 marker so the built-in project is visible again.
 
 ## 17. Touchscreen Calibration

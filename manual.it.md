@@ -191,6 +191,8 @@ pannello web.
 
 ## 12. Pannello di controllo web
 
+Per backup, file Mini vMac, credenziali MQTT e aggiornamenti seleziona **Sistema → Wi-Fi → Web: 5 min** sul dispositivo. Tutti i client della rete locale possono accedere durante questo intervallo. Premi **Blocca Web** per revocare il permesso. Fornisci i tuoi file per l’emulatore.
+
 Dalla stessa rete apri l’indirizzo in **Sistema > Strumenti > Diagnostica**.
 Sul computer un clic seleziona e due aprono; su touchscreen basta un tocco.
 Chiudi la finestra o fai clic all’esterno per tornare al launcher.
@@ -237,7 +239,7 @@ Apri **Sistema > Aggiornamento software** o l’app web corrispondente.
 | ![](img/manual/it/software-update-page.png) | ![](img/manual/software-update.png) |
 
 Scegli **Aggiorna**, **Più tardi** o **Ignora**. Mantieni alimentazione e Wi-Fi
-fino al termine. Dopo un’interruzione riavvia Maclock per continuare. Suoni e
+fino al termine. Dopo un’interruzione riavvia e attendi il ripristino. Se il download è incompleto, avvialo di nuovo. Suoni e
 file dell’emulatore restano; se manca spazio elimina i suoni inutili.
 
 ## 14. Strumenti e Informazioni

@@ -124,17 +124,26 @@ bool required_assets_present(Preferences &prefs)
 bool recover_batch(Preferences &prefs, bool pending)
 {
     const auto phase = static_cast<AssetPhase>(prefs.getUChar("otaPhase", 0));
-    const auto action = assetBootAction(phase, prefs.getBool("otaRefresh", false),
+    const bool refresh = prefs.getBool("otaRefresh", false);
+    const auto action = assetBootAction(phase, refresh,
         prefs.getString("assetTarget", "") == MACLOCK_VERSION);
     switch (action)
     {
     case BootAction::None: return phase == AssetPhase::Idle;
     case BootAction::Discard: return clear_batch(prefs);
+    case BootAction::Activate:
+        if (replay_batch(prefs, false))
+            return pending || commit_batch(prefs);
+        // A paired install rolls back through the bootloader. A refresh
+        // keeps the same image, so persist the direction before restoring
+        // any file. A second power cut must never resume forward replay.
+        if (!refresh || !set_phase(prefs, AssetPhase::RollingBack))
+            return false;
+        Serial.println("Asset refresh failed verification; restoring previous files");
+        [[fallthrough]];
     case BootAction::Restore:
         return replay_batch(prefs, true) && set_phase(prefs, AssetPhase::RolledBack) &&
                clear_batch(prefs);
-    case BootAction::Activate:
-        return replay_batch(prefs, false) && (pending || commit_batch(prefs));
     case BootAction::Finalize: return commit_batch(prefs);
     }
     return false;

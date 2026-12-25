@@ -29,8 +29,9 @@ decision and service graph.
 
 - It initializes NVS preferences, LittleFS, the TFT, and touch first.
 - Holding the clock button at boot requests the boot-options UI.
-- Otherwise, the saved `floppy_emulator` preference calls `minivmac()`
-  immediately, independently of the physical floppy switch.
+- The saved `floppy_emulator` preference is independent of the physical floppy
+  switch but requires touch and no pending restore. Pending OTA images validate
+  before direct launch. Failure to acquire exclusive resources returns to the menu.
 - Mini vMac runs synchronously. Its Clock+Alarm safe-exit chord returns from
   the call, after which the LVGL clock stack is initialized and Boot Options
   opens.
@@ -39,7 +40,7 @@ decision and service graph.
 - `MaclockApp::tick()` then runs the UI state machine, can call `minivmac()`
   again from Boot Options, and remains the only owner of LVGL calls.
 - In the normal clock state, holding Clock+Alarm for two seconds opens Boot
-  Options; a Clock-only press opens date/time editing on release.
+  Options; Clock alone opens Configuration and Alarm opens Alarms and Timer on release.
 
 Do not try to run the clock UI and Mini vMac concurrently unless the user
 explicitly asks for an architectural change. They share the display, touch,
@@ -49,10 +50,10 @@ LittleFS, and boot lifecycle.
 
 - `platformio.ini`: board, libraries, pin assignments, TFT configuration,
   optimization flags, emulator include paths, and generated-source filters.
-- `partitions.csv`: one 3 MiB application partition and a large LittleFS
-  partition.
-- `prepare.sh`: downloads and extracts Mini vMac 36.04, applies tracked
-  patches, and downloads ignored ROM/disk images when absent.
+- `partitions.csv`: two 3 MiB OTA application slots and a shared 0x9F0000-byte
+  LittleFS partition. See [recovery and upgrade paths](docs/RECOVERY.md).
+- `prepare.sh`: verifies and extracts Mini vMac 36.04, applies ordered patches
+  in a temporary directory, and stamps the generated tree. No ROM/disk download.
 - `src/main.cpp`: the under-50-line Arduino adapter.
 - `include/maclock_app.h`, `src/maclock_app.cpp`: composition root, owned
   services, typed state, event sink, and private UI callback context.
@@ -62,7 +63,7 @@ LittleFS, and boot lifecycle.
   empty when PlatformIO discovers them separately.
 - `include/*_service.h`, matching `src/*.cpp`: settings, I2C, RTC, weather,
   input, display, audio, Wi-Fi, alarm, and timer ownership.
-- `include/control_panel.h` and `src/control_panel.cpp`: station-only local
+- `include/control_panel.h` and `src/control_panel_*.cpp`: station-only local
   web controls and JSON routes. This is intentionally separate from the
   captive Wi-Fi setup portal in `wifi_mode.cpp`.
 - `web/control-panel/`: responsive Vue source for the classic Macintosh web
@@ -145,7 +146,7 @@ and device-address assumptions when changing any peripheral.
 - Mini vMac uses raw FT6336 deltas for pointer motion and the discrete
   `TouchSensor` on GPIO 2 as its mouse button.
 - Keep all LVGL object mutation on the Arduino loop. The input task should only
-  publish edge/state snapshots through `g_input_state_mux`.
+  publish edge/state snapshots through `InputService::state_mux_`.
 
 ## Concurrency
 
@@ -153,12 +154,12 @@ and device-address assumptions when changing any peripheral.
   alarm, clock, and touch rising edges.
 - The `AudioService` task runs on core 0 and advances the normal-mode MP3
   decoder. Its instance lock protects playback and completion state.
-- Emulator mode creates `RenderTask` on core 0. `RenderTaskLock` coordinates
-  screen-buffer handoff and `SPIBusLock` serializes emulator display/filesystem
-  operations.
-- Mini vMac PCM is produced on the calling Arduino task and written
-  synchronously through the shared `AudioOutputI2S` object. Clock MP3 playback
-  must be stopped while the emulator owns I2S.
+- Worker handoffs require acknowledgement before switching owners. Preserve the
+  network-transfer depth and idle checkpoints outside critical sections.
+- Mini vMac uses the render event group, `Crit`, `DisplayLock` and
+  `FileSystemLock`. Render shutdown must complete before screen memory is freed.
+  The audio worker drains the PCM queue into the shared I2S output; MP3 decoding
+  is stopped while the emulator owns it.
 - Mini vMac allocates large blocks from PSRAM through the Arduino API.
 
 Do not remove these locks or access service state from another task without
@@ -178,15 +179,17 @@ defining a replacement ownership model.
   `plugin_{i2c}.png` with `next_module_x/y`; assets stay project-local and
   missing probed modules are red. Project sound path/volume belong to the
   loading project.
-- Configuration archives include loading projects/assets and `loading_screen`.
+- Archive v3 includes clock faces, loading screens, photos, downloaded media,
+  ROM and disks. v2 imports remain supported. Preserve both the restore
+  journal and the separate OTA journal. Never sweep unknown files.
 - Custom-face `{tr.*}` text and localized `{weather}` follow the five UI
   languages. Rebuild the active custom face after 12/24-hour or Show Seconds
   changes so conditional layers are recreated.
 - Mini vMac expects `/vMac.ROM` and sequential `/disk1.dsk`,
   `/disk2.dsk`, and so on, stopping at the first missing disk number.
-- The normal boot diagnostic expects the codec, touch controller, one detected
-  weather sensor, and RTC. A missing expected plugin deliberately enters an
-  infinite red-blink diagnostic.
+- Missing startup modules are shown in red. Without FT6336, rotary control
+  remains available and emulator launch is disabled. A failed mount opens a
+  non-formatting recovery display.
 
 Avoid renaming assets or emulator images without updating every lookup and the
 README/upload workflow.
@@ -215,7 +218,9 @@ so source project enumeration recovers.
 
 If `pio` is not on `PATH`, use `~/.platformio/penv/bin/pio`.
 
-There is no automated test suite. For code changes, at minimum run the firmware
+Run `npm test` in the panel, CTest, the runtime host probes and Python discovery
+with `MACLOCK_SIMULATOR` set as in [BUILD.md](BUILD.md). Keep simulator state isolated.
+For code changes, at minimum run the firmware
 build. Also build LittleFS when changing `data/`, partitioning, or filesystem
 lookups. Treat hardware validation as separate and report what was not tested.
 
@@ -231,22 +236,20 @@ pio device monitor -b 115200
 ## Gotchas
 
 - Preserve unrelated dirty work and ignored local ROM/disk assets.
-- `prepare.sh` performs network downloads, including non-TLS legacy URLs, and
-  has no checksum validation. Do not run it unnecessarily.
-- A firmware-only upload does not update LittleFS. Asset changes require a
-  filesystem build/upload.
-- `LittleFS.begin()` currently mounts without formatting or explicit failure
-  handling. Do not add automatic formatting casually; it could erase disks.
-- The boot-time `minivmac()` call occurs before codec/LVGL initialization and
-  blocks in the emulator main loop until safe exit.
+- Do not rerun preparation unnecessarily. Inspect stale trees rather than
+  deleting local changes. Standard builds use owner-supplied emulator files.
+- USB firmware upload does not install LittleFS. Prefer asset refresh for
+  missing built-ins. A filesystem upload replaces the shared volume.
+- Do not enable automatic formatting. Review [the OTA bridge](docs/OTA-BRIDGE.md)
+  before deploying paired firmware and assets. Never skip pending verification.
+- Sensitive LAN routes require physical approval; see [access](docs/local-access.md).
 - Mini vMac sound is enabled in `include/minivmac/CNFGGLOB.h`. Its native
   22,255 Hz mono PCM and normal-mode 44.1 kHz MP3 sound share the ES8311 and
   `AudioOutputI2S`; preserve the entry/exit reconfiguration.
-- The alarm edge has no Clock-only action, but the normal state polls the Alarm
-  level as half of its Boot Options chord. Mini vMac polls Alarm directly as
-  Escape and as half of its safe-exit chord.
-- The RTC fallback value is `2000-01-01 00:00:00` when no supported RTC is
-  active.
+- Alarms queue independently, and snoozes use elapsed time. The emulator
+  uses Alarm as Escape and Clock+Alarm for safe exit.
+- The 2000 fallback is not valid wall time. Check RTC validity and time source;
+  an NTP correction can establish software time without a working RTC.
 - BMP5xx is preferred over HTU2x when both are present. The displayed gauge is
   pressure for BMP5xx and humidity for HTU2x.
 - Aggressive `-O3`, `-ffast-math`, no exceptions, and no RTTI are intentional

@@ -207,6 +207,8 @@ météo, recherche les mises à jour et propose son panneau web.
 
 ## 12. Panneau de contrôle web
 
+Pour les sauvegardes, les fichiers Mini vMac, les identifiants MQTT et les mises à jour, sélectionnez **Système → Wi-Fi → Web : 5 min** sur le Maclock. Tous les clients du réseau local y ont alors accès. **Verrouiller** ferme la fenêtre. Fournissez vos propres fichiers pour l’émulateur : le firmware standard ne les télécharge pas.
+
 Depuis un appareil du même réseau, ouvrez l’adresse indiquée dans
 **Système > Outils > Diagnostic**. Sur ordinateur, cliquez une fois pour
 sélectionner et deux fois pour ouvrir ; sur écran tactile, touchez une fois.
@@ -259,7 +261,7 @@ Maclock vérifie les nouvelles versions en ligne. Ouvrez
 
 Choisissez **Mettre à jour**, **Plus tard** ou **Ignorer**. Gardez Maclock
 alimenté et connecté au Wi-Fi jusqu’à la fin. Après une interruption,
-redémarrez-le et laissez-le reprendre. Vos sons et fichiers émulateur sont
+redémarrez-le et attendez la fin de la récupération. Relancez la mise à jour si le téléchargement était incomplet. Vos sons et fichiers émulateur sont
 conservés. En cas de manque d’espace, supprimez des sons inutiles.
 
 ## 14. Outils et À propos

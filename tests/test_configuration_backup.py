@@ -298,7 +298,8 @@ class BackupTests(unittest.TestCase):
                            ("mqtt", b"enabled=0&port=1883&clearPassword=1")):
             with self.subTest(path=path), self.assertRaises(HTTPError) as response:
                 urlopen(api + path, data=body, timeout=3).close()
-            self.assertEqual(response.exception.code, 403)
+            with response.exception as denied:
+                self.assertEqual(denied.code, 403)
         self.restore({"configuration.json": self.archive["configuration.json"],
                       "floppies/disk2.dsk": b"not allowed"}, 403)
         self.assertEqual((self.live / "disk2.dsk").read_bytes(), b"original")

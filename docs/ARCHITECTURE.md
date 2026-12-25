@@ -18,8 +18,8 @@ I²C, SPI, display, audio, storage, and networking interfaces.
 
 - `Esp32MaclockHal` is the firmware composition adapter. Arduino, Espressif,
   TFT_eSPI, codec, FreeRTOS, and filesystem behavior remains owned by the
-  existing physical services, so pin definitions, task parameters,
-  Preferences keys, and timing are unchanged.
+  physical services. The board definition owns pin assignments; the Arduino
+  loop uses a 16 KiB stack to accommodate synchronous restore callbacks.
 - `LocalMaclockHal` installs desktop compatibility implementations before
   `MaclockApp::begin()`. Existing `TwoWire`, `SPIClass`, `TFT_eSPI`,
   `Preferences`, `EEPROM`, FreeRTOS, Espressif I²S/heap/timer, Wi-Fi, HTTP, and
@@ -116,8 +116,9 @@ services.
 4. Rotate the TFT, configure the FT6336 mapping and encoder, and apply the
    selected perceptual brightness level.
 5. Sample the clock button to detect a boot-options request.
-6. If boot options were not requested and the saved default selects Mini vMac,
-   enter `minivmac()` regardless of the physical floppy-switch position.
+6. A direct Mini vMac boot requires a saved emulator preference, available
+   touch, no Clock override and no restore in progress. The floppy switch
+   does not choose the mode. Defer this launch for a pending OTA image.
 7. After clock selection or an emulator return, initialize the codec, LVGL
    display/input/filesystem bridge, UI assets, I2C peripherals, FreeRTOS
    input/audio tasks, and weather sensor.
@@ -144,7 +145,7 @@ controller, logical display dimensions, and Mini vMac includes. The emulator is
 built with aggressive speed optimization, no RTTI, and no exceptions.
 
 `prepare.sh` creates the ignored `src/minivmac/` tree from the Mini vMac 36.04
-archive and applies patches under `patches/`. PlatformIO compiles that upstream
+archive after SHA-256 verification and applies ordered patches in staging. PlatformIO compiles that upstream
 tree while filtering out desktop OS glue and emulated devices that do not apply
 to the selected Macintosh Plus configuration.
 
@@ -178,7 +179,21 @@ translation unit for private LVGL callbacks and their instance compatibility
 thunks. PlatformIO may discover those `.cpp` files separately; without
 `MACLOCK_COMBINED_SOURCE` they intentionally compile empty.
 
+## Wi-Fi ownership
+
+The station task receives its own service state. The settings, portal,
+station, weather and public service units compile independently. Worker
+readiness is an explicit snapshot flag, not a comparison of translated status
+text. A failed city lookup can still release local controls. A stale UTC
+offset cannot authorize a clock correction.
+
 ## Web Portals
+
+Read [local maintenance access](local-access.md) before testing protected
+routes. The five-minute grant comes from the device, never from HTTP.
+The desktop service is loopback-only. For loop timing and memory diagnostics
+see [runtime profiling](runtime-profiling.md).
+
 
 Maclock has two intentionally independent HTTP lifecycles:
 
@@ -255,20 +270,25 @@ method, and SHA-256 of every release-owned file.
 
 The firmware reader accepts stored and raw-DEFLATE entries and operates
 forward-only. A 32 KiB dictionary is the largest decompression allocation.
-Unchanged files are consumed without inflation. Changed files are written to a
-single temporary file, verified, and atomically renamed. Neither full OTA nor refresh prunes paths absent from the
-manifest. For existing clock-face and loading assets, the installer skips
-local edits and unknown files: it replaces only bytes matching the running
-firmware's tracked project fingerprints. Without Git metadata at build time,
-existing project files are preserved. Missing files can still be added. An NVS work marker causes an interrupted reconciliation to restart
-the stream and skip files that already match.
+Unchanged files are consumed without inflation. The installer budgets all
+changed entries, metadata, directories and a reserve. Existing project files
+that do not match the running firmware's known originals are preserved.
+Neither refresh nor full OTA deletes unrelated files.
 
-Firmware is accepted only when its ESP image metadata identifies an ESP32-S3
-Maclock application and it fits the inactive 3 MiB OTA partition. Official
-downloads additionally require manifest size and SHA-256 matches over
-validated HTTPS. The rollback-enabled bootloader leaves a new image pending
-until LittleFS, settings, LVGL initialization, and ten seconds of the main loop
-have succeeded; only then does the application mark it valid.
+Changed assets are verified and staged in `/.ota`. The complete ZIP is checked
+before activation. The journal tracks the source, target, manifest identity,
+operation and phase. A cut during preparation discards incomplete staging;
+retry from the UI rather than waiting for an automatic download resume.
+The matching image activates the staged files, retaining the previous ones
+until local validation succeeds. An older recovery-aware image can restore
+the previous files on rollback. A standalone refresh activates on restart.
+See [bridge deployment](OTA-BRIDGE.md) and [operation matrix](RECOVERY.md).
+
+Official downloads use verified HTTPS, size checks and SHA-256. A candidate
+must fit the inactive 3 MiB slot. Boot validation checks the mounted volume,
+logical display, input/audio tasks and required assets without requiring
+internet access. A bad mount never results in automatic formatting.
+A pending image must validate before the synchronous emulator takes control.
 
 The web panel exposes `/api/update/status`, `/api/update/check`,
 `/api/update/install`, `/api/update/firmware`, and `/api/update/dismiss`.
@@ -350,9 +370,8 @@ are rendered red. A project can own an absolute LittleFS sound path and volume,
 and runs for at least 1.5 seconds while modules reveal. Invalid selections or
 projects fall back to the first valid project, then the fixed legacy view.
 
-The legacy plugin diagnostic is fail-stop by design. Each expected device must
-be present. A missing device displays its icon in red and blinks forever instead
-of advancing to the clock.
+The legacy view also marks missing probes. It advances after the reveal
+sequence; a red icon alone does not imply a permanent stop.
 
 In `NORMAL`, the UI refreshes at most every 100 ms, while `ClockView`
 suppresses label work until the snapshot RTC second changes. `MaclockApp`
@@ -445,10 +464,11 @@ perceptual backlight PWM curve. Brightness changes are written through
 `SettingsStore` after a 500 ms debounce. A touch edge overrides PWM to full
 brightness for ten seconds.
 
-The alarm edge is collected but currently has no state-machine behavior.
-The normal state reads both button levels directly for the two-second
-Clock+Alarm shortcut, delaying the Clock-only action until release so the chord
-can be distinguished.
+Clock opens Configuration on release. Alarm opens the alarm/timer editor.
+The two-second chord suppresses both single-button actions. Simultaneous
+reminders are queued by occurrence, then by slot. A one-time alarm is
+disabled on presentation, not on detection. Snoozes use independent elapsed
+deadlines. Mini vMac does not poll the clock scheduler.
 
 ## I2C Devices And Sensor Selection
 
@@ -469,7 +489,9 @@ hPa to the gauge and weather icon; HTU mode maps 0–100% relative humidity.
 
 RTC detection first checks for an ACK at `0x68`, then probes control-register
 behavior to distinguish DS1307 from DS3231. `rtc_now()` returns a fixed
-2000-01-01 value when no supported RTC is active. Boot Options, Diagnostics,
+2000-01-01 sentinel when unsynchronized; alarms and chimes require valid time.
+A verified RTC or a software clock anchored by a time adjustment supplies
+wall time. Software time alone cannot survive a restart. Boot Options, Diagnostics,
 and serial output report stopped DS1307 clocks, DS3231 lost-power status,
 invalid dates, and dates earlier than 2024.
 
@@ -533,7 +555,7 @@ input, and requests rendering when the monochrome screen changes.
 
 | Context | Core | Responsibility |
 | --- | ---: | --- |
-| Arduino setup/loop | Arduino default | Boot decision, normal state machine, LVGL, RTC/weather reads, brightness, synchronous emulator PCM output |
+| Arduino setup/loop | Arduino default | Boot decision, normal state machine, LVGL, RTC/weather reads, brightness, synchronous emulator execution |
 | `input_task` | 1 | GPIO/discrete-touch polling and edge publication |
 | `audio_task` | 0 | Normal-mode MP3 decoder advancement |
 | `RenderTask` | 0 | Emulator bitmap conversion and TFT writes |
@@ -541,16 +563,17 @@ input, and requests rendering when the monochrome screen changes.
 
 Synchronization boundaries:
 
-- `g_input_state_mux` protects cross-context input state.
-- `g_mp3_mux` protects the audio completion flag.
-- `RenderTaskLock` prevents screen-buffer/render handoff races.
-- `SPIBusLock` serializes emulator LittleFS operations and TFT rendering.
+- Input edges use the service's state mux; audio uses an instance lock and
+  completion mux. Workers acknowledge idle only outside locked operations.
+- Emulator screen-region handoff uses `Crit` and an event group. Display and
+  file operations use separate `DisplayLock` and `FileSystemLock` mutexes.
+- Mini vMac audio uses a stream buffer and worker. Renderer shutdown is
+  acknowledged before the screen is released. The normal MP3 decoder and
+  LVGL do not run concurrently with Mini vMac.
 
-Only `minivmac()` creates `RenderTask`. A saved-default emulator launch happens
-before the clock-mode input/audio tasks exist; an emulator launch from Boot
-Options happens while those tasks are idle in the background. The Arduino
-loop is blocked inside Mini vMac, so LVGL is not mutated concurrently with the
-emulator renderer.
+A refused or timed-out handoff returns to the menu. The desktop FreeRTOS
+shim joins completed workers on the owner thread; cooperative host timing
+is not a substitute for testing the two ESP32 cores.
 
 ## Persistent State
 
@@ -596,7 +619,7 @@ pio run -e lolin_s3 -t buildfs
 Validate the embedded web panel and desktop target when they are affected:
 
 ```bash
-cd web/control-panel && npm run i18n:check && npm run build
+(cd web/control-panel && npm test && npm run i18n:check && npm run build)
 cmake --build --preset macos-debug
 # MSYS2 UCRT64 on Windows
 cmake --build --preset windows-ucrt64-debug
@@ -606,7 +629,7 @@ ctest --preset windows-ucrt64-debug
 PlatformIO may be available as `~/.platformio/penv/bin/pio` when it is not on
 the shell `PATH`.
 
-Run deterministic release-package tests with:
+See [the full test sequence](../BUILD.md#automated-checks-on-macos) for isolated simulator, visual and host tests. Run package tests alone with:
 
 ```bash
 python3 -m unittest tests/test_release_package.py

@@ -14,4 +14,7 @@ int main()
     assert(assetBootAction(P::PendingBoot, true, false) == A::Activate);
     assert(assetBootAction(P::Committed, false, true) == A::Finalize);
     assert(assetBootAction(P::RolledBack, false, false) == A::Discard);
+    // A standalone refresh has no previous firmware slot to trigger rollback.
+    assert(assetBootAction(P::RollingBack, true, true) == A::Restore);
+    assert(assetBootAction(P::RollingBack, true, false) == A::Restore);
 }

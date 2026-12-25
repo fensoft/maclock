@@ -1,0 +1,45 @@
+# Updating and recovering Maclock
+
+**Before the first paired OTA on older firmware**, install the recovery-aware
+firmware alone on the supported dual-slot layout, boot it and verify it before
+installing any release that also changes assets. Read [OTA migration](OTA-BRIDGE.md).
+The old application cannot reverse an asset transaction it does not understand.
+Do not repartition or erase NVS as a recovery shortcut.
+
+## Choose the operation
+
+| Operation | What changes | Credentials | Restart and recovery |
+|---|---|---|---|
+| USB firmware only, same layout | Application and build-supplied boot metadata; no filesystem image | Retained without erase | Restart; keep a known-good firmware copy. Do not rely on OTA rollback for a USB flash. |
+| USB filesystem upload | Replaces the entire shared LittleFS volume, including disks, ROM, sounds, photos and projects | Separate NVS normally retained | Back up first. Restart and restore user files. No filesystem rollback. |
+| Full OTA | Stages verified changes, writes inactive application slot and activates matching assets on boot | Retained | Restart. The new image must pass local health checks. Previous files are retained until confirmation on bridge-aware versions. |
+| Refresh Assets | Stages missing/changed release files only. Does not install firmware or sweep unrelated paths. | Retained | Restart to apply. An unsuccessful download needs a retry; an interrupted activation replays locally. |
+| Manual firmware upload | Writes the inactive application slot, not LittleFS | Retained | Use a trusted Maclock image for this board and partition layout. Restart after validation; a bad upload can be retried. |
+| Configuration restore | Applies settings, calibration and included media. Matching paths are replaced; absent files are kept. | Passwords not imported; a different SSID may require setup | Wi-Fi can reconnect. A failed restore rolls back; restart to retry incomplete rollback. |
+| Simulator reset | Deletes the selected simulator profile's preferences, EEPROM and writable overlay, not hardware or repository data | Profile credentials lost | Copy the profile first. Prefer a separate empty state directory for diagnosis. |
+| Full flash erase / factory reprovisioning | Erases settings, calibration, boot metadata and all files | Lost | Last resort only. Requires complete reinstallation and separate backups. Not a normal update. |
+
+## If something goes wrong
+
+1. Keep power stable. Note the running version, message and free space.
+   Check **System → Tools → Diagnostics** and serial output at 115200 baud.
+2. While the clock is reachable, use [local maintenance access](local-access.md)
+   to export a ZIP. Keep the ZIP private. Make independent copies of irreplaceable
+   disk images and edited projects. Check the ZIP's CRC and contents off-device.
+3. For an absent project, check its selection, JSON and local images. Use
+   **Refresh Assets** for missing built-ins. An edited file is deliberately
+   preserved, not repaired: export it before choosing to replace it.
+4. After a power cut, restart once and allow local recovery to finish before
+   editing files. An incomplete download is discarded, not resumed against a
+   different release. Retry explicitly. If a standalone refresh cannot activate
+   a verified file, Maclock records the rollback direction and restores the
+   previous files. A second interruption continues that rollback. Do not
+   remove hidden transaction files.
+5. If the mount or rollback still fails, stop writing to the volume. Preserve
+   flash before repair. Do not format, upload a filesystem or reset the profile
+   in an attempt to rescue its only copy of user data.
+
+For testing use a spare board or isolated simulator profile, never a personal
+disk. Verify the running and asset versions, one alarm, the selected face,
+touch/rotary input and disk contents after recovery. Physical power cuts,
+bootloader rollback, display colors and audio require hardware verification.
