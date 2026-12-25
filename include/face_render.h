@@ -5,6 +5,144 @@
 
 namespace face_render
 {
+enum class Key : uint8_t
+{
+    Unknown,
+    Time,
+    TimeMin,
+    TimeSeconds,
+    Minute,
+    MinuteTens,
+    MinuteOnes,
+    Second,
+    SecondTens,
+    SecondOnes,
+    Hour,
+    HourTens,
+    HourOnes,
+    Meridiem,
+    Date,
+    Newline,
+    City,
+    Weather,
+    WeatherAsset,
+    WeekdayShort,
+    InternalTemp,
+    ExternalTemp,
+    TemperatureUnit,
+    ExternalMin,
+    ExternalMax,
+};
+
+// Localized templates use '{' followed by one nonzero opcode. The encoding
+// never grows, so it fits the existing per-layer buffers, including UTF-8.
+inline bool compile(char *source)
+{
+    static const char *const names[] = {
+        "time",
+        "time_min",
+        "time_seconds",
+        "minute",
+        "minute_tens",
+        "minute_ones",
+        "second",
+        "second_tens",
+        "second_ones",
+        "hour",
+        "hour_tens",
+        "hour_ones",
+        "meridiem",
+        "date",
+        "newline",
+        "city",
+        "weather",
+        "weather_asset",
+        "weekday_short",
+        "internal_temp",
+        "external_temp",
+        "temperature_unit",
+        "external_min",
+        "external_max",
+    };
+    char *out = source;
+    while (*source)
+    {
+        if (*source != '{')
+        {
+            *out++ = *source++;
+            continue;
+        }
+        char *end = strchr(++source, '}');
+        if (!end)
+            return false;
+        *end = 0;
+        for (size_t i = 0; i < sizeof(names) / sizeof(*names); ++i)
+        {
+            if (!strcmp(source, names[i]))
+            {
+                *out++ = '{';
+                *out++ = static_cast<char>(i + 1);
+                break;
+            }
+        }
+        source = end + 1;
+    }
+    *out = 0;
+    return true;
+}
+
+enum Flag : uint8_t
+{
+    Rtc = 1, Weather = 2, Wifi = 4, Timer = 8, Alarm = 16, Seconds = 32, Floppy = 64
+};
+
+struct Condition
+{
+    uint8_t required, forbidden;
+
+    bool matches(uint8_t flags) const
+    {
+        return (flags & required) == required && !(flags & forbidden);
+    }
+};
+
+inline Condition condition(const char *expression)
+{
+    static const char *const names[] = {
+        "rtc_available", "weather_available", "wifi_available", "timer_active",
+        "alarm_active", "show_time_seconds", "floppy_inserted"
+    };
+    Condition result = {};
+    while (expression && *expression)
+    {
+        const char *next = strstr(expression, " and ");
+        const size_t size = next ? static_cast<size_t>(next - expression) : strlen(expression);
+        char term[64] = {};
+        if (size >= sizeof(term))
+            return {Rtc, Rtc};
+        memcpy(term, expression, size);
+        bool expected = term[0] != '!';
+        char *name = term + (expected ? 0 : 1);
+        if (char *suffix = strchr(name, ' '))
+        {
+            if (!strcmp(suffix, " == false") || !strcmp(suffix, " != true"))
+                expected = !expected;
+            else if (strcmp(suffix, " == true") && strcmp(suffix, " != false"))
+                return {Rtc, Rtc};
+            *suffix = 0;
+        }
+        uint8_t flag = 0;
+        for (size_t i = 0; i < sizeof(names) / sizeof(*names); ++i)
+            if (!strcmp(name, names[i]))
+                flag = 1U << i;
+        if (!flag)
+            return {Rtc, Rtc};
+        (expected ? result.required : result.forbidden) |= flag;
+        expression = next ? next + 5 : nullptr;
+    }
+    return result;
+}
+
 template <typename T>
 bool changed(T &previous, T next)
 {

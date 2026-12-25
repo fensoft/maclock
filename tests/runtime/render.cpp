@@ -27,4 +27,16 @@ int main()
     assert(!face_render::holdPhoto(15, 23, 55));
     assert(face_render::holdPhoto(16, 0xfffffff0u, 32));
     assert(!face_render::holdPhoto(16, 32, 32));
+    char source[] = "A{hour}:{minute}{unknown}";
+    assert(face_render::compile(source));
+    assert(source[0] == 'A' && source[1] == '{' && source[3] == ':');
+    assert(source[2] == static_cast<char>(face_render::Key::Hour));
+    assert(source[5] == static_cast<char>(face_render::Key::Minute));
+    assert(source[6] == 0);
+    char broken[] = "{minute";
+    assert(!face_render::compile(broken));
+    auto condition = face_render::condition("!wifi_available and timer_active != false");
+    assert(condition.matches(face_render::Timer));
+    assert(!condition.matches(face_render::Timer | face_render::Wifi));
+    assert(!face_render::condition("!unknown").matches(0));
 }

@@ -575,8 +575,7 @@ static void custom_widget_set_text(
 
 static bool custom_face_expand(
     const char *source, const ClockRenderSnapshot &snapshot,
-    JsonObjectConst translations, char *destination,
-    size_t destination_size)
+    char *destination, size_t destination_size)
 {
     if (!source || !destination || !destination_size)
         return false;
@@ -598,77 +597,56 @@ static bool custom_face_expand(
             destination[length++] = *value++;
             continue;
         }
-        const char *end = strchr(value, '}');
-        if (!end)
-            return false;
-        const size_t key_length = static_cast<size_t>(end - value - 1);
+        const auto key = static_cast<face_render::Key>(value[1]);
         const char *replacement = nullptr;
         char buffer[32] = {};
-        if (key_length == 4 && !strncmp(value + 1, "time", 4))
+        if (key == face_render::Key::Time)
             replacement = time;
-        else if (key_length == 8 && !strncmp(value + 1, "time_min", 8))
+        else if (key == face_render::Key::TimeMin)
         {
             format_configured_time(now, buffer, sizeof(buffer));
             replacement = buffer;
         }
-        else if (key_length == 12 && !strncmp(value + 1, "time_seconds", 12))
+        else if (key == face_render::Key::TimeSeconds)
         {
             snprintf(buffer, sizeof(buffer), "%02u:%02u:%02u", hour, now.minute(), now.second());
             replacement = buffer;
         }
-        else if (key_length == 6 && !strncmp(value + 1, "minute", 6))
+        else if (key == face_render::Key::Minute)
         {
             snprintf(buffer, sizeof(buffer), "%02u", now.minute()); replacement = buffer;
         }
-        else if (key_length == 11 && !strncmp(value + 1, "minute_tens", 11))
+        else if (key == face_render::Key::MinuteTens)
         { snprintf(buffer, sizeof(buffer), "%02u", now.minute()); buffer[1] = '\0'; replacement = buffer; }
-        else if (key_length == 11 && !strncmp(value + 1, "minute_ones", 11))
+        else if (key == face_render::Key::MinuteOnes)
         { snprintf(buffer, sizeof(buffer), "%02u", now.minute()); buffer[0] = buffer[1]; buffer[1] = '\0'; replacement = buffer; }
-        else if (key_length == 6 && !strncmp(value + 1, "second", 6))
+        else if (key == face_render::Key::Second)
         {
             snprintf(buffer, sizeof(buffer), "%02u", now.second()); replacement = buffer;
         }
-        else if (key_length == 11 && !strncmp(value + 1, "second_tens", 11))
+        else if (key == face_render::Key::SecondTens)
         { snprintf(buffer, sizeof(buffer), "%02u", now.second()); buffer[1] = '\0'; replacement = buffer; }
-        else if (key_length == 11 && !strncmp(value + 1, "second_ones", 11))
+        else if (key == face_render::Key::SecondOnes)
         { snprintf(buffer, sizeof(buffer), "%02u", now.second()); buffer[0] = buffer[1]; buffer[1] = '\0'; replacement = buffer; }
-        else if (key_length == 4 && !strncmp(value + 1, "hour", 4))
+        else if (key == face_render::Key::Hour)
         {
             snprintf(buffer, sizeof(buffer), "%02u", hour); replacement = buffer;
         }
-        else if (key_length == 9 && !strncmp(value + 1, "hour_tens", 9))
+        else if (key == face_render::Key::HourTens)
         { snprintf(buffer, sizeof(buffer), "%02u", hour); buffer[1] = '\0'; replacement = buffer; }
-        else if (key_length == 9 && !strncmp(value + 1, "hour_ones", 9))
+        else if (key == face_render::Key::HourOnes)
         { snprintf(buffer, sizeof(buffer), "%02u", hour); buffer[0] = buffer[1]; buffer[1] = '\0'; replacement = buffer; }
-        else if (key_length == 8 && !strncmp(value + 1, "meridiem", 8))
+        else if (key == face_render::Key::Meridiem)
             replacement = configured_meridiem(now.hour());
-        else if (key_length == 4 && !strncmp(value + 1, "date", 4))
+        else if (key == face_render::Key::Date)
         {
             format_display_date(now, buffer, sizeof(buffer)); replacement = buffer;
         }
-        else if (key_length == 7 && !strncmp(value + 1, "newline", 7))
+        else if (key == face_render::Key::Newline)
             replacement = "\n";
-        else if (key_length > 3 && !strncmp(value + 1, "tr.", 3))
-        {
-            char key[48] = {};
-            if (key_length - 3 >= sizeof(key))
-                return false;
-            memcpy(key, value + 4, key_length - 3);
-            JsonObjectConst translated = translations[key];
-            const char *language = "en";
-            switch (app_settings.language)
-            {
-            case UI_LANGUAGE_FRENCH: language = "fr"; break;
-            case UI_LANGUAGE_SPANISH: language = "es"; break;
-            case UI_LANGUAGE_GERMAN: language = "de"; break;
-            case UI_LANGUAGE_ITALIAN: language = "it"; break;
-            default: break;
-            }
-            replacement = translated[language] | translated["en"] | "";
-        }
-        else if (key_length == 4 && !strncmp(value + 1, "city", 4))
+        else if (key == face_render::Key::City)
             replacement = snapshot.online.city;
-        else if (key_length == 7 && !strncmp(value + 1, "weather", 7))
+        else if (key == face_render::Key::Weather)
         {
             if (snapshot.online.forecast_valid)
             {
@@ -686,7 +664,7 @@ static bool custom_face_expand(
             }
             else replacement = "--";
         }
-        else if (key_length == 13 && !strncmp(value + 1, "weather_asset", 13))
+        else if (key == face_render::Key::WeatherAsset)
         {
             if (snapshot.online.forecast_valid)
             {
@@ -701,27 +679,27 @@ static bool custom_face_expand(
                     snapshot.sensor.condition == WeatherCondition::Rainy ? "rainy" : "cloudy";
             }
         }
-        else if (key_length == 13 && !strncmp(value + 1, "weekday_short", 13))
+        else if (key == face_render::Key::WeekdayShort)
         {
             static const char *const weekdays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
             replacement = tr(weekdays[now.dayOfTheWeek() % 7]);
         }
-        else if (key_length == 13 && !strncmp(value + 1, "internal_temp", 13))
+        else if (key == face_render::Key::InternalTemp)
         {
             snprintf(buffer, sizeof(buffer), "%.1f", snapshot.sensor.valid ? snapshot.sensor.temperature : 0.0f); replacement = buffer;
         }
-        else if (key_length == 13 && !strncmp(value + 1, "external_temp", 13))
+        else if (key == face_render::Key::ExternalTemp)
         {
             snprintf(buffer, sizeof(buffer), "%.1f", snapshot.online.current_temperature); replacement = buffer;
         }
-        else if (key_length == 16 && !strncmp(value + 1, "temperature_unit", 16))
+        else if (key == face_render::Key::TemperatureUnit)
             replacement = g_temperature_unit == UI_TEMPERATURE_FAHRENHEIT
                 ? "\xC2\xB0" "F" : "\xC2\xB0" "C";
-        else if (key_length == 12 && !strncmp(value + 1, "external_min", 12))
+        else if (key == face_render::Key::ExternalMin)
         {
             snprintf(buffer, sizeof(buffer), "%.0f", snapshot.online.minimum_temperature); replacement = buffer;
         }
-        else if (key_length == 12 && !strncmp(value + 1, "external_max", 12))
+        else if (key == face_render::Key::ExternalMax)
         {
             snprintf(buffer, sizeof(buffer), "%.0f", snapshot.online.maximum_temperature); replacement = buffer;
         }
@@ -732,60 +710,30 @@ static bool custom_face_expand(
             return false;
         memcpy(destination + length, replacement, replacement_length);
         length += replacement_length;
-        value = end + 1;
+        value += 2;
     }
     destination[length] = '\0';
     return !*value;
 }
 
 static bool custom_face_visible(
-    const char *expression, const ClockRenderSnapshot &snapshot)
+    face_render::Condition condition, const ClockRenderSnapshot &snapshot)
 {
-    if (!expression || !expression[0])
-        return true;
-    const char *and_separator = strstr(expression, " and ");
-    if (and_separator)
-    {
-        char left[32] = {};
-        const size_t left_length = and_separator - expression;
-        if (left_length >= sizeof(left)) return false;
-        memcpy(left, expression, left_length);
-        return custom_face_visible(left, snapshot) &&
-            custom_face_visible(and_separator + 5, snapshot);
-    }
-    const bool negate = expression[0] == '!';
-    const char *name = expression + (negate ? 1 : 0);
-    const char *comparison = strstr(name, " == ");
-    const char *inequality = strstr(name, " != ");
-    char key[32] = {};
-    bool expected = true;
-    if (comparison || inequality)
-    {
-        const char *operator_start = comparison ? comparison : inequality;
-        const size_t key_length = operator_start - name;
-        const char *value = operator_start + 4;
-        if (!key_length || key_length >= sizeof(key) ||
-            (strcmp(value, "true") && strcmp(value, "false")))
-            return false;
-        memcpy(key, name, key_length);
-        name = key;
-        expected = !strcmp(value, "true");
-    }
-    bool value = false;
-    if (!strcmp(name, "rtc_available")) value = true;
-    else if (!strcmp(name, "weather_available"))
-        value = snapshot.sensor.valid || snapshot.online.forecast_valid;
-    else if (!strcmp(name, "wifi_available")) value = snapshot.online.connected;
-    else if (!strcmp(name, "timer_active")) value = snapshot.timer_active;
-    else if (!strcmp(name, "alarm_active")) value = snapshot.alarm_indicator;
-    else if (!strcmp(name, "show_time_seconds"))
-        value = g_time_format.show_seconds;
-    else if (!strcmp(name, "floppy_inserted"))
-        value = digitalRead(GPIO_FLOPPY) == LOW;
-    else return false;
-    if (comparison) value = value == expected;
-    else if (inequality) value = value != expected;
-    return negate ? !value : value;
+    using namespace face_render;
+    uint8_t flags = Rtc;
+    if (snapshot.sensor.valid || snapshot.online.forecast_valid) flags |= Weather;
+    if (snapshot.online.connected) flags |= Wifi;
+    if (snapshot.timer_active) flags |= Timer;
+    if (snapshot.alarm_indicator) flags |= Alarm;
+    if (g_time_format.show_seconds) flags |= Seconds;
+    if (((condition.required | condition.forbidden) & Floppy) &&
+        digitalRead(GPIO_FLOPPY) == LOW) flags |= Floppy;
+    return condition.matches(flags);
+}
+
+static bool custom_face_visible(const char *expression, const ClockRenderSnapshot &snapshot)
+{
+    return custom_face_visible(face_render::condition(expression), snapshot);
 }
 
 static void update_custom_line(
@@ -793,13 +741,13 @@ static void update_custom_line(
 {
     const DateTime &now = snapshot.current;
     const float precise_second = custom_precise_second(snapshot);
-    float value = strtof(line.angle_template, nullptr);
-    if (!strcmp(line.angle_template, "{hour}"))
+    float value = line.fixed_angle;
+    if (line.hand == face_render::Key::Hour)
         value = (now.hour() % 12) + now.minute() / 60.0f +
             precise_second / 3600.0f;
-    else if (!strcmp(line.angle_template, "{minute}"))
+    else if (line.hand == face_render::Key::Minute)
         value = now.minute() + precise_second / 60.0f;
-    else if (!strcmp(line.angle_template, "{second}"))
+    else if (line.hand == face_render::Key::Second)
         value = precise_second;
     if (line.rotation == INT32_MIN)
     {
@@ -919,9 +867,10 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         lv_obj_remove_style_all(object);
                         custom_line_points[object_index][0] = {0, 0};
                         char angle[48];
-                        if (!custom_face_expand(
-                                item["angle"] | "", snapshot, translations,
-                                angle, sizeof(angle)))
+                        char program[64];
+                        if (!custom_face_localize_template(item["angle"] | "", translations,
+                                program, sizeof(program)) || !face_render::compile(program) ||
+                            !custom_face_expand(program, snapshot, angle, sizeof(angle)))
                         { valid = false; break; }
                         float value = strtof(angle, nullptr);
                         const float maximum = item["max"].as<float>();
@@ -977,8 +926,11 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                             line.maximum = maximum;
                             if (!strcmp(angle_template, "{second}"))
                                 custom_seconds_hand = true;
-                            strlcpy(line.angle_template, angle_template,
-                                sizeof(line.angle_template));
+                            line.hand = !strcmp(angle_template, "{second}") ? face_render::Key::Second :
+                                !strcmp(angle_template, "{minute}") ? face_render::Key::Minute :
+                                !strcmp(angle_template, "{hour}") ? face_render::Key::Hour :
+                                face_render::Key::Unknown;
+                            line.fixed_angle = strtof(angle_template, nullptr);
                             update_custom_line(line, snapshot);
                         }
                     }
@@ -1001,8 +953,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         dynamic_text.align = !strcmp(align, "right")
                             ? LV_TEXT_ALIGN_RIGHT : !strcmp(align, "center")
                             ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_LEFT;
-                        strlcpy(dynamic_text.visible_if, visible_if,
-                            sizeof(dynamic_text.visible_if));
+                        dynamic_text.visible_if = face_render::condition(visible_if);
                         const JsonArrayConst random = item["random"];
                         const char *template_text = item["template"] | "";
                         if (!random.isNull() && random.size())
@@ -1025,8 +976,9 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                              strstr(dynamic_text.template_text, "{time_min}") ||
                              strstr(dynamic_text.template_text, "{time_seconds}"));
                         char text[192];
-                        if (!custom_face_expand(dynamic_text.template_text,
-                                snapshot, {}, text, sizeof(text)) ||
+                        if (!face_render::compile(dynamic_text.template_text) ||
+                            !custom_face_expand(dynamic_text.template_text,
+                                snapshot, text, sizeof(text)) ||
                             !render_custom_text(custom_face, dynamic_text,
                                 text, snapshot))
                         { valid = false; break; }
@@ -1041,7 +993,8 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                                 sizeof(image_template)))
                         { valid = false; break; }
                         char asset[128];
-                        if (!custom_face_expand(image_template, snapshot, {},
+                        if (!face_render::compile(image_template) ||
+                            !custom_face_expand(image_template, snapshot,
                                 asset, sizeof(asset)) || !asset[0] || strchr(asset, '/'))
                         { valid = false; break; }
                         auto &path = custom_image_paths[object_index];
@@ -1110,7 +1063,8 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                             ? LV_TEXT_ALIGN_LEFT : !strcmp(alignment, "right")
                             ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_CENTER;
                         char text[64];
-                        if (!custom_face_expand(widget.template_text, snapshot, translations, text, sizeof(text)))
+                        if (!face_render::compile(widget.template_text) ||
+                            !custom_face_expand(widget.template_text, snapshot, text, sizeof(text)))
                         { valid = false; break; }
                         custom_widget_set_text(widget, text, true);
                         object = widget.root;
@@ -1165,8 +1119,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         CustomFaceVisibility &visibility =
                             custom_visibility[custom_visibility_count++];
                         visibility.object = object;
-                        strlcpy(visibility.expression, visible_if,
-                            sizeof(visibility.expression));
+                        visibility.expression = face_render::condition(visible_if);
                         if (visible)
                             lv_obj_clear_flag(object, LV_OBJ_FLAG_HIDDEN);
                         else
@@ -1229,7 +1182,7 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
     {
         CustomFaceDynamicText &text_state = custom_texts[i];
         char text[192];
-        if (custom_face_expand(text_state.template_text, snapshot, {},
+        if (custom_face_expand(text_state.template_text, snapshot,
                 text, sizeof(text)))
             render_custom_text(custom_face, text_state, text, snapshot);
         const bool visible = custom_face_visible(text_state.visible_if, snapshot);
@@ -1243,7 +1196,7 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
     {
         CustomFaceDynamicImage &image = custom_images[i];
         char asset[128];
-        if (!custom_face_expand(image.template_text, snapshot, {},
+        if (!custom_face_expand(image.template_text, snapshot,
                 asset, sizeof(asset)) || !asset[0] || strchr(asset, '/'))
             continue;
         char path[sizeof(custom_image_paths[0])];
@@ -1284,7 +1237,7 @@ void ClockView::refreshCustomFaceWidgets(
             continue;
         }
         char text[64];
-        if (custom_face_expand(widget.template_text, snapshot, {}, text, sizeof(text)))
+        if (custom_face_expand(widget.template_text, snapshot, text, sizeof(text)))
             custom_widget_set_text(widget, text, false);
     }
 }

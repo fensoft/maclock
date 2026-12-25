@@ -409,7 +409,8 @@ struct CustomFaceDynamicLine
 {
     lv_obj_t *object = nullptr;
     lv_point_precise_t points[2] = {};
-    char angle_template[32] = {};
+    face_render::Key hand = face_render::Key::Unknown;
+    float fixed_angle = 0;
     int32_t rotation = INT32_MIN;
     float maximum = 0.0f;
     int16_t x = 0;
@@ -423,7 +424,7 @@ struct CustomFaceDynamicText
     const lv_font_t *font = nullptr;
     lv_color_t stroke = {};
     char template_text[192] = {};
-    char visible_if[64] = {};
+    face_render::Condition visible_if = {};
     int16_t x = 0;
     int16_t y = 0;
     int16_t width = 0;
@@ -442,7 +443,7 @@ struct CustomFaceDynamicImage
 struct CustomFaceVisibility
 {
     lv_obj_t *object = nullptr;
-    char expression[64] = {};
+    face_render::Condition expression = {};
 };
 
 struct ClockRenderSnapshot
