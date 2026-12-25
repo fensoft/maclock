@@ -67,4 +67,16 @@ int main()
     assert(display.log.back() == "next");
     update_display(state, true, 3701000);
     assert(!state.has_current && !state.has_pending);
+
+    assert(beacon("old", 20));
+    update_display(state, true, 4000000);
+    assert(beacon("pending", 1));
+    clear_messages(state);
+    const auto count = display.log.size();
+    assert(display.log.back() == "hide");
+    clear_messages(state);
+    update_display(state, true, 4001000);
+    assert(display.log.size() == count && !strcmp(state.snapshot.display_state, "idle"));
+    assert(!state.snapshot.current_id[0] && !state.snapshot.pending_id[0]);
+    assert(!state.snapshot.last_id[0] && !state.last_completed_id[0]);
 }

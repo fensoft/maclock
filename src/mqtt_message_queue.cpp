@@ -172,6 +172,18 @@ void finish_current(MqttService::State &state, const char *result)
     refresh_snapshot(state);
 }
 
+void clear_messages(MqttService::State &state)
+{
+    if (state.current_visible && state.events)
+        state.events->hideMqttMessage();
+    state.has_current = state.has_pending = state.current_visible = false;
+    state.current = {};
+    state.pending = {};
+    state.beacon_shown_ms = state.beacon_remaining_ms = 0;
+    state.last_completed_id[0] = 0;
+    set_last(state, "", "");
+}
+
 void update_display(MqttService::State &state, bool display_allowed, uint32_t now_ms)
 {
     if (state.current_visible && state.current.kind == MqttMessageKind::Beacon)

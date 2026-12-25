@@ -73,5 +73,6 @@ void queue_message(
 void finish_current(MqttService::State &state, const char *result);
 void promote_pending(MqttService::State &state);
 
+void clear_messages(MqttService::State &state);
 void update_display(MqttService::State &state, bool display_allowed, uint32_t now_ms);
 } // namespace mqtt_detail

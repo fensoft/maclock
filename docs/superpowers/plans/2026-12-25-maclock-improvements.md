@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 58/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 60/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**13 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**11 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -45,7 +45,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 | [B. Correct visible behavior](#area-b) | [08 — Fix Continuous Seconds persistence](#task-08) **1/2**<br>[09 — Repair editor duplication](#task-09) **2/2**<br>[10 — Prevent lost autosaves](#task-10) **3/3**<br>[11 — Define and enforce alarm delivery](#task-11) **0/3** |
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **2/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
-| [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **2/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **1/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **1/3** |
+| [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **2/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **1/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **3/3** |
 | [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **1/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
 | [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **2/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **3/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
 
@@ -351,8 +351,8 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 ### 24 · P2 — Make MQTT delivery semantics testable
 
 - [x] Map [`src/mqtt_transport.cpp:13`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/mqtt_transport.cpp#L13)'s single inbound slot to [`src/mqtt_message_queue.cpp`](../../../src/mqtt_message_queue.cpp)'s one-current/one-pending policy and [`src/mqtt_service.cpp:295–370`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/mqtt_service.cpp#L295-L370). Verify whether each supported client can deliver multiple callbacks per loop. Do not assume message loss without measuring it.
-- [ ] **Partial: Timeout limits, preemption, uptime rollover and corrected-ID tests pass. Verify retained commands across broker reconnect.** — Test duplicate IDs, superseded pending messages, reconnect, retained commands, beacon timeout 1/3600 and outside bounds, alarm preemption and resumed remaining time. If callbacks overwrite unprocessed data, use a small bounded FIFO with an explicit overflow result.
-- [ ] **Partial: Discovery is checked against a fixture; cross-check real broker availability and Home Assistant examples.** — Validate discovery and availability in [`src/mqtt_home_assistant.cpp`](../../../src/mqtt_home_assistant.cpp) against [`example/homeassistant/`](../../../example/homeassistant/). Keep entity IDs stable, document local broker assumptions, distinguish sample settings from deployment guidance and ensure disabled MQTT never delays the clock.
+- [x] **The queue and isolated broker tests cover duplicate and superseded IDs, retained replay, timeout bounds and alarm interruption across rollover.** — Test duplicate IDs, superseded pending messages, reconnect, retained commands, beacon timeout 1/3600 and outside bounds, alarm preemption and resumed remaining time. If callbacks overwrite unprocessed data, use a small bounded FIFO with an explicit overflow result.
+- [x] **The repository Mosquitto example passed the loopback integration test: 18 stable entity IDs, retained availability, reconnect, broker last will and cleanup on disable.** — Validate discovery and availability in [`src/mqtt_home_assistant.cpp`](../../../src/mqtt_home_assistant.cpp) against [`example/homeassistant/`](../../../example/homeassistant/). Keep entity IDs stable, document local broker assumptions, distinguish sample settings from deployment guidance and ensure disabled MQTT never delays the clock.
 
 [↑ Contents](#contents)
 

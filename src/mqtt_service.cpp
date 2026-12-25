@@ -149,11 +149,10 @@ bool MqttService::configure(
 
     const bool endpoint_changed =
         strcmp(settings.host, state_->settings.host) ||
-        settings.port != state_->settings.port;
-    if (!settings.enabled || endpoint_changed)
-        stop(true);
-    else
-        stop(false);
+        settings.port != state_->settings.port ||
+        strcmp(settings.username, state_->settings.username);
+    const bool reset_session = !settings.enabled || endpoint_changed;
+    stop(reset_session);
 
     auto &store = *state_->preferences;
     if (ChangedPreferences(store).putBool("mqtt_on", settings.enabled) != 1 ||
@@ -162,6 +161,10 @@ bool MqttService::configure(
         !savePreferenceText(store, "mqtt_user", settings.username))
         return false;
     state_->settings = settings;
+    // Keep an in-progress notification across a transport reconnect only.
+    // Never carry an old broker's messages into a different session.
+    if (reset_session)
+        clear_messages(*state_);
     if (clear_password)
     {
         state_->password[0] = '\0';
@@ -324,12 +327,16 @@ void MqttService::stop(bool remove_discovery)
                 "homeassistant/device/%s/config",
                 state_->snapshot.device_id);
             state_->client.publish(discovery_topic, "", true, 1);
+            char status_topic[80];
+            build_topic(status_topic, sizeof(status_topic), *state_, "status");
+            state_->client.publish(status_topic, "", true, 1);
         }
         state_->client.publish(availability, "offline", true, 1);
     }
     if (state_->connected || state_->connecting)
         state_->client.disconnect();
     state_->inbox.clear();
+    state_->discovery_due_ms = 0;
     state_->connected = false;
     state_->connecting = false;
     state_->snapshot.connected = false;
