@@ -42,8 +42,7 @@ bool UpdateService::beginManualFirmware(const char *filename)
     return false;
 #else
     portENTER_CRITICAL(&state_->mux);
-    const auto generation = state_->admission.reserve(
-        state_->snapshot.busy, state_->snapshot.reboot_required);
+    const auto generation = state_->admission.reserve(*state_);
     if (!generation)
     {
         portEXIT_CRITICAL(&state_->mux);

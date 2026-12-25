@@ -30,6 +30,7 @@ struct UpdateService
             char message[160] = {};
         } snapshot;
         UpdateAdmission admission;
+        bool recovery_ok = true, pending_verify = false;
         uint32_t manual_generation = 0;
         bool manual_upload = false, manual_update_started = false;
         size_t manual_written = 0, manual_prefix_length = 0;
@@ -172,6 +173,12 @@ static void test_http_commit()
 int main()
 {
     test_http_commit();
+    UpdateService blocked;
+    blocked.state.pending_verify = true;
+    assert(!blocked.beginManualFirmware("test.bin"));
+    blocked.state.pending_verify = false;
+    blocked.state.recovery_ok = false;
+    assert(!blocked.beginManualFirmware("test.bin"));
     for (size_t length : {size_t(0), size_t(1), kFirmwarePrefixSize - 1, kFirmwarePrefixSize})
     {
         UpdateService service;

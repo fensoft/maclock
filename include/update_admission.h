@@ -6,9 +6,17 @@
 struct UpdateAdmission
 {
     uint32_t sequence = 0, owner = 0;
-    uint32_t reserve(bool busy, bool reboot)
+    template<class State>
+    bool available(const State &state) const
     {
-        if (owner || busy || reboot) return 0;
+        return !owner && state.recovery_ok && !state.pending_verify &&
+               !state.snapshot.busy && !state.snapshot.reboot_required;
+    }
+
+    template<class State>
+    uint32_t reserve(const State &state, bool blocked = false)
+    {
+        if (blocked || !available(state)) return 0;
         if (++sequence == 0) ++sequence;
         return owner = sequence;
     }

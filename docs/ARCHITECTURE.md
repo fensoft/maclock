@@ -272,6 +272,14 @@ validation. It checks GitHub only after station Wi-Fi connects. Its immutable
 snapshot is consumed by both `MaclockApp` and `ControlPanelService`; neither
 the update worker nor HTTP callbacks touch LVGL.
 
+`src/update_worker.cpp` compiles independently and owns worker scheduling,
+request admission and prompts. Checks, installs, refreshes and manual uploads
+share one generation gate. Failed recovery, pending boot verification and a
+required restart all block new writers. The worker reserves its generation
+before task creation and releases it after publishing its result. The host
+lifecycle test drives the same scheduler with deferred, failed and immediate
+task creation, without opening a network connection or writing flash.
+
 Release assets are a deterministic ZIP32 archive generated only from tracked
 `data/` files. `scripts/package_release.py` rejects tracked
 `data/downloaded` files, symlinks, traversal paths, ZIP64, encryption, and data
