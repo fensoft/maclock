@@ -27,13 +27,11 @@ uint8_t FT6336::reset() {
   delay(20);
   digitalWrite(pinRst, 1);
   delay(500);
-  readBlockData(&tmp[0], FT6336_ID_G_FOCALTECH_ID, 1);
-  if(tmp[0] != 0x11)
+  if(!readBlockData(tmp, FT6336_ID_G_FOCALTECH_ID, 1) || tmp[0] != 0x11)
   {
     return 1;
   }
-  readBlockData(tmp, FT6336_ID_G_CIPHER_MID, 2);
-  if(tmp[0] != 0x26)
+  if(!readBlockData(tmp, FT6336_ID_G_CIPHER_MID, 2) || tmp[0] != 0x26)
   {
     return 1;
   }
@@ -41,8 +39,7 @@ uint8_t FT6336::reset() {
   {
     return 1;
   }
-  readBlockData(&tmp[0], FT6336_ID_G_CIPHER_HIGH, 1);
-  if(tmp[0] != 0x64)
+  if(!readBlockData(tmp, FT6336_ID_G_CIPHER_HIGH, 1) || tmp[0] != 0x64)
   {
     return 1;
   }
@@ -53,17 +50,26 @@ void FT6336::setRotation(uint8_t rot) {
   rotation = rot;
 }
 
-void FT6336::read(void) {
-  uint8_t data[4];
-  uint8_t pointInfo = readByteData(FT6336_TD_STATUS);
-  touches = pointInfo;
-  isTouched = (touches > 0 && touches < 3);
-  if (isTouched) {
-    for (uint8_t i=0; i<touches; i++) {
-      readBlockData(data, FT6336_TOUCH_1 + i * 6, 4);
-      points[i] = readPoint(data);
-    }
+bool FT6336::read(void) {
+  uint8_t count;
+  if (!readBlockData(&count, FT6336_TD_STATUS, 1) || count > 2)
+    return false;
+  TP_Point sample[2];
+  for (uint8_t i = 0; i < count; ++i) {
+    uint8_t data[4];
+    if (!readBlockData(data, FT6336_TOUCH_1 + i * 6, 4))
+      return false;
+    const uint16_t x = ((data[0] & 15) << 8) | data[1];
+    const uint16_t y = ((data[2] & 15) << 8) | data[3];
+    if (x > width || y > height || (data[0] >> 6) == 1)
+      return false;
+    sample[i] = readPoint(data);
   }
+  for (uint8_t i = 0; i < count; ++i)
+    points[i] = sample[i];
+  touches = count;
+  isTouched = count != 0;
+  return true;
 }
 TP_Point FT6336::readPoint(uint8_t *data) {
   uint16_t temp;
@@ -101,16 +107,6 @@ void FT6336::writeByteData(uint16_t reg, uint8_t val) {
   Wire.write(val);
   Wire.endTransmission();
 }
-uint8_t FT6336::readByteData(uint16_t reg) {
-  uint8_t x;
-  Wire.beginTransmission(addr);
- // Wire.write(highByte(reg));
-  Wire.write(lowByte(reg));
-  Wire.endTransmission();
-  Wire.requestFrom(addr, (uint8_t)1);
-  x = Wire.read();
-  return x;
-}
 void FT6336::writeBlockData(uint16_t reg, uint8_t *val, uint8_t size) {
   Wire.beginTransmission(addr);
 //  Wire.write(highByte(reg));
@@ -121,15 +117,19 @@ void FT6336::writeBlockData(uint16_t reg, uint8_t *val, uint8_t size) {
   }
   Wire.endTransmission();
 }
-void FT6336::readBlockData(uint8_t *buf, uint16_t reg, uint8_t size) {
+bool FT6336::readBlockData(uint8_t *buf, uint16_t reg, uint8_t size) {
   Wire.beginTransmission(addr);
-//  Wire.write(highByte(reg));
-  Wire.write(lowByte(reg));
-  Wire.endTransmission();
-  Wire.requestFrom(addr, size);
-  for (uint8_t i=0; i<size; i++) {
-    buf[i] = Wire.read();
+  const bool written = Wire.write(lowByte(reg)) == 1;
+  if (Wire.endTransmission() != 0 || !written ||
+      Wire.requestFrom(addr, size) != size)
+    return false;
+  for (uint8_t i = 0; i < size; ++i) {
+    const int value = Wire.read();
+    if (value < 0)
+      return false;
+    buf[i] = value;
   }
+  return true;
 }
 TP_Point::TP_Point(void) {
   id = x = y = size = 0;

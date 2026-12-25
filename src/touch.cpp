@@ -11,6 +11,7 @@ static unsigned short int min_x = 0;
 static unsigned short int max_x = 0;
 static unsigned short int min_y = 0;
 static unsigned short int max_y = 0;
+static uint8_t missed_samples = 0;
 static bool last_touched = false;
 static bool press_edge = false;
 static bool available = true;
@@ -74,6 +75,7 @@ void touch_init(unsigned short int w, unsigned short int h, unsigned char r)
 void touch_set_available(bool value)
 {
     available = value;
+    missed_samples = 0;
     last_touched = false;
     press_edge = false;
 }
@@ -87,7 +89,18 @@ bool touch_touched(void)
 {
     if (!available)
         return false;
-    ts.read();
+    if (!ts.read())
+    {
+        // Bridge transient bus failures without generating another press.
+        if (missed_samples < 2)
+        {
+            ++missed_samples;
+            return last_touched;
+        }
+        last_touched = false;
+        return false;
+    }
+    missed_samples = 0;
     if (ts.isTouched)
     {
         if (!last_touched)
@@ -115,11 +128,13 @@ bool touch_consume_press_edge(void)
     return pressed;
 }
 
-bool touch_read_raw(uint16_t &x, uint16_t &y)
+bool touch_read_raw(uint16_t &x, uint16_t &y, bool *complete)
 {
-    if (!available)
+    const bool success = available && ts.read();
+    if (complete)
+        *complete = success;
+    if (!success)
         return false;
-    ts.read();
     if (ts.isTouched)
     {
         x = ts.points[0].x;
@@ -129,7 +144,7 @@ bool touch_read_raw(uint16_t &x, uint16_t &y)
     return false;
 }
 
-void touch_set_calibration(uint16_t minx, uint16_t maxx, uint16_t miny, uint16_t maxy)
+static void touch_set_calibration(uint16_t minx, uint16_t maxx, uint16_t miny, uint16_t maxy)
 {
     min_x = minx;
     max_x = maxx;
@@ -137,44 +152,37 @@ void touch_set_calibration(uint16_t minx, uint16_t maxx, uint16_t miny, uint16_t
     max_y = maxy;
 }
 
+static bool eeprom_ready = false;
+
 void touch_eeprom_begin()
 {
-    EEPROM.begin(sizeof(TouchCalibData));
+    eeprom_ready = EEPROM.begin(sizeof(TouchCalibData));
+}
+
+static bool valid_bounds(const TouchCalibData &data)
+{
+    // Reject collapsed axes before extrapolating a tap across the screen.
+    return data.magic == kCalibMagic &&
+           data.maxx - data.minx >= 16 && data.maxy - data.miny >= 16;
 }
 
 bool touch_load_calibration()
 {
-    TouchCalibData data = {};
-    EEPROM.get(0, data);
-    if (data.magic != kCalibMagic)
+    const auto data = touch_calibration();
+    if (!data.valid)
         return false;
-    if (data.minx >= data.maxx || data.miny >= data.maxy)
-        return false;
-    touch_set_calibration(data.minx, data.maxx, data.miny, data.maxy);
+    touch_set_calibration(data.min_x, data.max_x, data.min_y, data.max_y);
     return true;
-}
-
-bool touch_save_calibration()
-{
-    TouchCalibData data = {};
-    data.magic = kCalibMagic;
-    data.minx = min_x;
-    data.maxx = max_x;
-    data.miny = min_y;
-    data.maxy = max_y;
-    EEPROM.put(0, data);
-    return EEPROM.commit();
 }
 
 TouchCalibration touch_calibration()
 {
     TouchCalibration calibration;
+    if (!eeprom_ready)
+        return calibration;
     TouchCalibData data = {};
     EEPROM.get(0, data);
-    calibration.valid =
-        data.magic == kCalibMagic &&
-        data.minx < data.maxx &&
-        data.miny < data.maxy;
+    calibration.valid = valid_bounds(data);
     if (calibration.valid)
     {
         calibration.min_x = data.minx;
@@ -188,23 +196,28 @@ TouchCalibration touch_calibration()
 bool touch_restore_calibration(
     const TouchCalibration &calibration)
 {
-    if (calibration.valid &&
-        (calibration.min_x >= calibration.max_x ||
-         calibration.min_y >= calibration.max_y))
-    {
+    if (!eeprom_ready)
         return false;
-    }
-
+    TouchCalibData data = {};
     if (calibration.valid)
     {
-        touch_set_calibration(
-            calibration.min_x, calibration.max_x,
-            calibration.min_y, calibration.max_y);
-        return touch_save_calibration();
+        data = {kCalibMagic, calibration.min_x, calibration.max_x,
+                calibration.min_y, calibration.max_y};
+        if (!valid_bounds(data))
+            return false;
     }
-
-    touch_reset_calibration();
-    TouchCalibData data = {};
+    TouchCalibData previous = {};
+    EEPROM.get(0, previous);
     EEPROM.put(0, data);
-    return EEPROM.commit();
+    if (!EEPROM.commit())
+    {
+        // EEPROM.put mutates the RAM mirror even if flash rejects the write.
+        EEPROM.put(0, previous);
+        return false;
+    }
+    if (calibration.valid)
+        touch_set_calibration(data.minx, data.maxx, data.miny, data.maxy);
+    else
+        touch_reset_calibration();
+    return true;
 }

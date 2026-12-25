@@ -50,7 +50,7 @@ class FT6336 {
     void begin(uint8_t _addr=FT6336_ADDR);
     uint8_t reset();
     void setRotation(uint8_t rot);
-    void read(void);
+    bool read(void);
     uint8_t touches = 0;
     bool isTouched = false;
     TP_Point points[2];
@@ -59,9 +59,8 @@ class FT6336 {
     // static void ARDUINO_ISR_ATTR onInterrupt();
     TP_Point readPoint(uint8_t *data);
     void writeByteData(uint16_t reg, uint8_t val);
-    uint8_t readByteData(uint16_t reg);
     void writeBlockData(uint16_t reg, uint8_t *val, uint8_t size);
-    void readBlockData(uint8_t *buf, uint16_t reg, uint8_t size);
+    bool readBlockData(uint8_t *buf, uint16_t reg, uint8_t size);
     uint8_t rotation = ROTATION_NORMAL;
     uint8_t addr;
     uint8_t pinSda;

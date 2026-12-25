@@ -1,7 +1,17 @@
 #include "weather_service.h"
 
 #include <Arduino.h>
-#include <math.h>
+#include <string.h>
+
+// Under -ffast-math the compiler can fold isnan/isfinite to constants.
+static bool finite_reading(float value)
+{
+    uint32_t bits;
+    static_assert(sizeof(bits) == sizeof(value), "Expected binary32");
+    memcpy(&bits, &value, sizeof(bits));
+    const volatile uint32_t raw = bits;
+    return (raw & 0x7f800000u) != 0x7f800000u;
+}
 
 void WeatherService::begin()
 {
@@ -46,7 +56,8 @@ WeatherReading WeatherService::read()
     switch (type_)
     {
     case WeatherSensorType::Bmp5xx:
-        if (!bmp_.performReading())
+        if (!bmp_.performReading() || !finite_reading(bmp_.temperature) ||
+            !finite_reading(bmp_.pressure))
             return reading;
         reading.valid = true;
         reading.temperature = bmp_.temperature;
@@ -65,7 +76,7 @@ WeatherReading WeatherService::read()
     {
         const float temperature = htu2x_.readTemperature();
         const float humidity = htu2x_.readHumidity();
-        if (isnan(temperature) || isnan(humidity))
+        if (!finite_reading(temperature) || !finite_reading(humidity))
             return reading;
         reading.valid = true;
         reading.temperature = temperature;

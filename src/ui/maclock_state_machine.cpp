@@ -914,7 +914,10 @@ void MaclockApp::tick()
         {
             uint16_t raw_x = 0;
             uint16_t raw_y = 0;
-            bool touched = touch_read_raw(raw_x, raw_y);
+            bool complete;
+            bool touched = touch_read_raw(raw_x, raw_y, &complete);
+            if (!complete)
+                break;
             if (touched && !calibration_view.wait_release)
             {
                 calibration_view.wait_release = true;
@@ -964,10 +967,14 @@ void MaclockApp::tick()
                             calibration_view.raw_y[3], calibration_view.raw_y[2],
                             calibration_view.targets[0].y, calibration_view.targets[3].y,
                             h, miny, maxy);
-                    if (valid)
+                    TouchCalibration candidate;
+                    candidate.valid = true;
+                    candidate.min_x = minx;
+                    candidate.max_x = maxx;
+                    candidate.min_y = miny;
+                    candidate.max_y = maxy;
+                    if (valid && touch_restore_calibration(candidate))
                     {
-                        touch_set_calibration(minx, maxx, miny, maxy);
-                        touch_save_calibration();
                         requested_state_ = UI_STATE_NORMAL;
                         state_start_ms_ = now;
                     }
