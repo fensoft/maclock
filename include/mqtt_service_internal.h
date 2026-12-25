@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include "mqtt_service.h"
 #include "mqtt_inbox.h"
 #include "mqtt_rate.h"
@@ -25,7 +26,7 @@ struct MqttService::State
     bool has_current = false;
     bool has_pending = false;
     bool current_visible = false;
-    uint32_t beacon_due_ms = 0;
+    uint32_t beacon_shown_ms = 0;
     uint32_t beacon_remaining_ms = 0;
     bool status_dirty = true;
 #ifndef MACLOCK_LOCAL
@@ -41,3 +42,36 @@ struct MqttService::State
     uint32_t discovery_due_ms = 0;
     MqttInbox inbox;
 };
+
+namespace mqtt_detail
+{
+template <size_t Size>
+void copy_text(char (&destination)[Size], const char *source)
+{
+    const size_t length = source ? std::min<size_t>(Size - 1, strlen(source)) : 0;
+    if (length) memcpy(destination, source, length);
+    destination[length] = 0;
+}
+
+template <size_t Size>
+void copy_text(char (&destination)[Size], const String &source)
+{
+    copy_text(destination, source.c_str());
+}
+
+void refresh_snapshot(MqttService::State &state);
+void set_last(MqttService::State &state, const char *id,
+              const char *result, const char *error = "");
+bool parse_message(
+    MqttService::State &state,
+    const String &payload,
+    MqttMessageKind kind,
+    MqttMessage &message);
+void queue_message(
+    MqttService::State &state,
+    const MqttMessage &message);
+void finish_current(MqttService::State &state, const char *result);
+void promote_pending(MqttService::State &state);
+
+void update_display(MqttService::State &state, bool display_allowed, uint32_t now_ms);
+} // namespace mqtt_detail

@@ -16,4 +16,6 @@ a newer pending message supersedes the older one. Duplicate IDs for the
 current, pending or most recently completed message are ignored. A malformed
 message does not consume its ID: correct it and resend with the same ID. A
 rejection does not erase the last completed ID. Beacon
-timeouts (1–3600 seconds) pause when an alert hides the notification.
+timeouts (1–3600 seconds) count visible time only. An alarm pauses the
+remaining duration; a beacon already expired at interruption is not shown
+again. A queued notification starts its timer only when displayed.

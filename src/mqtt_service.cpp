@@ -15,6 +15,8 @@
 #include <Esp.h>
 #endif
 
+using namespace mqtt_detail;
+
 namespace
 {
 #define MACLOCK_MQTT_COMBINED_SOURCE
@@ -38,18 +40,6 @@ int option_index(
     return -1;
 }
 
-template <size_t Size>
-void copy_text(char (&destination)[Size], const char *source)
-{
-    strlcpy(destination, source ? source : "", Size);
-}
-
-template <size_t Size>
-void copy_text(char (&destination)[Size], const String &source)
-{
-    strlcpy(destination, source.c_str(), Size);
-}
-
 bool valid_host(const char *host)
 {
     if (!host || !host[0] || strlen(host) > kMqttHostMaxLength)
@@ -63,65 +53,14 @@ bool valid_host(const char *host)
     return true;
 }
 
-const char *kind_state(MqttMessageKind kind)
-{
-    return kind == MqttMessageKind::Beacon
-               ? "beacon"
-               : "notification";
-}
-
-void refresh_snapshot(MqttService::State &state)
-{
-    state.snapshot.settings = state.settings;
-    state.snapshot.password_set = state.password[0] != '\0';
-    state.snapshot.connected = state.connected;
-    copy_text(
-        state.snapshot.display_state,
-        state.has_current
-            ? (state.current_visible
-                   ? kind_state(state.current.kind)
-                   : "queued")
-            : (state.has_pending ? "queued" : "idle"));
-    copy_text(
-        state.snapshot.current_id,
-        state.has_current ? state.current.id : "");
-    copy_text(
-        state.snapshot.pending_id,
-        state.has_pending ? state.pending.id : "");
-}
-
-void set_last(
-    MqttService::State &state,
-    const char *id,
-    const char *result,
-    const char *error = "")
-{
-    copy_text(state.snapshot.last_id, id);
-    copy_text(state.snapshot.last_result, result);
-    copy_text(state.snapshot.last_error, error);
-    state.status_dirty = true;
-    refresh_snapshot(state);
-}
-
 void build_topic(
     char *destination, size_t size,
     const MqttService::State &state,
     const char *suffix);
-bool parse_message(
-    MqttService::State &state,
-    const String &payload,
-    MqttMessageKind kind,
-    MqttMessage &message);
-void queue_message(
-    MqttService::State &state,
-    const MqttMessage &message);
-void finish_current(MqttService::State &state, const char *result);
-void promote_pending(MqttService::State &state);
-
 #include "mqtt_home_assistant.cpp"
 #include "mqtt_commands.cpp"
 #include "mqtt_transport.cpp"
-#include "mqtt_message_queue.cpp"
+} // namespace
 
 
 MqttService::State &MqttService::state()
@@ -361,44 +300,7 @@ void MqttService::tick(
         }
     }
 
-    promote_pending(*state_);
-    if (state_->has_current && state_->current_visible && !display_allowed)
-    {
-        if (state_->current.kind == MqttMessageKind::Beacon)
-        {
-            state_->beacon_remaining_ms =
-                static_cast<int32_t>(state_->beacon_due_ms - now_ms) > 0
-                    ? state_->beacon_due_ms - now_ms
-                    : 1;
-        }
-        if (state_->events)
-            state_->events->hideMqttMessage();
-        state_->current_visible = false;
-        state_->status_dirty = true;
-    }
-    if (state_->has_current && !state_->current_visible && display_allowed)
-    {
-        if (state_->events)
-            state_->events->showMqttMessage(state_->current);
-        state_->current_visible = true;
-        if (state_->current.kind == MqttMessageKind::Beacon)
-        {
-            if (!state_->beacon_remaining_ms)
-                state_->beacon_remaining_ms =
-                    static_cast<uint32_t>(
-                        state_->current.timeout_seconds) * 1000UL;
-            state_->beacon_due_ms = now_ms + state_->beacon_remaining_ms;
-        }
-        state_->status_dirty = true;
-    }
-    if (state_->has_current && state_->current_visible &&
-        state_->current.kind == MqttMessageKind::Beacon &&
-        static_cast<int32_t>(now_ms - state_->beacon_due_ms) >= 0)
-    {
-        finish_current(*state_, "auto_acknowledged");
-        promote_pending(*state_);
-    }
-    refresh_snapshot(*state_);
+    update_display(*state_, display_allowed, now_ms);
     if (state_->connected && (state_->status_dirty || state_->telemetry_dirty) &&
         state_->rate.canPublish(millis(), state_->status_dirty))
         publish_status(*state_);

@@ -455,6 +455,12 @@ if(BUILD_TESTING)
     add_executable(maclock-mqtt-inbox-test tests/mqtt_inbox_test.cpp)
     target_include_directories(maclock-mqtt-inbox-test PRIVATE desktop/compat/include include)
     add_test(NAME maclock-mqtt-inbox COMMAND maclock-mqtt-inbox-test)
+
+    add_executable(maclock-mqtt-delivery-test tests/mqtt_delivery_test.cpp src/mqtt_message_queue.cpp)
+    target_compile_definitions(maclock-mqtt-delivery-test PRIVATE MACLOCK_LOCAL)
+    target_include_directories(maclock-mqtt-delivery-test PRIVATE desktop/compat/include desktop/include include)
+    target_link_libraries(maclock-mqtt-delivery-test PRIVATE ArduinoJson)
+    add_test(NAME maclock-mqtt-delivery COMMAND maclock-mqtt-delivery-test)
 endif()
 
 if(BUILD_TESTING)

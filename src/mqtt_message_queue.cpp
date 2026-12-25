@@ -1,6 +1,49 @@
-#ifdef MACLOCK_MQTT_COMBINED_SOURCE
+#include "mqtt_service_internal.h"
+#include <ArduinoJson.h>
 
-bool duplicate_id(
+namespace mqtt_detail
+{
+const char *kind_state(MqttMessageKind kind)
+{
+    return kind == MqttMessageKind::Beacon
+               ? "beacon"
+               : "notification";
+}
+
+void refresh_snapshot(MqttService::State &state)
+{
+    state.snapshot.settings = state.settings;
+    state.snapshot.password_set = state.password[0] != '\0';
+    state.snapshot.connected = state.connected;
+    copy_text(
+        state.snapshot.display_state,
+        state.has_current
+            ? (state.current_visible
+                   ? kind_state(state.current.kind)
+                   : "queued")
+            : (state.has_pending ? "queued" : "idle"));
+    copy_text(
+        state.snapshot.current_id,
+        state.has_current ? state.current.id : "");
+    copy_text(
+        state.snapshot.pending_id,
+        state.has_pending ? state.pending.id : "");
+}
+
+void set_last(
+    MqttService::State &state,
+    const char *id,
+    const char *result,
+    const char *error)
+{
+    copy_text(state.snapshot.last_id, id);
+    copy_text(state.snapshot.last_result, result);
+    copy_text(state.snapshot.last_error, error);
+    state.status_dirty = true;
+    refresh_snapshot(state);
+}
+
+static bool duplicate_id(
     const MqttService::State &state,
     const char *id)
 {
@@ -124,10 +167,35 @@ void finish_current(MqttService::State &state, const char *result)
     set_last(state, state.current.id, result);
     state.has_current = false;
     state.current_visible = false;
-    state.beacon_due_ms = 0;
+    state.beacon_shown_ms = 0;
     state.beacon_remaining_ms = 0;
     refresh_snapshot(state);
 }
-}
 
-#endif
+void update_display(MqttService::State &state, bool display_allowed, uint32_t now_ms)
+{
+    if (state.current_visible && state.current.kind == MqttMessageKind::Beacon)
+    {
+        const uint32_t elapsed = now_ms - state.beacon_shown_ms;
+        if (elapsed >= state.beacon_remaining_ms)
+            finish_current(state, "auto_acknowledged");
+        else if (!display_allowed)
+            state.beacon_remaining_ms -= elapsed;
+    }
+
+    promote_pending(state);
+    if (state.has_current && state.current_visible != display_allowed)
+    {
+        if (display_allowed)
+        {
+            state.beacon_shown_ms = now_ms;
+            if (state.events) state.events->showMqttMessage(state.current);
+        }
+        else if (state.events)
+            state.events->hideMqttMessage();
+        state.current_visible = display_allowed;
+        state.status_dirty = true;
+    }
+    refresh_snapshot(state);
+}
+} // namespace mqtt_detail
