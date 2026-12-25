@@ -1,5 +1,5 @@
 <script setup>
-import { createImageCache, encodeChanges, nextLayerId, serializeProject } from "./projectAssets";
+import { createImageCache, encodeChanges, nextLayerId, planProjectCopy, serializeProject } from "./projectAssets";
 import { projectOptions } from "./projectOptions";
 import { publishRevision } from "./projectRevision";
 import { projectError } from "./projectContract";
@@ -320,7 +320,43 @@ function crc32(bytes) { let crc = 0xFFFFFFFF; for (const byte of bytes) { crc ^=
 function zipEntries(entries) { const encoder = new TextEncoder(); const chunks = []; const central = []; let offset = 0; const u16 = (value) => Uint8Array.of(value & 255, (value >>> 8) & 255); const u32 = (value) => Uint8Array.of(value & 255, (value >>> 8) & 255, (value >>> 16) & 255, (value >>> 24) & 255); const join = (parts) => { const size = parts.reduce((sum, part) => sum + part.length, 0); const data = new Uint8Array(size); let at = 0; parts.forEach((part) => { data.set(part, at); at += part.length; }); return data; }; entries.forEach(({ name, data }) => { const nameBytes = encoder.encode(name); const crc = crc32(data); const local = join([u32(0x04034B50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0), nameBytes, data]); chunks.push(local); central.push(join([u32(0x02014B50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset), nameBytes])); offset += local.length; }); const centralData = join(central); return new Blob([...chunks, centralData, join([u32(0x06054B50), u16(0), u16(0), u16(entries.length), u16(entries.length), u32(centralData.length), u32(offset), u16(0)])], { type: "application/zip" }); }
 function unzipEntries(buffer) { const data = new Uint8Array(buffer); const view = new DataView(buffer); const decoder = new TextDecoder(); const files = new Map(); let offset = 0; while (offset + 4 <= data.length && view.getUint32(offset, true) === 0x04034B50) { const method = view.getUint16(offset + 8, true); const size = view.getUint32(offset + 18, true); const nameLength = view.getUint16(offset + 26, true); const extraLength = view.getUint16(offset + 28, true); if (method !== 0) throw new Error(t("faceEditorCompressedZipUnsupported")); const start = offset + 30 + nameLength + extraLength; files.set(decoder.decode(data.slice(offset + 30, offset + 30 + nameLength)), data.slice(start, start + size)); offset = start + size; } return files; }
 async function exportJson() { try { await navigator.clipboard.writeText(projectJson()); status.value = t("faceEditorJsonCopied"); } catch { status.value = t("faceEditorClipboardExportUnavailable"); } }
-async function exportArchive() { if (!selectedFace.value) { status.value = t("faceEditorOpenSavedBeforeExport", { project: projectLabel.value }); return; } try { const assets = (await listAssets(selectedFace.value)).assets || []; const entries = [{ name: projectFilename.value, data: new TextEncoder().encode(projectJson()) }]; for (const asset of assets) { const response = await fetch(assetUrl(selectedFace.value, asset)); if (!response.ok) throw new Error(); entries.push({ name: asset, data: new Uint8Array(await response.arrayBuffer()) }); } download(`${selectedFace.value}.zip`, zipEntries(entries)); status.value = t("faceEditorArchiveExported", { count: entries.length }); } catch { status.value = t("faceEditorArchiveExportFailed", { project: projectLabel.value }); } }
+async function* projectFiles(source, snapshot, captured) {
+  const { assets } = await listAssets(source);
+  const files = planProjectCopy(snapshot, assets, captured);
+  const error = projectError(snapshot, isLoading.value);
+  if (error) throw new Error(error);
+  for (const { name, image } of files) {
+    let blob;
+    if (image) blob = await imagePng(image);
+    else {
+      const response = await fetch(assetUrl(source, name), { signal: lifecycle.signal });
+      if (!response.ok) throw new Error(name);
+      blob = await response.blob();
+    }
+    if (!blob.size) throw new Error(name);
+    yield { name, blob };
+  }
+}
+
+async function exportArchive() {
+  const source = selectedFace.value;
+  if (!source) {
+    status.value = t("faceEditorOpenSavedBeforeExport", { project: projectLabel.value });
+    return;
+  }
+  try {
+    const snapshot = JSON.parse(projectJson());
+    const captured = imageCache.capture(snapshot);
+    const entries = [];
+    for await (const { name, blob } of projectFiles(source, snapshot, captured))
+      entries.push({ name, data: new Uint8Array(await blob.arrayBuffer()) });
+    entries.unshift({ name: projectFilename.value, data: new TextEncoder().encode(JSON.stringify(snapshot)) });
+    download(`${source}.zip`, zipEntries(entries));
+    status.value = t("faceEditorArchiveExported", { count: entries.length });
+  } catch {
+    status.value = t("faceEditorArchiveExportFailed", { project: projectLabel.value });
+  }
+}
 async function importArchive(event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -523,35 +559,18 @@ async function duplicateLoadingProject() {
     copy.protected = false;
     const error = projectError(copy, true);
     if (error) { status.value = error; return; }
-    const local = new Map();
-    for (const { template, image } of imageCache.capture(copy).values())
-      local.set(template, image);
+    const draft = project.value;
+    const captured = imageCache.capture(copy);
     const { screens } = await fetchLoadingScreens();
     if (!Array.isArray(screens) || screens.includes(name)) throw new Error();
-    const { assets } = await listLoadingScreenAssets(source);
-    for (const item of copy.objects) {
-      if (item.type !== "image" || local.has(item.template)) continue;
-      const found = item.id === "module"
-        ? assets.some(asset => /^plugin_0x[\da-f]+\.png$/i.test(asset))
-        : assets.includes(item.template);
-      if (!found) throw new Error();
-    }
-    // A project is visible only once its JSON exists. Publish it last.
-    async function copyAsset(asset, blob) {
-      if (!blob.size) throw new Error();
+    // Publish the manifest only after every asset has been copied.
+    for await (const { name: asset, blob } of projectFiles(source, copy, captured)) {
       const result = await uploadLoadingScreenAsset(name, asset, blob, "create");
       if (result.ok !== true) throw new Error();
     }
-    for (const asset of assets) {
-      if (local.has(asset)) continue;
-      const response = await fetch(loadingScreenAssetUrl(source, asset));
-      if (!response.ok) throw new Error();
-      await copyAsset(asset, await response.blob());
-    }
-    for (const [asset, image] of local)
-      await copyAsset(asset, await imagePng(image));
     const saved = await saveLoadingScreen(name, JSON.stringify(copy), true);
     if (saved.ok !== true) throw new Error();
+    if (project.value !== draft || selectedFace.value !== source || lifecycle.signal.aborted) return;
     project.value = copy;
     selectedFace.value = name;
     imageCache.clear();

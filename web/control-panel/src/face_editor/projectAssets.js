@@ -91,3 +91,41 @@ export async function encodeChanges(captured, encode) {
   for (const [id, entry] of captured) blobs.set(id, await encode(entry.image));
   return blobs;
 }
+
+// Operate on a serialized snapshot, never on the live reactive draft.
+// Existing remote names are reserved even when their variant isn't visible.
+export function planProjectCopy(snapshot, assets, captured) {
+  const remote = new Set(assets);
+  const names = new Set(assets.map(name => name.toLowerCase()));
+  const files = assets.map(name => ({ name }));
+  const assigned = new Map();
+  for (const layer of snapshot.objects) {
+    if (layer.type !== "image") continue;
+    const draft = captured.get(layer.id);
+    if (!draft) {
+      const template = layer.template;
+      const required = template === "plugin_{i2c}.png"
+        ? ["18", "38", "40", "47", "68"].map(hex => `plugin_0x${hex}.png`)
+        : template.includes("{weather_asset}")
+          ? ["sunny", "cloudy", "rainy"].map(weather => template.replace("{weather_asset}", weather))
+          : [template];
+      for (const name of required) if (!remote.has(name)) throw new Error(name);
+      continue;
+    }
+    // A duplicated layer can share its original pixels. Independent imports
+    // with the same basename must receive different project-local filenames.
+    if (!assigned.has(draft)) {
+      let name = draft.template;
+      const stem = name.slice(0, -4);
+      for (let n = 2; names.has(name.toLowerCase()); ++n) {
+        const suffix = `_${n}.png`;
+        name = stem.slice(0, 64 - suffix.length) + suffix;
+      }
+      names.add(name.toLowerCase());
+      assigned.set(draft, name);
+      files.push({ name, image: draft.image });
+    }
+    layer.template = assigned.get(draft);
+  }
+  return files;
+}

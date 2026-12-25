@@ -99,3 +99,20 @@ test("late image requests and save acknowledgements cannot replace newer pixels"
   assert.deepEqual(ready, [current]);
   assert.equal(request(), current);
 });
+
+test("project copies preserve unpreviewed variants and bound collision names", async () => {
+  const { planProjectCopy } = await import("../src/face_editor/projectAssets.js");
+  const remote = ["sunny", "cloudy", "rainy"].map(key => "face_" + key + ".png");
+  const snapshot = { objects: [{ type: "image", id: "weather", template: "face_{weather_asset}.png" }] };
+  assert.throws(() => planProjectCopy(snapshot, remote.slice(0, 2), new Map()), /face_rainy.png/);
+  const template = "a".repeat(60) + ".png";
+  const entry = { image: {}, template };
+  const draft = new Map([["a", entry], ["b", entry]]);
+  for (const id of draft.keys()) snapshot.objects.push({ id, type: "image", template });
+  const files = planProjectCopy(snapshot, [...remote, template.toUpperCase()], draft);
+  assert.equal(files.length, 5);
+  assert.equal(files[4].name.length, 64);
+  assert.ok(files[4].name.endsWith("_2.png"));
+  assert.equal(snapshot.objects[1].template, snapshot.objects[2].template);
+  assert.equal(snapshot.objects[1].template, files[4].name);
+});

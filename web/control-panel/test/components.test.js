@@ -544,3 +544,49 @@ test("remote preview cannot replace an unsaved local image", async t => {
   assert.equal(editor.ensureImage(layer), local);
   assert.equal(editor.imageCache.capture({ objects: [layer] }).get(layer.id).image, local);
 });
+
+test("ZIP export and duplication include distinct draft pixels even with identical filenames", async t => {
+  let zip, manifest;
+  const copied = new Map();
+  const editor = await mount(t, Editor, (path, options) => {
+    if (path === "/api/loading/list") return json({ screens: ["original"] });
+    if (path.startsWith("/api/loading/project?")) return json({
+      format: "maclock-loading-screen", version: 1, name: "original", width: 304, height: 224, objects: [],
+    });
+    if (path.startsWith("/api/loading/assets?")) return json({ assets: ["boot.png"] });
+    if (path.startsWith("/api/loading/asset?")) return new Response("stock");
+    if (path.startsWith("/api/loading/asset/upload?")) {
+      const file = options.body.get("file");
+      copied.set(file.name, file);
+      return json({ ok: true });
+    }
+    if (path === "/api/loading/project") {
+      manifest = JSON.parse(options.body.get("json"));
+      return json({ ok: true });
+    }
+  });
+  t.mock.method(URL, "createObjectURL", blob => { zip = blob; return "blob:test"; });
+  document.createElement = tag => {
+    if (tag === "a") return { click() {} };
+    let pixels;
+    return {
+      getContext: () => ({ drawImage: image => { pixels = image.pixels; } }),
+      toBlob: callback => callback(new Blob([pixels], { type: "image/png" })),
+    };
+  };
+  editor.selectedFace = "original";
+  editor.project.objects = ["stock", "first", "second"].map(id =>
+    ({ type: "image", id, template: "boot.png", x: 0, y: 0, width: 10, height: 10 }));
+  const items = editor.project.objects;
+  for (const item of items.slice(1))
+    editor.imageCache.setLocal(item, { naturalWidth: 10, naturalHeight: 10, pixels: item.id });
+  await editor.exportArchive();
+  const entries = editor.unzipEntries(await zip.arrayBuffer());
+  const decode = bytes => new TextDecoder().decode(bytes);
+  const exported = JSON.parse(decode(entries.get("loading.json")));
+  for (const item of exported.objects) assert.equal(decode(entries.get(item.template)), item.id);
+  assert.deepEqual(items.map(item => item.template), ["boot.png", "boot.png", "boot.png"]);
+  await editor.duplicateLoadingProject();
+  for (const item of manifest.objects) assert.equal(await copied.get(item.template).text(), item.id);
+  assert.equal(copied.size, 3);
+});
