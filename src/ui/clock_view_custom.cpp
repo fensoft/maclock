@@ -819,6 +819,8 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
         custom_loaded = false;
         custom_widget_count = 0;
         custom_line_count = 0;
+        custom_seconds_hand = false;
+        custom_line_ms = 0;
         custom_text_count = 0;
         custom_image_count = 0;
         custom_visibility_count = 0;
@@ -952,6 +954,8 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                             line.y = y;
                             line.length = abs(height ? height : width);
                             line.maximum = maximum;
+                            if (!strcmp(angle_template, "{second}"))
+                                custom_seconds_hand = true;
                             strlcpy(line.angle_template, angle_template,
                                 sizeof(line.angle_template));
                             update_custom_line(line, snapshot);
@@ -1243,11 +1247,10 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
 void ClockView::refreshCustomFaceLines(
     const ClockRenderSnapshot &snapshot)
 {
-    static uint32_t last_update = 0;
     const uint32_t now = millis();
-    if (last_update && now - last_update < custom_second_refresh_interval())
+    if (custom_line_ms && now - custom_line_ms < custom_second_refresh_interval())
         return;
-    last_update = now;
+    custom_line_ms = now;
     for (size_t i = 0; i < custom_line_count; ++i)
         update_custom_line(custom_lines[i], snapshot);
 }

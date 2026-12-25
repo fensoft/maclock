@@ -499,6 +499,8 @@ public:
     size_t custom_widget_count = 0;
     CustomFaceDynamicLine custom_lines[32];
     size_t custom_line_count = 0;
+    bool custom_seconds_hand = false;
+    uint32_t custom_line_ms = 0;
     CustomFaceDynamicText *custom_texts = nullptr;
     size_t custom_text_count = 0;
     CustomFaceDynamicImage *custom_images = nullptr;

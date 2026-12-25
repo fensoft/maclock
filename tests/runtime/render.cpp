@@ -17,4 +17,7 @@ int main()
     assert(face_render::imagePath(path, "x", "y.png"));
     assert(!strcmp(path, "S:/clockface/x/y.png"));
     assert(!face_render::imagePath(path, "x", "too-long-name.png"));
+    assert(face_render::frameMs(false, true) == 100);
+    assert(face_render::frameMs(true, false) == 100);
+    assert(face_render::frameMs(true, true) == 20);
 }

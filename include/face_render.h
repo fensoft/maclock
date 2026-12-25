@@ -4,6 +4,11 @@
 
 namespace face_render
 {
+constexpr unsigned frameMs(bool secondsHand, bool continuous)
+{
+    return secondsHand && continuous ? 20 : 100;
+}
+
 template <size_t N>
 bool imagePath(char (&path)[N], const char *face, const char *asset)
 {

@@ -696,6 +696,15 @@ void MaclockApp::tick()
             clock_view.update(make_clock_snapshot(now));
             clock_view.last_update_ms = now;
         }
+        else if (clock_view.custom_loaded && clock_view.custom_seconds_hand && g_face_customization.continuous_seconds &&
+                 now - clock_view.custom_line_ms >= face_render::frameMs(
+                     clock_view.custom_seconds_hand, g_face_customization.continuous_seconds))
+        {
+            // Interpolate hands between full snapshots without polling weather or widgets.
+            ClockRenderSnapshot hands = {};
+            hands.current = rtc_now();
+            clock_view.refreshCustomFaceLines(hands);
+        }
         lv_timer_handler();
 
         const bool clock_button_down = digitalRead(GPIO_CLOCK) == LOW;
