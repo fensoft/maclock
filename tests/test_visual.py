@@ -41,6 +41,16 @@ class Visual(unittest.TestCase):
         self.assertFalse(any(b"".join(row[912:] for row in rows[16:])), path)
         return b"".join(row[:912] for row in rows[16:])
 
+    def test_localized_settings_frames(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            capture(SIMULATOR, directory, "manual")
+            self.assertEqual(len(list(directory.glob("*.ppm"))), 5 * 19)
+            for page in range(19):
+                frames = {self.read_frame(directory / f"{language}-{page}.ppm")
+                          for language in range(5)}
+                self.assertGreater(len(frames), 1, f"untranslated page {page}")
+
     def test_frames(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

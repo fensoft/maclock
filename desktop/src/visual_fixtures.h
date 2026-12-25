@@ -3,6 +3,7 @@
 #include "local_maclock_hal.h"
 #include "maclock_app.h"
 #include <cstdlib>
+#include <cstdio>
 #include <string>
 
 // Drive real LVGL views on the app thread, never the interactive SDL window.
@@ -30,13 +31,28 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
         {
             if (!appearance("macintosh", static_cast<UiLanguage>(language)))
                 return false;
-            for (int page = 0; page < 19; ++page)
+            for (int page = 0; page < BOOT_OPTIONS_PAGE_COUNT; ++page)
             {
                 if (!app.showLocalManualPage(page))
                     return false;
                 app.tick();
                 if (!save(std::to_string(language) + "-" + std::to_string(page)))
                     return false;
+                if (page == BOOT_OPTIONS_FACE_SETTINGS)
+                {
+                    const auto &boot = UiContext::current().boot;
+                    for (auto *label : {boot.flip_speed_label, boot.colon_blink_label,
+                                        boot.continuous_seconds_label, boot.regional_seconds_label})
+                    {
+                        const auto *button = lv_obj_get_parent(label);
+                        if (lv_obj_get_width(label) > lv_obj_get_width(button) - 4 ||
+                            lv_obj_get_height(label) > lv_obj_get_height(button) - 4)
+                        {
+                            std::fprintf(stderr, "Clipped face setting: %s\n", lv_label_get_text(label));
+                            return false;
+                        }
+                    }
+                }
             }
         }
         return true;
