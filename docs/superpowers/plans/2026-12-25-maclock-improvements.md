@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 63/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 64/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**8 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**7 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -45,7 +45,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 | [B. Correct visible behavior](#area-b) | [08 — Fix Continuous Seconds persistence](#task-08) **1/2**<br>[09 — Repair editor duplication](#task-09) **2/2**<br>[10 — Prevent lost autosaves](#task-10) **3/3**<br>[11 — Define and enforce alarm delivery](#task-11) **0/3** |
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **2/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
-| [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **2/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **2/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **3/3** |
+| [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **2/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **3/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **3/3** |
 | [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **2/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
 | [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **2/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **3/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
 
@@ -343,7 +343,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 ### 23 · P1 — Define local-control permissions and media provenance
 
 - [x] Document the intended trusted-LAN boundary for [`src/control_panel_routes.cpp`](../../../src/control_panel_routes.cpp) and [`src/control_panel_core.cpp:165`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/control_panel_core.cpp#L165). Separate ordinary clock controls from firmware installation, backup export/restore, disk replacement and credential changes. Decide whether to require a short on-device approval window for sensitive actions; provide rotary access and preserve offline use.
-- [ ] **Partial: Standard firmware requires supplied media. Test cancellation of optional pinned provisioning separately.** — [`src/control_panel_minivmac.cpp:600–645`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/control_panel_minivmac.cpp#L600-L645) provisions missing media via HTTP; the ROM check is only a minimum size. Prefer user-provided media or a permitted, authenticated source with verified expected content. Make provisioning explicit, cancellable and non-overwriting. Recheck destination ownership immediately before promotion.
+- [x] **Physical approval gates both start and cancellation on pinned builds. Tests cover cancellation at verification and extraction, clean retry and a destination appearing before promotion.** — [`src/control_panel_minivmac.cpp:600–645`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/control_panel_minivmac.cpp#L600-L645) provisions missing media via HTTP; the ROM check is only a minimum size. Prefer user-provided media or a permitted, authenticated source with verified expected content. Make provisioning explicit, cancellable and non-overwriting. Recheck destination ownership immediately before promotion.
 - [x] **Local-only fault fixtures cover unavailable, interrupted, unverified, oversized and misaligned inputs plus competing destinations. Verified HTTPS weather and release exclusions remain covered.** — Test with local fixture responses only: unavailable source, interrupted download, unexpected content and user upload during provisioning. Avoid fetching or packaging personal/licensed media in CI. Review plain HTTP geocoding/forecast calls in [`src/wifi_mode.cpp:300`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/wifi_mode.cpp#L300), [`414`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/wifi_mode.cpp#L414) for HTTPS migration and measure TLS memory alongside OTA.
 
 <a id="task-24"></a>

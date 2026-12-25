@@ -643,6 +643,17 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(neighbor.read_bytes(), b"keep")
         self.assertFalse(list(self.live.glob(".maclock-upload-*")))
 
+    def test_simulator_never_provisions_emulator_media(self):
+        api = self.base.split("configuration/")[0] + "minivmac/"
+        with urlopen(api + "files", timeout=4) as response:
+            self.assertFalse(json.load(response)["provisioning"])
+        for path in ("provision", "provision/cancel"):
+            with self.assertRaises(HTTPError) as response:
+                urlopen(api + path, b"", timeout=4).close()
+            with response.exception as denied:
+                self.assertEqual(denied.code, 404)
+        self.assertEqual(self.export(), self.archive)
+
     def test_emulator_upload_requires_end_and_preserves_neighbors(self):
         self.stop()
         self.start({"MACLOCK_TEST_SKIP_UPLOAD_END": "unfinished.dsk",

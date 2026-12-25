@@ -27,6 +27,8 @@ enum class Fault { None, Offline, Interrupted, BadPin, BadSize, Extract, Competi
 static void check(Fault fault)
 {
     Volume fs;
+    media_provision::Session session;
+    assert(!session.cancel() && session.start() && !session.start());
     fs.files = {{"/.maclock-media-0.tmp", 11}, {"/System7.zip.download", 12},
                 {"/disk1.dsk.download", 13}, {"/vMac.ROM.download", 14}};
     auto expected = fs.files;
@@ -51,7 +53,7 @@ static void check(Fault fault)
         if (fault == Fault::Competing) fs.files["/disk1.dsk"] = 18;
         return fault != Fault::Extract;
     };
-    const bool success = media_provision::provision(fs, download, verify, extract);
+    const bool success = media_provision::provision(session, fs, download, verify, extract);
     assert(downloads == 2);
     if (fault == Fault::Offline || fault == Fault::Interrupted) assert(!verifications);
     if (!verifications || fault == Fault::BadPin) assert(!extractions);
@@ -64,13 +66,50 @@ static void check(Fault fault)
     assert(success == (fault == Fault::None));
     assert(fs.files == expected);
     if (fault == Fault::None || fault == Fault::Competing) {
-        assert(media_provision::provision(fs, download, verify, extract));
+        assert(media_provision::provision(session, fs, download, verify, extract));
         assert(downloads == 2 && fs.files == expected);
     }
 }
 
+static void cancelled_before_install()
+{
+    Volume fs;
+    media_provision::Session session;
+    assert(!session.cancel() && session.start() && !session.start());
+
+    bool result = media_provision::provision(session, fs,
+        [&](const char *path, bool rom) {
+            assert(session.running());
+            fs.files[path] = rom ? 131072 : 100;
+            return true;
+        },
+        [&](const char *, bool rom) {
+            assert(rom);
+            assert(session.cancel() && session.cancel());
+            return true;
+        },
+        [](const char *, const char *) { assert(false); return false; });
+    assert(!result && fs.files.empty());
+    assert(session.active() && !session.running() && !session.start());
+    session.release();
+    assert(session.start());
+    fs.files["/vMac.ROM"] = 42;
+    result = media_provision::provision(session, fs,
+        [&](const char *path, bool rom) { assert(!rom); fs.files[path] = 100; return true; },
+        [](const char *, bool) { return true; },
+        [&](const char *, const char *disk) {
+            fs.files[disk] = 512;
+            assert(session.cancel());
+            return true;
+        });
+    assert(!result && fs.files.size() == 1 && fs.files.at("/vMac.ROM") == 42);
+    session.release();
+    assert(!session.active());
+}
+
 int main()
 {
+    cancelled_before_install();
     for (auto fault : {Fault::None, Fault::Offline, Fault::Interrupted, Fault::BadPin,
                        Fault::BadSize, Fault::Extract, Fault::Competing})
         check(fault);

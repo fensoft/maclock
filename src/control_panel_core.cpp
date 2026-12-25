@@ -201,6 +201,7 @@ void ControlPanelService::stop()
 {
     if (!state_)
         return;
+    state_->provisioning.cancel();
     discard_unfinished_uploads(*state_);
     if (g_server_running)
     {
@@ -240,5 +241,5 @@ bool ControlPanelService::running() const
 
 bool ControlPanelService::backgroundNetworkActive() const
 {
-    return state_ && state_->provisioning;
+    return state_ && state_->provisioning.active();
 }

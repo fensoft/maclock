@@ -2,6 +2,7 @@
 
 #include "control_panel.h"
 #include "maintenance_access.h"
+#include "media_provision.h"
 #include "firmware_upload.h"
 #include "update_transaction.h"
 #include <functional>
@@ -33,9 +34,7 @@ struct ControlPanelService::State
     ConfigurationArchive configuration_archive;
     ControlPanelSoundLibrary sound_library;
     ControlPanelUpload minivmac_upload;
-    std::atomic<bool> provisioning{false};
-    bool minivmac_bootstrap_attempted = false;
-    TaskHandle_t minivmac_bootstrap_task = nullptr;
+    media_provision::Session provisioning;
     SemaphoreHandle_t progress_lock = nullptr;
     char progress_message[64] = "";
     uint8_t progress_value = 0;

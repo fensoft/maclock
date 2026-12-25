@@ -78,6 +78,7 @@ static bool minivmac_slot(
 static void send_minivmac_files()
 {
     JsonDocument document;
+    document["provisioning"] = active_control_panel->backgroundNetworkActive();
     JsonArray files = document["files"].to<JsonArray>();
     for (int index = 0; index <= 6; ++index)
     {
@@ -150,7 +151,7 @@ static void receive_minivmac_upload()
     const HTTPUpload &part = g_server.upload();
     if (part.status != UPLOAD_FILE_START)
         return state.minivmac_upload.receive(part);
-    if (state.provisioning)
+    if (state.provisioning.active())
         return state.minivmac_upload.fail("Provisioning in progress - try again");
     String target, name;
     if (!g_server.hasArg("slot") || !minivmac_slot(g_server.arg("slot"), target, name))
@@ -162,7 +163,7 @@ static void receive_minivmac_upload()
 static void finish_minivmac_upload()
 {
     auto &state = active_control_panel->state();
-    if (state.provisioning)
+    if (state.provisioning.active())
         state.minivmac_upload.fail("Provisioning in progress - try again");
     const char *error = state.minivmac_upload.finish();
     send_result(!error, error ? error : "Mini vMac file installed", error ? 400 : 200);
@@ -171,7 +172,7 @@ static void finish_minivmac_upload()
 // Standard builds only accept owner-supplied media. Optional provisioning
 // requires independently supplied digests and an explicit, authorized POST.
 #if !defined(MACLOCK_LOCAL) && defined(MACLOCK_ROM_SHA256) && defined(MACLOCK_SYSTEM7_ZIP_SHA256)
-static bool verified_download(const char *path, const char *expected)
+static bool verified_download(const media_provision::Session &session, const char *path, const char *expected)
 {
     File file = LittleFS.open(path, "r");
     if (!file || strlen(expected) != 64) return false;
@@ -180,6 +181,7 @@ static bool verified_download(const char *path, const char *expected)
     uint8_t bytes[1024];
     while (file.position() < file.size())
     {
+        if (!session.running()) return false;
         const size_t count = file.read(bytes, sizeof(bytes));
         if (!count) return false;
         digest.add(bytes, count);
@@ -189,53 +191,17 @@ static bool verified_download(const char *path, const char *expected)
 }
 
 static bool download_to_littlefs(
+    const media_provision::Session &session,
     const char *url, const char *path,
     const char *progress_message)
 {
     control_panel_queue_download_progress(progress_message, 0);
-#if defined(MACLOCK_LOCAL)
-    NetworkClient client;
-    HTTPClient http;
-    if (!http.begin(client, url))
-    {
-        http.end();
-        return false;
-    }
-    const int status = http.GET();
-    if (status != HTTP_CODE_OK)
-    {
-        Serial.printf(
-            "[Mini vMac] Download failed: HTTP %d (%s)\n",
-            status, url);
-        http.end();
-        return false;
-    }
-    const String response = http.getString();
-    control_panel_queue_download_progress(progress_message, 100);
-    Serial.printf(
-        "[Mini vMac] Downloaded %lu bytes from %s\n",
-        static_cast<unsigned long>(response.length()), url);
-    http.end();
-    File output = LittleFS.open(path, "w");
-    const bool ok = output &&
-        response.length() &&
-        output.write(
-            reinterpret_cast<const uint8_t *>(response.c_str()),
-            response.length()) == response.length();
-    output.close();
-    if (!ok)
-    {
-        Serial.printf(
-            "[Mini vMac] Could not stage %lu downloaded bytes at %s\n",
-            static_cast<unsigned long>(response.length()), path);
-        LittleFS.remove(path);
-    }
-    return ok;
-#else
     WiFiClient client;
     HTTPClient http;
+    http.setConnectTimeout(5000);
+    http.setTimeout(5000);
     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-    if (!http.begin(client, url) || http.GET() != HTTP_CODE_OK)
+    if (!session.running() || !http.begin(client, url) || http.GET() != HTTP_CODE_OK || !session.running())
     {
         http.end();
         return false;
@@ -274,7 +240,7 @@ static bool download_to_littlefs(
     int last_progress = -1;
     uint32_t last_data_ms = millis();
     bool ok = true;
-    while (http.connected() && (remaining < 0 || remaining > 0))
+    while (session.running() && http.connected() && remaining != 0)
     {
         const size_t available = stream->available();
         if (!available)
@@ -317,12 +283,11 @@ static bool download_to_littlefs(
     heap_caps_free(buffer);
     output.close();
     http.end();
-    if (remaining > 0)
+    if (remaining > 0 || !session.running())
         ok = false;
     if (!ok)
         LittleFS.remove(path);
     return ok;
-#endif
 }
 
 static uint16_t zip_u16(const uint8_t *data)
@@ -340,40 +305,10 @@ static uint32_t zip_u32(const uint8_t *data)
 }
 
 static bool inflate_zip_entry(
+    const media_provision::Session &session,
     File &input, File &output, size_t compressed_size,
     size_t uncompressed_size)
 {
-#if defined(MACLOCK_LOCAL)
-    std::vector<uint8_t> compressed(compressed_size);
-    std::vector<uint8_t> uncompressed(uncompressed_size);
-    if (input.read(
-            compressed.data(), compressed.size()) != compressed.size())
-        return false;
-    z_stream stream = {};
-    if (inflateInit2(&stream, -MAX_WBITS) != Z_OK)
-        return false;
-    stream.next_in = compressed.data();
-    stream.avail_in = static_cast<uInt>(compressed.size());
-    stream.next_out = uncompressed.data();
-    stream.avail_out = static_cast<uInt>(uncompressed.size());
-    const int result = inflate(&stream, Z_FINISH);
-    const bool ok =
-        result == Z_STREAM_END &&
-        stream.total_out == uncompressed.size() &&
-        output.write(
-            uncompressed.data(), uncompressed.size()) ==
-            uncompressed.size();
-    if (!ok)
-        Serial.printf(
-            "[Mini vMac] ZIP inflate failed: result=%d, input=%lu/%lu, output=%lu/%lu\n",
-            result,
-            static_cast<unsigned long>(stream.total_in),
-            static_cast<unsigned long>(compressed.size()),
-            static_cast<unsigned long>(stream.total_out),
-            static_cast<unsigned long>(uncompressed.size()));
-    inflateEnd(&stream);
-    return ok;
-#else
     (void)uncompressed_size;
     auto allocate_buffer = [](size_t size) -> void *
     {
@@ -400,7 +335,7 @@ static bool inflate_zip_entry(
     size_t input_offset = 0;
     size_t output_offset = 0;
     tinfl_status status = TINFL_STATUS_NEEDS_MORE_INPUT;
-    while (status != TINFL_STATUS_DONE)
+    while (session.running() && status != TINFL_STATUS_DONE)
     {
         if (!available)
         {
@@ -444,10 +379,10 @@ static bool inflate_zip_entry(
             static_cast<unsigned long>(remaining),
             static_cast<unsigned long>(available));
     return ok;
-#endif
 }
 
 static bool extract_system7(
+    const media_provision::Session &session,
     const char *zip_path, const char *disk_path)
 {
     File input = LittleFS.open(zip_path, "r");
@@ -459,7 +394,7 @@ static bool extract_system7(
     bool local_header_found = false;
     uint8_t signature[4];
     const size_t search_limit = min(input.size(), size_t(4096));
-    while (input.position() + sizeof(signature) <= search_limit)
+    while (session.running() && input.position() + sizeof(signature) <= search_limit)
     {
         const size_t start = input.position();
         if (input.read(signature, sizeof(signature)) !=
@@ -478,7 +413,7 @@ static bool extract_system7(
     bool ok = false;
     size_t size = 0;
     while (
-        local_header_found &&
+        session.running() && local_header_found &&
         input.size() - input.position() >= 30)
     {
         uint8_t header[30];
@@ -515,7 +450,7 @@ static bool extract_system7(
             uint8_t buffer[4096];
             size_t remaining = compressed_size;
             ok = true;
-            while (remaining)
+            while (session.running() && remaining)
             {
                 const size_t count = min(remaining, sizeof(buffer));
                 if (input.read(buffer, count) != count ||
@@ -529,7 +464,7 @@ static bool extract_system7(
         }
         else if (method == 8)
             ok = inflate_zip_entry(
-                input, output, compressed_size, uncompressed_size);
+                session, input, output, compressed_size, uncompressed_size);
         output.close();
         File installed = LittleFS.open(disk_path, "r");
         size = installed ? installed.size() : 0;
@@ -552,21 +487,21 @@ static bool extract_system7(
     return true;
 }
 
-static void provision_minivmac_defaults()
+static void provision_minivmac_defaults(media_provision::Session &session)
 {
-    const bool ok = media_provision::provision(LittleFS,
-        [](const char *path, bool rom) {
-            return download_to_littlefs(
+    const bool ok = media_provision::provision(session, LittleFS,
+        [&](const char *path, bool rom) {
+            return download_to_littlefs(session,
                 rom ? "http://psychonaut.bplaced.net/MinivMac/vMac.ROM"
                     : "http://psychonaut.bplaced.net/MinivMac/MinivMac_disks/System7.zip",
                 path, rom ? "Downloading Macintosh ROM..." : "Downloading System 7 disk...");
         },
-        [](const char *path, bool rom) {
-            return verified_download(path, rom ? MACLOCK_ROM_SHA256 : MACLOCK_SYSTEM7_ZIP_SHA256);
+        [&](const char *path, bool rom) {
+            return verified_download(session, path, rom ? MACLOCK_ROM_SHA256 : MACLOCK_SYSTEM7_ZIP_SHA256);
         },
-        [](const char *archive, const char *disk) {
+        [&](const char *archive, const char *disk) {
             control_panel_queue_download_progress("Installing System 7 disk...", 100);
-            return extract_system7(archive, disk);
+            return extract_system7(session, archive, disk);
         });
     if (!ok) Serial.println("[Mini vMac] Media installation incomplete");
 }
@@ -574,36 +509,24 @@ static void provision_minivmac_defaults()
 static void minivmac_bootstrap_task(void *context)
 {
     auto *service = static_cast<ControlPanelService *>(context);
-    provision_minivmac_defaults();
+    auto &session = service->state().provisioning;
+    provision_minivmac_defaults(session);
     control_panel_queue_download_hide();
-
-    auto &state = service->state();
-    state.provisioning = false;
+    session.release();
     vTaskDelete(nullptr);
 }
 
-static void start_minivmac_bootstrap_impl(ControlPanelService &service)
+static bool start_minivmac_bootstrap_impl(ControlPanelService &service)
 {
     auto &state = service.state();
-    if (state.minivmac_bootstrap_attempted ||
-        state.provisioning || !state.progress_lock)
-        return;
-
-    state.minivmac_bootstrap_attempted = true;
-    if (LittleFS.exists("/vMac.ROM") &&
-        LittleFS.exists("/disk1.dsk"))
-        return;
-
-    state.provisioning = true;
-    const BaseType_t created = xTaskCreatePinnedToCore(
-        minivmac_bootstrap_task, "minivmac_assets", 12288,
-        &service, 1, &state.minivmac_bootstrap_task, 0);
-    if (created != pdPASS)
-    {
-        state.provisioning = false;
-        state.minivmac_bootstrap_task = nullptr;
-        Serial.println("[Mini vMac] Could not start asset worker");
-    }
+    if (!state.progress_lock || !state.provisioning.start())
+        return false;
+    if ((!LittleFS.exists("/vMac.ROM") || !LittleFS.exists("/disk1.dsk")) &&
+        xTaskCreatePinnedToCore(minivmac_bootstrap_task, "minivmac_assets", 12288,
+                                &service, 1, nullptr, 0) == pdPASS)
+        return true;
+    state.provisioning.release();
+    return false;
 }
 
 #endif
@@ -611,9 +534,14 @@ static void start_minivmac_bootstrap_impl(ControlPanelService &service)
 void register_control_panel_minivmac_routes_impl(WebServer &server) {
 #if !defined(MACLOCK_LOCAL) && defined(MACLOCK_ROM_SHA256) && defined(MACLOCK_SYSTEM7_ZIP_SHA256)
     maintenance_route(server, "/api/minivmac/provision", HTTP_POST, [] {
-        start_minivmac_bootstrap_impl(*active_control_panel);
-        send_result(active_control_panel->backgroundNetworkActive(),
-                    "Provision only missing media", active_control_panel->backgroundNetworkActive() ? 202 : 409);
+        const bool started = start_minivmac_bootstrap_impl(*active_control_panel);
+        send_result(started, started ? "Provision only missing media" : "Cannot start provisioning",
+                    started ? 202 : 409);
+    });
+    maintenance_route(server, "/api/minivmac/provision/cancel", HTTP_POST, [] {
+        const bool accepted = active_control_panel->state().provisioning.cancel();
+        send_result(accepted, accepted ? "Cancellation requested" : "No provisioning in progress",
+                    accepted ? 202 : 409);
     });
 #endif
     server.on("/api/minivmac/files", HTTP_GET, send_minivmac_files);

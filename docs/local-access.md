@@ -25,6 +25,14 @@ POST /api/minivmac/provision inside the window. Those legacy downloads are
 not confidential; the pins must come from trusted originals. The ZIP is
 checked before extraction. No existing ROM or disk is replaced by provisioning.
 
+In these custom builds only, use `POST /api/minivmac/provision/cancel` during
+the maintenance window to request cancellation. Stopping the panel also
+requests cancellation. A 202 acknowledges the request, not instantaneous
+cleanup: an in-flight network call can take time and an already admitted
+rename may finish. Wait for `provisioning: false` on `GET /api/minivmac/files`
+before retrying or uploading. Files already installed remain intact. Standard
+builds and the simulator expose neither provisioning POST route.
+
 In the clock face or loading screen editor, **File → Review unused images**
 previews up to 16 unused editor revisions of the selected saved project.
 Wait 30 seconds after uploading revision images. Confirm the named files to
