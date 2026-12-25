@@ -30,6 +30,7 @@
 #include "touch.h"
 #include <Preferences.h>
 #include "brightness.h"
+#include "loop_budget.h"
 #include "localization.h"
 #include "regional_settings.h"
 #include "selector_list_style.h"
@@ -997,6 +998,16 @@ static bool calib_axis_bounds(uint16_t near_a, uint16_t near_b,
     edge_min = (uint16_t)min_raw;
     edge_max = (uint16_t)max_raw;
     return true;
+}
+
+unsigned MaclockApp::idleDelayMs() const
+{
+    // Do not touch LVGL during a failed boot or synchronous emulation.
+    if (boot_recovery_ || current_state_ != UiState::Normal)
+        return 1;
+    return loop_idle_ms(lv_timer_get_time_until_next(),
+        requested_state_ != UiState::None || control_preview_pending_ ||
+        clock_press_pending_ || alarm_press_pending_);
 }
 
 void MaclockApp::setBacklight(uint8_t pwm)

@@ -258,7 +258,7 @@ int main(int argc, char **argv)
     {
         app.tick();
         maclock_local_reap_tasks();
-        delay(1);
+        delay(app.idleDelayMs());
     }
     if (!framebuffer_output.empty() &&
         !hal.saveFramebuffer(framebuffer_output))

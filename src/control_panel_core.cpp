@@ -184,7 +184,8 @@ void ControlPanelService::tick(const WifiModeSnapshot &wifi)
     deliver_download_progress(*state_);
     if (!wifi.enabled || !wifi.connected || wifi.portal_active)
     {
-        stop();
+        if (g_server_running || g_mdns_running)
+            stop();
         return;
     }
 

@@ -18,4 +18,5 @@ void setup()
 void loop()
 {
     app.tick();
+    delay(app.idleDelayMs());
 }

@@ -38,6 +38,7 @@ public:
 
     void begin();
     void tick();
+    unsigned idleDelayMs() const;
     void setBacklight(uint8_t pwm);
 
     void requestState(UiState state) override;
