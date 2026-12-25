@@ -19,7 +19,7 @@ static bool needs_asset_write(const char *path, const char *incoming, bool repor
 }
 
 bool install_assets(
-    UpdateService::State &state,
+    UpdateService::State &state, ManifestIndex &manifest_index,
     JsonObjectConst assets, const String &assets_url,
     String &error, const String &payload, const char *target, bool refresh)
 {
@@ -185,7 +185,7 @@ bool install_assets(
 
         return true;
     };
-    const bool verified = verify_asset_stream(input, assets, error, stage);
+    const bool verified = verify_asset_stream(input, assets, manifest_index, error, stage);
     http.end();
     if (!verified) return false;
 

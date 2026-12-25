@@ -174,12 +174,13 @@ bool perform_install(UpdateService::State &state)
         target_version, state.snapshot.latest_version,
         sizeof(target_version));
     portEXIT_CRITICAL(&state.mux);
-    if (!validate_manifest(manifest, target_version, error))
+    ManifestIndex index;
+    if (!validate_manifest(manifest, target_version, error, index))
     {
         set_error(state, error);
         return false;
     }
-    if (!install_assets(state, manifest["assets"].as<JsonObjectConst>(),
+    if (!install_assets(state, index, manifest["assets"].as<JsonObjectConst>(),
                         state.assets_url, error, payload, target_version, false))
     {
         if (state.preferences->getUChar("otaPhase", 0) == static_cast<uint8_t>(AssetPhase::Preparing))
@@ -251,12 +252,13 @@ bool perform_asset_refresh(UpdateService::State &state)
         set_error(state, "The update manifest is invalid");
         return false;
     }
-    if (!validate_manifest(manifest, target_version, error))
+    ManifestIndex index;
+    if (!validate_manifest(manifest, target_version, error, index))
     {
         set_error(state, error);
         return false;
     }
-    if (!install_assets(state,
+    if (!install_assets(state, index,
             manifest["assets"].as<JsonObjectConst>(),
             assets_url, error, payload, target_version, true) ||
         !set_phase(*state.preferences, AssetPhase::PendingBoot))

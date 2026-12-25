@@ -3,7 +3,7 @@
 // The caller supplies a sequential hashed reader and a staging sink. No
 // live path is published until the final directory and digest both pass.
 template<class Reader, class Sink>
-bool verify_asset_stream(Reader &input, JsonObjectConst assets, String &error, Sink consume)
+bool verify_asset_stream(Reader &input, JsonObjectConst assets, ManifestIndex &index, String &error, Sink consume)
 {
     JsonArrayConst files = assets["files"].as<JsonArrayConst>();
     size_t processed = 0;
@@ -14,7 +14,6 @@ bool verify_asset_stream(Reader &input, JsonObjectConst assets, String &error, S
         return false;
     }
     bool central_directory = false;
-    std::vector<String> archive_paths;
 
     while (input.remaining() >= 4)
     {
@@ -91,11 +90,9 @@ bool verify_asset_stream(Reader &input, JsonObjectConst assets, String &error, S
                     central_name[0] == '/'
                         ? String(central_name)
                         : String("/") + central_name;
-                JsonObjectConst central_file =
-                    find_manifest_file(
-                        files, central_path.c_str());
-                if (central_entries >= archive_paths.size() ||
-                    archive_paths[central_entries] != central_path ||
+                auto *central_entry = find_manifest_file(index, central_path.c_str());
+                JsonObjectConst central_file = central_entry ? central_entry->file : JsonObjectConst{};
+                if (!central_entry || central_entry->archive_order != central_entries ||
                     strlen(central_name) != name_length || central_name[0] == '/' ||
                     central_file.isNull() ||
                     !valid_asset_path(
@@ -194,8 +191,8 @@ bool verify_asset_stream(Reader &input, JsonObjectConst assets, String &error, S
         String path = archive_name[0] == '/'
                           ? String(archive_name)
                           : String("/") + archive_name;
-        JsonObjectConst file =
-            find_manifest_file(files, path.c_str());
+        auto *entry = find_manifest_file(index, path.c_str());
+        JsonObjectConst file = entry ? entry->file : JsonObjectConst{};
         if (strlen(archive_name) != name_length || archive_name[0] == '/' ||
             file.isNull() || !valid_asset_path(path.c_str()) ||
             static_cast<uint16_t>(file["method"] | 99) != method ||
@@ -209,17 +206,12 @@ bool verify_asset_stream(Reader &input, JsonObjectConst assets, String &error, S
             error = "The ZIP and asset manifest do not match";
             break;
         }
-        for (const String &seen : archive_paths)
+        if (entry->archive_order != UINT16_MAX)
         {
-            if (seen == path)
-            {
-                error = "The ZIP contains a duplicate asset";
-                break;
-            }
-        }
-        if (error.length())
+            error = "The ZIP contains a duplicate asset";
             break;
-        archive_paths.push_back(path);
+        }
+        entry->archive_order = static_cast<uint16_t>(processed);
 
         if (!consume(path, file, method, compressed_size, uncompressed_size))
         {

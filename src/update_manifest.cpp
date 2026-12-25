@@ -6,7 +6,7 @@ bool valid_sha256(const char *text)
 
 bool validate_manifest(
     JsonDocument &manifest, const char *expected_version,
-    String &error)
+    String &error, ManifestIndex &index)
 {
     const String version = manifest["version"] | "";
     if ((manifest["schema"] | 0) != 1 || !version.length() || version.length() >= 32 ||
@@ -40,7 +40,8 @@ bool validate_manifest(
         error = "The update manifest is incomplete";
         return false;
     }
-    std::vector<String> manifest_paths;
+    index.clear();
+    index.reserve(assets["files"].size());
     for (JsonObjectConst file :
          assets["files"].as<JsonArrayConst>())
     {
@@ -58,16 +59,18 @@ bool validate_manifest(
             error = "The update manifest contains an unsafe asset";
             return false;
         }
-        for (const String &other : manifest_paths)
+        index.push_back({path, file});
+    }
+    std::sort(index.begin(), index.end(), [](const ManifestEntry &a, const ManifestEntry &b) {
+        return strcmp(a.path, b.path) < 0;
+    });
+    for (size_t i = 1; i < index.size(); ++i)
+    {
+        if (!strcmp(index[i - 1].path, index[i].path))
         {
-            if (other == path)
-            {
-                error =
-                    "The update manifest contains duplicate assets";
-                return false;
-            }
+            error = "The update manifest contains duplicate assets";
+            return false;
         }
-        manifest_paths.emplace_back(path);
     }
     return true;
 }

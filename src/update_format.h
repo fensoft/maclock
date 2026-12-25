@@ -70,14 +70,20 @@ bool equals_digest(const String &left, const char *right)
            left.equalsIgnoreCase(right);
 }
 
-JsonObjectConst find_manifest_file(
-    JsonArrayConst files, const char *path)
+// Borrow immutable strings and object handles for the manifest lifetime.
+// ZIP order is independent of manifest order; UINT16_MAX is never an ordinal.
+struct ManifestEntry
 {
-    for (JsonObjectConst item : files)
-    {
-        const char *candidate = item["path"] | "";
-        if (strcmp(candidate, path) == 0)
-            return item;
-    }
-    return {};
+    const char *path;
+    JsonObjectConst file;
+    uint16_t archive_order = UINT16_MAX;
+};
+
+using ManifestIndex = std::vector<ManifestEntry>;
+
+static ManifestEntry *find_manifest_file(ManifestIndex &index, const char *path)
+{
+    auto it = std::lower_bound(index.begin(), index.end(), path,
+        [](const ManifestEntry &entry, const char *key) { return strcmp(entry.path, key) < 0; });
+    return it != index.end() && !strcmp(it->path, path) ? &*it : nullptr;
 }

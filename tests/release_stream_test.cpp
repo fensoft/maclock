@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include <cassert>
+#include <algorithm>
 #include <fstream>
 #include <vector>
 #include <strings.h>
@@ -56,10 +57,11 @@ struct FixtureReader
 bool accept(JsonDocument manifest, const Bytes &bytes)
 {
     String error;
-    if (!validate_manifest(manifest, "1.2.3", error)) return false;
+    ManifestIndex index;
+    if (!validate_manifest(manifest, "1.2.3", error, index)) return false;
     FixtureReader reader{bytes};
     std::vector<Bytes> flash;
-    return verify_asset_stream(reader, manifest["assets"], error,
+    return verify_asset_stream(reader, manifest["assets"], index, error,
         [&](const String &, JsonObjectConst file, uint16_t method, uint32_t compressed, uint32_t size)
         {
             Bytes input(compressed), output(size);
@@ -91,6 +93,11 @@ int main(int argc, char **argv)
     assert(!deserializeJson(original, json));
     Bytes bytes((std::istreambuf_iterator<char>(zip)), {});
     assert(accept(original, bytes));
+    JsonDocument reversed = original;
+    auto files = reversed["assets"]["files"].as<JsonArray>();
+    files[0].set(original["assets"]["files"][1]);
+    files[1].set(original["assets"]["files"][0]);
+    assert(accept(reversed, bytes));
     auto reject = [&](auto mutate)
     {
         JsonDocument copy = original;

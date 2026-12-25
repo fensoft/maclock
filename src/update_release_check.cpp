@@ -17,6 +17,7 @@
 
 #include <strings.h>
 #include <vector>
+#include <algorithm>
 
 #include "maclock_version.h"
 
