@@ -4,7 +4,14 @@
 #include "localization.h"
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
+#include "weather_transport.h"
+#ifdef MACLOCK_LOCAL
 #include <NetworkClient.h>
+using WeatherClient = NetworkClient; // curl verifies TLS on the host
+#else
+#include "verified_network_client.h"
+using WeatherClient = VerifiedNetworkClient;
+#endif
 #include <WiFi.h>
 #include <time.h>
 
@@ -49,9 +56,22 @@ static const char *language_code()
     }
 }
 
-static bool begin_http(HTTPClient &http, NetworkClient &client,
+static bool begin_http(HTTPClient &http, WeatherClient &client,
                        const String &url)
 {
+#ifndef MACLOCK_LOCAL
+    // Bootstrap UTC independently of the forecast. Only an authenticated
+    // forecast may later supply the offset used to adjust the local clock.
+    if (!weather::clockReady(time(nullptr)))
+    {
+        configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
+        struct tm utc = {};
+        if (!getLocalTime(&utc, 6000) || !weather::clockReady(time(nullptr)))
+            return false;
+    }
+    client.useSystemCertificateBundle();
+    client.setHandshakeTimeout(12);
+#endif
     http.useHTTP10(true);
     http.setConnectTimeout(kHttpTimeoutMs);
     http.setTimeout(kHttpTimeoutMs);
@@ -63,7 +83,7 @@ bool WifiService::State::geocode_city(WifiSettings &settings)
     set_status("Finding configured city...");
     Serial.printf("[Wi-Fi] Looking up city: %s\n", settings.city);
     String url =
-        String(F("http://geocoding-api.open-meteo.com/v1/search?name=")) +
+        String(weather::geocoding) +
         url_encode(settings.city) +
         F("&count=1&language=") +
         language_code() +
@@ -74,7 +94,7 @@ bool WifiService::State::geocode_city(WifiSettings &settings)
         url += settings.country;
     }
 
-    NetworkClient client;
+    WeatherClient client;
     HTTPClient http;
     if (!begin_http(http, client, url))
     {
@@ -177,15 +197,15 @@ bool WifiService::State::fetch_forecast(WifiSettings &settings)
     char url[512];
     snprintf(
         url, sizeof(url),
-        "http://api.open-meteo.com/v1/forecast"
+        "%s"
         "?latitude=%.6f&longitude=%.6f"
         "&current=temperature_2m,weather_code"
         "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
         "precipitation_probability_max"
         "&forecast_days=1&timezone=auto",
-        settings.latitude, settings.longitude);
+        weather::forecast, settings.latitude, settings.longitude);
 
-    NetworkClient client;
+    WeatherClient client;
     HTTPClient http;
     if (!begin_http(http, client, url))
     {

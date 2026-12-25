@@ -24,7 +24,7 @@
 #ifndef MACLOCK_LOCAL
 #include "asset_policy.h"
 #include "project_assets.h"
-#include <NetworkClientSecure.h>
+#include "verified_network_client.h"
 #include <SHA2Builder.h>
 #include <Update.h>
 #include <esp_app_desc.h>
@@ -37,18 +37,6 @@
 
 namespace
 {
-#ifndef MACLOCK_LOCAL
-class GithubNetworkClientSecure final
-    : public NetworkClientSecure
-{
-public:
-    void useSystemCertificateBundle()
-    {
-        attach_ssl_certificate_bundle(sslclient.get(), true);
-        _use_ca_bundle = true;
-    }
-};
-#endif
 
 static constexpr char kLatestReleaseUrl[] =
     "https://api.github.com/repos/fensoft/maclock/releases/latest";
@@ -219,7 +207,7 @@ String resolve_redirect_url(
 
 void set_http_connection_error(
     String &error, const char *prefix, int response,
-    GithubNetworkClientSecure &client)
+    VerifiedNetworkClient &client)
 {
     error = String(prefix) + ": " +
             HTTPClient::errorToString(response);
@@ -236,7 +224,7 @@ bool resolve_download_url(
     String current_url = source_url;
     for (uint8_t redirect = 0; redirect < 5; ++redirect)
     {
-        GithubNetworkClientSecure client;
+        VerifiedNetworkClient client;
         client.useSystemCertificateBundle();
         client.setHandshakeTimeout(30);
         HTTPClient http;
@@ -318,7 +306,7 @@ bool fetch_text(
     String current_url = url;
     for (uint8_t redirect = 0; redirect < 5; ++redirect)
     {
-        GithubNetworkClientSecure client;
+        VerifiedNetworkClient client;
         client.useSystemCertificateBundle();
         client.setHandshakeTimeout(30);
         HTTPClient http;
@@ -777,7 +765,7 @@ bool fetch_latest_release(
 #ifdef MACLOCK_LOCAL
     NetworkClient client;
 #else
-    GithubNetworkClientSecure client;
+    VerifiedNetworkClient client;
     client.useSystemCertificateBundle();
     client.setHandshakeTimeout(30);
 #endif

@@ -10,7 +10,7 @@ bool install_firmware(
     if (!resolve_download_url(
             state.firmware_url, download_url, error))
         return false;
-    GithubNetworkClientSecure client;
+    VerifiedNetworkClient client;
     client.useSystemCertificateBundle();
     client.setHandshakeTimeout(30);
     HTTPClient http;

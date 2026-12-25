@@ -308,6 +308,8 @@ int HTTPClient::GET()
         curl, CURLOPT_TIMEOUT_MS,
         static_cast<long>(timeout_ms_));
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    if (url_.startsWith("https://"))
+        curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, "https");
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(

@@ -78,7 +78,7 @@ bool install_assets(
     if (!resolve_download_url(
             assets_url, download_url, error))
         return false;
-    GithubNetworkClientSecure client;
+    VerifiedNetworkClient client;
     client.useSystemCertificateBundle();
     client.setHandshakeTimeout(30);
     HTTPClient http;
