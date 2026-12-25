@@ -13,6 +13,7 @@
 #include "maclock_local_bridge.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
@@ -469,13 +470,25 @@ void ESP32Encoder::localAdd(int64_t delta)
     count_.fetch_add(delta);
 }
 
+namespace
+{
+std::atomic<size_t> live_blocks{0};
+void *record_block(void *memory)
+{
+    if (memory) ++live_blocks;
+    return memory;
+}
+}
+
+size_t local_heap_live_blocks() { return live_blocks.load(); }
+
 void *heap_caps_malloc(size_t size, unsigned caps)
 {
     if (LocalHeapFailure::reject(caps)) return nullptr;
 #ifdef _WIN32
-    return _aligned_malloc(size, alignof(std::max_align_t));
+    return record_block(_aligned_malloc(size, alignof(std::max_align_t)));
 #else
-    return std::malloc(size);
+    return record_block(std::malloc(size));
 #endif
 }
 
@@ -490,9 +503,9 @@ void *heap_caps_calloc(
     void *result = _aligned_malloc(bytes, alignof(std::max_align_t));
     if (result)
         std::memset(result, 0, bytes);
-    return result;
+    return record_block(result);
 #else
-    return std::calloc(count, size);
+    return record_block(std::calloc(count, size));
 #endif
 }
 
@@ -501,17 +514,18 @@ void *heap_caps_aligned_alloc(
 {
     if (LocalHeapFailure::reject(caps)) return nullptr;
 #ifdef _WIN32
-    return _aligned_malloc(size, alignment);
+    return record_block(_aligned_malloc(size, alignment));
 #else
     void *result = nullptr;
     return posix_memalign(&result, alignment, size) == 0
-               ? result
+               ? record_block(result)
                : nullptr;
 #endif
 }
 
 void heap_caps_free(void *memory)
 {
+    if (memory) --live_blocks;
 #ifdef _WIN32
     _aligned_free(memory);
 #else

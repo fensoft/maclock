@@ -82,7 +82,19 @@ static void xSemaphoreTake(int *, int) {}
 static void xSemaphoreGive(int *) {}
 static bool simulate_oom = false;
 static constexpr int MALLOC_CAP_SPIRAM = 1;
-static void *heap_caps_malloc(size_t size, int) { return simulate_oom ? nullptr : malloc(size); }
+static unsigned live_blocks;
+static void *heap_caps_malloc(size_t size, int)
+{
+    void *block = simulate_oom ? nullptr : malloc(size);
+    if (block) ++live_blocks;
+    return block;
+}
+static void heap_caps_free(void *block)
+{
+    assert(block && live_blocks);
+    --live_blocks;
+    free(block);
+}
 #include "../../src/minivmac_disk.inc"
 
 int main()
@@ -97,6 +109,14 @@ int main()
         if (runs)
             assert(waits == 700);
     }
+    for (unsigned session = 0; session < 50; ++session)
+    {
+        assert(live_blocks == 0);
+        ArduinoFileState disk{};
+        disk.expand();
+        assert(live_blocks == (MINIVMAC_CACHE_KIB != 4));
+    }
+    assert(live_blocks == 0);
     ArduinoFileState state{};
     uint8_t expected[sizeof(state.File.bytes)], actual[8192];
     for (size_t i = 0; i < sizeof(expected); ++i)

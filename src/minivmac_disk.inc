@@ -20,7 +20,7 @@ struct ArduinoFileState
     ArduinoFileState() = default;
     ArduinoFileState(const ArduinoFileState &) = delete;
     ArduinoFileState &operator=(const ArduinoFileState &) = delete;
-    ~ArduinoFileState() { if (Cache != Local) free(Cache); }
+    ~ArduinoFileState() { if (Cache != Local) heap_caps_free(Cache); }
 
     size_t capacity() const { return Cache == Local ? kDiskCacheSize : MINIVMAC_CACHE_KIB * 1024; }
     void expand()

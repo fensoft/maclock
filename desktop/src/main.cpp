@@ -24,6 +24,7 @@ enum class SelfTestMode
     Legacy,
     Rotary,
     Alerts,
+    Sessions,
     Manual
 };
 
@@ -52,7 +53,7 @@ void print_usage(const char *program)
         << "  --headless\n"
         << "  --run-for-ms MILLISECONDS\n"
         << "  --framebuffer-out PATH\n"
-        << "  --self-test write|verify|visual|legacy|manual|rotary|alerts\n";
+        << "  --self-test write|verify|visual|legacy|manual|rotary|alerts|sessions\n";
 }
 
 bool parse_startup(
@@ -175,6 +176,8 @@ bool parse_options(
                 self_test = SelfTestMode::Visual;
             else if (std::strcmp(value, "legacy") == 0)
                 self_test = SelfTestMode::Legacy;
+            else if (std::strcmp(value, "sessions") == 0)
+                self_test = SelfTestMode::Sessions;
             else if (std::strcmp(value, "alerts") == 0)
                 self_test = SelfTestMode::Alerts;
             else if (std::strcmp(value, "rotary") == 0)
@@ -238,8 +241,9 @@ int main(int argc, char **argv)
             !options.touch_disconnected) return 2;
         options.startup = LocalStartupMode::Config;
     }
-    if (self_test == SelfTestMode::Alerts)
+    if (self_test == SelfTestMode::Alerts || self_test == SelfTestMode::Sessions)
     {
+        options.probe_sessions = self_test == SelfTestMode::Sessions;
         if (options.state_directory.empty() || options.data_directory.empty()) return 2;
         options.startup = LocalStartupMode::Clock;
         options.probe_pcm = true;
@@ -254,11 +258,14 @@ int main(int argc, char **argv)
         std::cerr << "Could not initialize LocalMaclockHal\n";
         return 1;
     }
-    if (self_test == SelfTestMode::Rotary || self_test == SelfTestMode::Alerts)
+    if (self_test == SelfTestMode::Rotary || self_test == SelfTestMode::Alerts ||
+        self_test == SelfTestMode::Sessions)
     {
         MaclockApp app(hal);
-        const bool passed = self_test == SelfTestMode::Rotary
-            ? checkRotarySettings(app) : checkAlertAudio(app, hal);
+        bool passed;
+        if (self_test == SelfTestMode::Rotary) passed = checkRotarySettings(app);
+        else if (self_test == SelfTestMode::Sessions) passed = checkEmulatorSessions(app, hal);
+        else passed = checkAlertAudio(app, hal);
         maclock_local_freertos_shutdown();
         return passed ? 0 : 1;
     }

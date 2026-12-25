@@ -295,6 +295,13 @@ clock view (three storage arrays and ten departure-board variant tables),
 then compares the recovered frame with the reference. The desktop HAL also
 tests capability filtering and retry. These tests do not model fragmentation.
 
+Run `python3 -B -m unittest discover -s tests -k emulator_repeated -v` for
+50 launches with a deliberately short synthetic ROM. The expected initialization
+failure follows the real ROM wait, safe-exit and render shutdown paths. After
+each return, the test checks the task count, non-silent PCM and remaining
+capability-allocator blocks after warmup. This does **not** boot Mac OS,
+measure ESP32 heap bytes, or exercise guest disk writes.
+
 Run `python3 -B -m unittest discover -s tests -k test_alert_pcm -v` for the
 alarm/timer priority and cancelled archive test. The alerts fixture counts
 non-silent decoded PCM frames after each handoff without playing or saving

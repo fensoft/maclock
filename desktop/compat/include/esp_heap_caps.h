@@ -13,6 +13,7 @@ void *heap_caps_calloc(
 void *heap_caps_aligned_alloc(
     size_t alignment, size_t size, unsigned capabilities);
 void heap_caps_free(void *memory);
+size_t local_heap_live_blocks();
 void heap_caps_malloc_extmem_enable(size_t limit);
 
 // Test-only, one-shot failure on the calling thread. Background decoders

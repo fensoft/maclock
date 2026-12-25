@@ -11,6 +11,59 @@
 #include <cstdio>
 #include <string>
 
+// This covers real worker creation, the upstream ROM wait loop, shutdown
+// and playback recovery, not guest execution or hardware timing.
+static bool checkEmulatorSessions(MaclockApp &app, LocalMaclockHal &hal)
+{
+    Preferences prefs;
+    if (!prefs.begin("maclock", false) || !prefs.putBool("wifi_on", false)) return false;
+    prefs.end();
+    app.begin();
+    for (auto path : {"/vMac.ROM", "/disk1.dsk"})
+    {
+        auto file = LittleFS.open(path, "r");
+        uint8_t bytes[7];
+        if (!file || file.size() != sizeof(bytes) || file.read(bytes, sizeof(bytes)) != sizeof(bytes) ||
+            std::memcmp(bytes, "fixture", sizeof(bytes))) return false;
+    }
+    if (LittleFS.exists("/disk2.dsk")) return false;
+    app.requestState(UiState::BootOptions);
+    app.tick();
+    const auto workers = maclock_local_reap_tasks();
+    size_t baseline = 0;
+    for (unsigned cycle = 1; cycle <= 50; ++cycle)
+    {
+        app.requestState(UiState::Emulator);
+        app.tick();
+        app.tick();
+        if (hal.sessionExits() != cycle || app.localState() != UiState::BootOptions ||
+            app.localViews().emulator_result != EmulatorResult::Initialization)
+        {
+            std::fprintf(stderr, "Session %u: exits=%u state=%d result=%d\n", cycle,
+                hal.sessionExits(), int(app.localState()), int(app.localViews().emulator_result));
+            return false;
+        }
+        const auto start = millis();
+        while (maclock_local_reap_tasks() > workers && millis() - start < 1000) delay(2);
+        if (maclock_local_reap_tasks() != workers) return false;
+        const auto frames = hal.nonSilentFrames();
+        if (!app.audio().play("/quack.mp3", 40)) return false;
+        while (hal.nonSilentFrames() == frames && millis() - start < 2500) delay(5);
+        if (hal.nonSilentFrames() == frames) return false;
+        // The first pass evicts the startup image cache. Compare subsequent
+        // sessions at the same point after worker retirement and PCM output.
+        const auto blocks = local_heap_live_blocks();
+        if (cycle == 1) baseline = blocks;
+        if (blocks != baseline)
+        {
+            std::fprintf(stderr, "Session %u: live heap blocks %zu vs %zu\n", cycle, blocks, baseline);
+            return false;
+        }
+    }
+    std::printf("50 short-ROM sessions, %zu persistent workers, audio restored\n", workers);
+    return true;
+}
+
 // Decode into the silent PCM probe. Never open a host playback device or
 // save sample data. An acknowledged suspension separates each measurement.
 static bool checkAlertAudio(MaclockApp &app, LocalMaclockHal &hal)

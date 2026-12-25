@@ -68,6 +68,17 @@ class Visual(unittest.TestCase):
                           for language in LANGUAGES.values()}
                 self.assertGreater(len(frames), 1, f"untranslated page {page}")
 
+    def test_emulator_repeated_short_rom_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            capture(SIMULATOR, directory, "sessions")
+            for name in ("vMac.ROM", "disk1.dsk"):
+                self.assertEqual((directory / "sessions-data" / name).read_bytes(), b"fixture")
+            # rb+ opens a writable overlay copy of the disk, never of the ROM.
+            overlay = directory / "sessions-state/littlefs"
+            self.assertFalse((overlay / "vMac.ROM").exists())
+            self.assertEqual((overlay / "disk1.dsk").read_bytes(), b"fixture")
+
     def test_alert_pcm_after_cancelled_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             capture(SIMULATOR, Path(tmp), "alerts")

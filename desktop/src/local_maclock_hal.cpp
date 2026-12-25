@@ -373,6 +373,8 @@ struct LocalMaclockHal::Impl
     bool begun = false;
     bool app_ready = false;
     bool emulator_active = false;
+    bool session_exit_sent = false;
+    unsigned session_exits = 0;
 
     SDL_Window *window = nullptr;
     SDL_Renderer *renderer = nullptr;
@@ -971,6 +973,7 @@ void LocalMaclockHal::emulatorModeChanged(bool active)
 {
     std::lock_guard<std::mutex> lock(impl_->io_mutex);
     impl_->emulator_active = active;
+    impl_->session_exit_sent = false;
 }
 
 bool LocalMaclockHal::overrideBootEmulator(
@@ -1019,9 +1022,23 @@ void LocalMaclockHal::delay(uint32_t milliseconds)
     } while (micros() < until);
 }
 
+unsigned LocalMaclockHal::sessionExits() const
+{
+    return impl_->session_exits;
+}
+
 void LocalMaclockHal::yield()
 {
     pump();
+    // Only the synchronous emulator owner may request exit. With a short
+    // fixture ROM the upstream wait loop yields instead of executing a guest.
+    if (impl_->options.probe_sessions && std::this_thread::get_id() == impl_->main_thread &&
+        impl_->emulator_active && !impl_->session_exit_sent)
+    {
+        impl_->session_exit_sent = true;
+        ++impl_->session_exits;
+        MinivMacAPI_RequestSafeExit();
+    }
     std::this_thread::yield();
 }
 
