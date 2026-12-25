@@ -213,10 +213,12 @@ durchsuchen, vorhören und eigene Klänge löschen. Eingebaute Klänge bleiben.
 
 ![Sound-Manager](img/manual/sound-manager-web.png)
 
-**Konfigurationssicherung** exportiert und importiert Einstellungen einschließlich
-Ladebildschirmprojekten, deren Dateien und der ausgewählten Ladeanzeige. Disketten
-des Emulators und vom Benutzer heruntergeladene Medien sind nicht Teil dieses
-Archivs und müssen separat gesichert werden. **MQTT** ermöglicht optional die
+**Konfigurationssicherung** sichert Einstellungen, Zifferblätter, Ladebildschirme
+mit ihren Dateien, Diashow-Fotos, heruntergeladene Klänge, Emulator-Disketten
+und das vorhandene ROM, aber keine Passwörter. Das Archiv vertraulich behandeln.
+Beim Wiederherstellen werden nur gleichnamige Dateien ersetzt. Andere Dateien bleiben erhalten.
+
+**MQTT** ermöglicht optional die
 Verbindung mit kompatibler Hausautomation.
 
 Fehlen Projekte oder deren Bilder nach einem Zurücksetzen des Desktop-Simulators,

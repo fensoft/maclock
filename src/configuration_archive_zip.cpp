@@ -20,7 +20,7 @@ namespace
 {
 static constexpr char kArchiveFormat[] =
     "maclock-configuration";
-static constexpr uint8_t kArchiveVersion = 2;
+static constexpr uint8_t kArchiveVersion = 3;
 static constexpr char kConfigurationEntry[] =
     "configuration.json";
 static constexpr char kDownloadedPrefix[] =
@@ -35,15 +35,11 @@ static constexpr char kRomPath[] =
     "/vMac.ROM";
 static constexpr char kRestoreRoot[] =
     "/.maclock-restore";
-static constexpr char kRestoreDownloaded[] =
-    "/.maclock-restore/downloaded";
-static constexpr char kRestoreFloppies[] =
-    "/.maclock-restore/floppies";
-static constexpr char kRestoreLoading[] =
-    "/.maclock-restore/loading";
-static constexpr char kRestoreRom[] =
-    "/.maclock-restore/vMac.ROM";
-static constexpr size_t kIoBufferSize = 4096;
+static constexpr char kRestoreJournal[] =
+    "/.maclock-restore/pending.json";
+static constexpr char kRestoreDraft[] =
+    "/.maclock-restore/draft.json";
+static constexpr size_t kIoBufferSize = 1024;
 static constexpr size_t kMaxConfigurationBytes =
     64U * 1024U;
 static constexpr uint32_t kMaxArchiveEntryBytes =
@@ -95,7 +91,8 @@ static uint32_t crc32_update(
 
 static bool valid_relative_path(const char *path)
 {
-    if (!path || !path[0] || path[0] == '/' ||
+    if (!path || !path[0] || path[0] == '/' || path[0] == '.' ||
+        strstr(path, "//") || strstr(path, "/.") || path[strlen(path) - 1] == '/' ||
         strchr(path, '\\') || strstr(path, "..") ||
         strlen(path) >= 160)
     {
@@ -130,8 +127,13 @@ static bool ensure_parent_directories(const char *path)
         if (*cursor != '/')
             continue;
         *cursor = '\0';
-        if (!LittleFS.exists(directory) &&
-            !LittleFS.mkdir(directory))
+        if (LittleFS.exists(directory))
+        {
+            File parent = LittleFS.open(directory, "r");
+            if (!parent || !parent.isDirectory())
+                return false;
+        }
+        else if (!LittleFS.mkdir(directory))
         {
             return false;
         }

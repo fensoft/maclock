@@ -9,6 +9,9 @@ class ConfigurationArchive
 public:
     struct State;
 
+    static bool recoveryPending();
+    static bool recover(ControlPanelEventSink &events);
+    void cancelUpload();
     void begin(ControlPanelEventSink &events);
     void sendExport(WebServer &server);
     void receiveUpload(WebServer &server);

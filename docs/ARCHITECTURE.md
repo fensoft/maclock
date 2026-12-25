@@ -256,10 +256,11 @@ method, and SHA-256 of every release-owned file.
 The firmware reader accepts stored and raw-DEFLATE entries and operates
 forward-only. A 32 KiB dictionary is the largest decompression allocation.
 Unchanged files are consumed without inflation. Changed files are written to a
-single temporary file, verified, and atomically renamed. Only after the whole
-archive verifies are obsolete release files deleted. `/downloaded/` is
-excluded from manifest validation, replacement, deletion, and free-space
-reclamation. An NVS work marker causes an interrupted reconciliation to restart
+single temporary file, verified, and atomically renamed. Neither full OTA nor refresh prunes paths absent from the
+manifest. For existing clock-face and loading assets, the installer skips
+local edits and unknown files: it replaces only bytes matching the running
+firmware's tracked project fingerprints. Without Git metadata at build time,
+existing project files are preserved. Missing files can still be added. An NVS work marker causes an interrupted reconciliation to restart
 the stream and skip files that already match.
 
 Firmware is accepted only when its ESP image metadata identifies an ESP32-S3
@@ -562,15 +563,19 @@ Three storage mechanisms have different lifetimes:
 | LittleFS | UI assets, audio, ROM, and mutable emulator disk images |
 
 The NVS appearance record includes the selected custom clock face and
-`loading_screen`. Configuration archives serialize settings and include all
-`/loading` project files, `/downloaded` media, root disk images, and the ROM.
-Import replaces loading projects when the archive contains them; a missing
-selected project recovers at runtime through loading-project fallback.
+`loading_screen`. Continuous Seconds uses the NVS-safe `cont_seconds` key.
+Configuration ZIP v3 includes settings, `/clockface`, `/loading`, `/screensaver`
+photos, `/downloaded` media, root disk images and the ROM. Imports also accept
+v2. Matching files are replaced; absent files are preserved. The parser stages
+all entries and checks CRCs before publishing a rollback journal under
+`/.maclock-restore`. Old files remain there until the settings and calibration
+writes succeed. Removing the journal commits the restore. A pending journal
+defers direct emulator launch so startup can roll back interrupted work.
+If rollback fails the journal remains and blocks further imports.
 
 LittleFS contains user-significant emulator disks. The one-time 1.0.0 USB
 repartition and filesystem upload are deliberately destructive. Normal OTA
-reconciliation overwrites release-owned content and removes other root files,
-but never changes `/downloaded/`.
+reconciliation never sweeps unrelated files or changes `/downloaded/`.
 
 ## Development And Verification
 

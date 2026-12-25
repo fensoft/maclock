@@ -38,6 +38,7 @@
 #include "input_service.h"
 #include "audio_service.h"
 #include "control_panel.h"
+#include "configuration_archive.h"
 #include "mqtt_service.h"
 #include "settings_store.h"
 #include "fensoft_logo.h"

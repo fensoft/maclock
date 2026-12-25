@@ -214,10 +214,12 @@ possono essere rimossi.
 
 ![Gestione suoni](img/manual/sound-manager-web.png)
 
-**Backup configurazione** esporta e ripristina le impostazioni, compresi progetti
-e file delle schermate di caricamento e la schermata selezionata. I dischi
-dell’emulatore e i media scaricati dall’utente non fanno parte dell’archivio e
-devono essere protetti separatamente. **MQTT** offre un collegamento facoltativo
+**Backup configurazione** include impostazioni, quadranti, schermate di caricamento
+e relativi file, foto, suoni scaricati, dischi e ROM dell’emulatore se presente.
+Non include le password. Conserva lo ZIP in privato. Il ripristino sostituisce
+i file con lo stesso percorso e conserva gli altri.
+
+**MQTT** offre un collegamento facoltativo
 alla domotica compatibile.
 
 Se progetti o immagini mancano dopo il ripristino del simulatore desktop,

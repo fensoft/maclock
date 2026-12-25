@@ -42,7 +42,7 @@ void MaclockApp::begin()
     g_floppy_sound_volume =
         settings_store.loadFloppySoundVolume(60);
     timer_service.begin(settings_store.preferences());
-    control_panel_service.begin(*this);
+    const bool recovering = ConfigurationArchive::recoveryPending();
     EmulatorHardwareBridge::bind(display_service);
     display_service.beginPanel();
     touch_eeprom_begin();
@@ -69,7 +69,7 @@ void MaclockApp::begin()
     hal_.appReady();
     bool emulator_returned_to_menu = false;
 
-    if (!boot_options_requested && g_boot_floppy_emulator &&
+    if (!recovering && !boot_options_requested && g_boot_floppy_emulator &&
         touchscreen_available_) {
         run_emulator();
         emulator_returned_to_menu = true;
@@ -123,6 +123,9 @@ void MaclockApp::begin()
     pinMode(GPIO_BAT_EN, OUTPUT);
     digitalWrite(GPIO_BAT_EN, 1);
 
+    if (!ConfigurationArchive::recover(*this))
+        Serial.println("Backup rollback incomplete; retaining recovery journal");
+    control_panel_service.begin(*this);
     input_service.startTask();
 
     audio_service.startTask();

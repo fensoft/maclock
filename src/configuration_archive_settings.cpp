@@ -196,7 +196,8 @@ static bool deserialize_configuration(
     if (strcmp(
             document["format"] | "",
             kArchiveFormat) != 0 ||
-        (document["version"] | 0) != kArchiveVersion)
+        ((document["version"] | 0) != 2 &&
+         (document["version"] | 0) != kArchiveVersion))
     {
         error = "Unsupported Maclock backup format";
         return false;

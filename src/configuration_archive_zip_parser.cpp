@@ -4,12 +4,13 @@ class RestoreParser
 public:
     bool begin()
     {
+        if (LittleFS.exists(kRestoreJournal))
+        {
+            fail("A previous restore needs recovery");
+            return false;
+        }
         abort();
-        remove_tree(kRestoreRoot);
-        if (!LittleFS.mkdir(kRestoreRoot) ||
-            !LittleFS.mkdir(kRestoreDownloaded) ||
-            !LittleFS.mkdir(kRestoreFloppies) ||
-            !LittleFS.mkdir(kRestoreLoading))
+        if (LittleFS.exists(kRestoreRoot) || !LittleFS.mkdir(kRestoreRoot))
         {
             fail("Could not create restore staging folders");
             return false;
@@ -161,7 +162,8 @@ public:
     {
         if (output_)
             output_.close();
-        remove_tree(kRestoreRoot);
+        if (!LittleFS.exists(kRestoreJournal))
+            remove_tree(kRestoreRoot);
         state_ = ParserState::Failed;
         error_.clear();
         configuration_.clear();
@@ -172,7 +174,7 @@ public:
         central_offset_ = 0;
         entry_count_ = 0;
         configuration_seen_ = false;
-        loading_files_seen_ = false;
+        media_.clear();
     }
 
     const String &configuration() const
@@ -185,7 +187,7 @@ public:
         return error_;
     }
 
-    bool loadingFilesSeen() const { return loading_files_seen_; }
+    const std::vector<String> &media() const { return media_; }
 
 private:
     enum class ParserState : uint8_t
@@ -215,6 +217,7 @@ private:
         const uint32_t compressed_size =
             read_u32(field_ + 14);
         data_remaining_ = read_u32(field_ + 18);
+        entry_size_ = data_remaining_;
         name_remaining_ = read_u16(field_ + 22);
         extra_remaining_ = read_u16(field_ + 24);
         field_length_ = 0;
@@ -269,85 +272,21 @@ private:
             configuration_.clear();
             configuration_.reserve(data_remaining_);
         }
-        else if (name_.startsWith(kDownloadedPrefix))
-        {
-            const String relative =
-                name_.substring(strlen(kDownloadedPrefix));
-            if (!valid_relative_path(relative.c_str()))
-            {
-                fail("The backup contains an invalid downloaded path");
-                return false;
-            }
-            const String path =
-                String(kRestoreDownloaded) + "/" + relative;
-            if (!ensure_parent_directories(path.c_str()))
-            {
-                fail("Could not create restore folders");
-                return false;
-            }
-            output_ = LittleFS.open(path.c_str(), "w");
-            if (!output_)
-            {
-                fail("Could not stage a downloaded file");
-                return false;
-            }
-        }
-        else if (name_.startsWith(kFloppyPrefix))
-        {
-            const String relative =
-                name_.substring(strlen(kFloppyPrefix));
-            if (!valid_relative_path(relative.c_str()) ||
-                strchr(relative.c_str(), '/') ||
-                !is_floppy_name(relative.c_str()))
-            {
-                fail("The backup contains an invalid floppy path");
-                return false;
-            }
-            const String path =
-                String(kRestoreFloppies) + "/" + relative;
-            output_ = LittleFS.open(path.c_str(), "w");
-            if (!output_)
-            {
-                fail("Could not stage a floppy image");
-                return false;
-            }
-        }
-        else if (name_.startsWith(kLoadingPrefix))
-        {
-            const String relative = name_.substring(strlen(kLoadingPrefix));
-            if (!valid_relative_path(relative.c_str()) ||
-                !strchr(relative.c_str(), '/'))
-            {
-                fail("The backup contains an invalid loading path");
-                return false;
-            }
-            const String path = String(kRestoreLoading) + "/" + relative;
-            if (!ensure_parent_directories(path.c_str()))
-            {
-                fail("Could not create loading restore folders");
-                return false;
-            }
-            output_ = LittleFS.open(path.c_str(), "w");
-            if (!output_)
-            {
-                fail("Could not stage a loading screen file");
-                return false;
-            }
-            loading_files_seen_ = true;
-        }
-        else if (name_ == kRomEntry)
-        {
-            output_ = LittleFS.open(kRestoreRom, "w");
-            if (!output_)
-            {
-                fail("Could not stage the Macintosh ROM");
-                return false;
-            }
-        }
         else
         {
-            fail("The ZIP archive contains an unexpected file");
-            return false;
+            if (!restore_destination(name_).length())
+            {
+                fail("The backup contains an invalid media path");
+                return false;
+            }
+            const String path = transaction_file("new", media_.size());
+            output_ = LittleFS.open(path.c_str(), "w");
+            if (!output_)
+            {
+                fail("Could not stage a restored file");
+                return false;
+            }
+            media_.push_back(name_);
         }
         return data_remaining_ ? true : finish_entry();
     }
@@ -362,6 +301,19 @@ private:
         {
             fail("A ZIP entry failed its CRC check");
             return false;
+        }
+        // A buffered filesystem may report a successful write before it
+        // runs out of space at close. Verify what was actually persisted.
+        if (!current_is_configuration_)
+        {
+            ExportEntry staged;
+            staged.source_path = transaction_file("new", media_.size() - 1);
+            if (!calculate_file_crc(staged, error_) ||
+                staged.size != entry_size_ || staged.crc != expected_crc_)
+            {
+                fail("Could not verify staged backup media");
+                return false;
+            }
         }
         ++entry_count_;
         current_is_configuration_ = false;
@@ -396,11 +348,12 @@ private:
     uint32_t expected_crc_ = 0;
     uint32_t current_crc_ = 0;
     uint32_t data_remaining_ = 0;
+    uint32_t entry_size_ = 0;
     uint16_t name_remaining_ = 0;
     uint16_t extra_remaining_ = 0;
     uint16_t entry_count_ = 0;
     bool current_is_configuration_ = false;
     bool configuration_seen_ = false;
-    bool loading_files_seen_ = false;
+    std::vector<String> media_;
 };
 #endif

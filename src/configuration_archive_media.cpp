@@ -57,35 +57,6 @@ static void remove_tree(const char *path)
     LittleFS.rmdir(path);
 }
 
-static bool move_staged_files(
-    const char *staging_root,
-    const char *destination_root)
-{
-    std::vector<String> files;
-    collect_files(staging_root, files);
-    const size_t prefix_length = strlen(staging_root);
-    for (const String &source : files)
-    {
-        const char *suffix =
-            source.c_str() + prefix_length;
-        const String destination =
-            String(destination_root) + suffix;
-        if (!ensure_parent_directories(
-                destination.c_str()))
-        {
-            return false;
-        }
-        if (LittleFS.exists(destination.c_str()))
-            LittleFS.remove(destination.c_str());
-        if (!LittleFS.rename(
-                source.c_str(), destination.c_str()))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
 static void collect_root_floppies(
     std::vector<String> &files)
 {
@@ -110,43 +81,30 @@ static void collect_root_floppies(
     root.close();
 }
 
-static bool replace_restored_files(bool replace_loading)
+// Staging and rollback files are flat, indexed by validated archive order.
+// Never use a client-supplied path inside the transaction directory.
+static String transaction_file(const char *prefix, size_t index)
 {
-    remove_tree("/downloaded");
-    if (!LittleFS.mkdir("/downloaded") ||
-        !move_staged_files(
-            kRestoreDownloaded, "/downloaded"))
-    {
-        return false;
-    }
+    return String(kRestoreRoot) + "/" + prefix + String(static_cast<unsigned>(index));
+}
 
-    std::vector<String> existing_floppies;
-    collect_root_floppies(existing_floppies);
-    for (const String &path : existing_floppies)
+static String restore_destination(const String &name)
+{
+    if (name.length() >= 160 || name.length() != strlen(name.c_str()) ||
+        !valid_relative_path(name.c_str()))
+        return {};
+    if (name == kRomEntry)
+        return kRomPath;
+    if (name.startsWith(kFloppyPrefix))
     {
-        if (!LittleFS.remove(path.c_str()))
-            return false;
+        const String disk = name.substring(strlen(kFloppyPrefix));
+        return is_floppy_name(disk.c_str()) ? String("/") + disk : String();
     }
-    if (!move_staged_files(kRestoreFloppies, ""))
-        return false;
-
-    if (LittleFS.exists(kRestoreRom))
-    {
-        if (LittleFS.exists(kRomPath) &&
-            !LittleFS.remove(kRomPath))
-        {
-            return false;
-        }
-        if (!LittleFS.rename(kRestoreRom, kRomPath))
-            return false;
-    }
-    if (replace_loading)
-    {
-        remove_tree("/loading");
-        if (!LittleFS.mkdir("/loading") ||
-            !move_staged_files(kRestoreLoading, "/loading"))
-            return false;
-    }
-    return true;
+    if (name.startsWith(kDownloadedPrefix) ||
+        name.startsWith(kLoadingPrefix) ||
+        name.startsWith("clockface/") ||
+        name.startsWith("screensaver/"))
+        return String("/") + name;
+    return {};
 }
 #endif

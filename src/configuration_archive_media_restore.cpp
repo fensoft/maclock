@@ -49,6 +49,8 @@ static void resolve_restored_sounds(
     }
 }
 
+#include "configuration_archive_transaction.h"
+
 static void send_result(
     WebServer &server, bool ok, const char *message,
     const std::vector<String> &warnings,

@@ -1,0 +1,164 @@
+"""Run with MACLOCK_SIMULATOR pointing at the built desktop executable."""
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import unittest
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+import zipfile
+
+
+@unittest.skipUnless(os.getenv("MACLOCK_SIMULATOR"), "set MACLOCK_SIMULATOR")
+class BackupTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.data = self.root / "data"
+        self.live = self.root / "state" / "littlefs"
+        self.live.mkdir(parents=True)
+        self.data.mkdir()
+        builtins = Path(__file__).resolve().parents[1] / "data"
+        for path in builtins.glob("*.png"):
+            shutil.copyfile(path, self.data / path.name)
+        for group in ("clockface", "loading"):
+            shutil.copytree(builtins / group / "macintosh", self.data / group / "macintosh")
+        # Prevent any emulator media provisioning. Never mount a personal profile.
+        for path in ["disk1.dsk", "vMac.ROM"]:
+            (self.data / path).write_bytes(b"synthetic")
+        for path in ["clockface/mine/clockface.json", "clockface/mine/image.png",
+                     "screensaver/photo.jpg", "loading/custom/loading.json",
+                     "downloaded/test.mp3", "disk2.dsk"]:
+            target = self.live / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"{}" if path.endswith(".json") else b"original")
+        self.start()
+
+    def start(self):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        self.base = f"http://127.0.0.1:{port}/api/configuration/"
+        self.process = subprocess.Popen([
+            os.environ["MACLOCK_SIMULATOR"], "--headless", "--startup", "clock", "--floppy-inserted",
+            "--data-dir", str(self.data), "--state-dir", str(self.live.parent),
+            "--http-port", str(port), "--run-for-ms", "60000",
+        ], stdout=subprocess.DEVNULL, env=dict(os.environ, http_proxy="http://127.0.0.1:1",
+            https_proxy="http://127.0.0.1:1", no_proxy="127.0.0.1"))
+        self.addCleanup(self.stop)
+        for _ in range(150):
+            try:
+                self.archive = self.export()
+                return
+            except URLError:
+                if self.process.poll() is not None:
+                    break
+                time.sleep(0.1)
+        self.fail(f"Simulator did not start: {self.process.poll()}")
+
+    def stop(self):
+        if self.process.poll() is None:
+            self.process.terminate()
+            self.process.wait(timeout=10)
+
+    def export(self):
+        with urlopen(self.base + "export", timeout=5) as response:
+            with zipfile.ZipFile(io.BytesIO(response.read())) as archive:
+                return {name: archive.read(name) for name in archive.namelist()}
+
+    def restore(self, entries, status=200):
+        body = io.BytesIO()
+        body.write(b'--boundary\r\nContent-Disposition: form-data; name="file"; '
+                   b'filename="backup.zip"\r\nContent-Type: application/zip\r\n\r\n')
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, "w") as archive:
+            for name, value in entries.items():
+                archive.writestr(name, value)
+        body.write(payload.getvalue())
+        body.write(b'\r\n--boundary--\r\n')
+        request = Request(self.base + "import", body.getvalue(),
+                          {"Content-Type": "multipart/form-data; boundary=boundary"})
+        try:
+            response = urlopen(request, timeout=10)
+        except HTTPError as exc:
+            response = exc
+        with response:
+            result = json.load(response)
+            self.assertEqual(response.status, status, result)
+
+    def test_round_trip(self):
+        for name in ["clockface/mine/image.png", "screensaver/photo.jpg",
+                     "clockface/mine/clockface.json", "loading/custom/loading.json"]:
+            self.assertIn(name, self.archive)
+            (self.live / name).unlink()
+        expected = self.archive
+        self.restore(expected)
+        # Restore reconnects Wi-Fi; restarting also verifies durable state.
+        self.stop()
+        self.start()
+        self.assertEqual(self.archive, expected)
+
+    def test_legacy_merge_and_invalid_upload_retry(self):
+        config = json.loads(self.archive["configuration.json"])
+        config["version"] = 2
+        legacy = {"configuration.json": json.dumps(config), "downloaded/new.mp3": b"new"}
+        self.restore({**legacy, "unexpected": b"bad"}, 400)
+        self.assertEqual(self.export(), self.archive)
+        self.restore(legacy)
+        self.assertEqual((self.live / "disk2.dsk").read_bytes(), b"original")
+        self.assertEqual((self.live / "downloaded/test.mp3").read_bytes(), b"original")
+        self.assertEqual((self.live / "downloaded/new.mp3").read_bytes(), b"new")
+
+    def test_failed_install_keeps_originals(self):
+        # A regular file blocks the second destination directory.
+        (self.live / "loading/blocked").write_bytes(b"keep")
+        self.restore({"configuration.json": self.archive["configuration.json"],
+                      "downloaded/test.mp3": b"replacement",
+                      "loading/blocked/image.png": b"new"}, 500)
+        self.assertEqual((self.live / "downloaded/test.mp3").read_bytes(), b"original")
+        self.assertEqual((self.live / "loading/blocked").read_bytes(), b"keep")
+        self.assertEqual((self.live / "disk2.dsk").read_bytes(), b"original")
+
+    def test_interrupted_restore_recovers_on_restart(self):
+        previous = json.loads(self.archive["configuration.json"])
+        previous["settings"]["brightness"] = 3
+        self.stop()
+        staging = self.live / ".maclock-restore"
+        staging.mkdir()
+        (self.live / "disk2.dsk").rename(staging / "old0")
+        (self.live / "disk2.dsk").write_bytes(b"partial")
+        (self.live / "disk3.dsk").write_bytes(b"new")
+        (staging / "pending.json").write_text(json.dumps({
+            "previous": json.dumps(previous),
+            "files": [
+                {"name": "floppies/disk2.dsk", "existed": True},
+                {"name": "floppies/disk3.dsk", "existed": False},
+            ],
+        }))
+        self.start()
+        self.assertEqual(self.archive["floppies/disk2.dsk"], b"original")
+        self.assertNotIn("floppies/disk3.dsk", self.archive)
+        settings = json.loads(self.archive["configuration.json"])["settings"]
+        self.assertEqual(settings["brightness"], 3)
+        self.assertFalse(staging.exists())
+
+    def test_late_settings_failure_reverts_files_and_preferences(self):
+        # The archive codec accepts a two-character country; the Wi-Fi service
+        # rejects nonletters after appearance, alarm and touch writes.
+        before = self.archive
+        invalid = json.loads(before["configuration.json"])
+        invalid["settings"]["brightness"] = 2
+        invalid["wifi"]["country"] = "12"
+        self.restore({"configuration.json": json.dumps(invalid),
+                      "floppies/disk2.dsk": b"replacement",
+                      "clockface/mine/new.png": b"new"}, 500)
+        self.stop()
+        self.start()
+        self.assertEqual(self.archive, before)
+        self.assertFalse((self.live / ".maclock-restore").exists())

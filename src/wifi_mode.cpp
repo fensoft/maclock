@@ -1,3 +1,4 @@
+#include "checked_preferences.h"
 #include "wifi_mode_internal.h"
 
 #include <ArduinoJson.h>
@@ -1176,32 +1177,22 @@ bool WifiService::restoreSettings(
         current.enabled != settings.enabled ||
         strcmp(current.ssid, settings.ssid) != 0;
 
-    if (g_preferences)
-    {
-        g_preferences->putBool(
-            "wifi_on", settings.enabled);
-        g_preferences->putString(
-            "wifi_ssid", settings.ssid);
-        g_preferences->putString(
-            "wifi_city", settings.city);
-        g_preferences->putString(
-            "wifi_country", country);
-        g_preferences->putBool(
-            "wifi_coord", settings.coordinates_valid);
-        g_preferences->putDouble(
-            "wifi_lat", settings.latitude);
-        g_preferences->putDouble(
-            "wifi_lon", settings.longitude);
-        g_preferences->putString(
-            "wifi_loc", settings.location);
-        g_preferences->putString(
-            "wifi_tz", settings.timezone);
-        g_preferences->putInt(
-            "wifi_offset", settings.utc_offset_seconds);
-    }
+    if (!g_preferences ||
+        g_preferences->putBool("wifi_on", settings.enabled) != 1 ||
+        !savePreferenceText(*g_preferences, "wifi_ssid", settings.ssid) ||
+        !savePreferenceText(*g_preferences, "wifi_city", settings.city) ||
+        !savePreferenceText(*g_preferences, "wifi_country", country.c_str()) ||
+        g_preferences->putBool("wifi_coord", settings.coordinates_valid) != 1 ||
+        g_preferences->putDouble("wifi_lat", settings.latitude) != sizeof(double) ||
+        g_preferences->putDouble("wifi_lon", settings.longitude) != sizeof(double) ||
+        !savePreferenceText(*g_preferences, "wifi_loc", settings.location) ||
+        !savePreferenceText(*g_preferences, "wifi_tz", settings.timezone) ||
+        g_preferences->putInt("wifi_offset", settings.utc_offset_seconds) != sizeof(int32_t))
+        return false;
 
     WifiBackupSettings normalized = settings;
     copy_text(normalized.country, country);
+    g_restore_pending = false;
     if (network_changed)
     {
         g_pending_restore = normalized;

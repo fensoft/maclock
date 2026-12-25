@@ -220,10 +220,12 @@ no se pueden borrar.
 
 ![Gestor de sonidos](img/manual/sound-manager-web.png)
 
-**Copia de configuración** exporta y restaura los ajustes, los proyectos de
-pantalla de carga y sus PNG, además de la pantalla de carga seleccionada. Haz
-una copia separada de los discos del emulador y los medios descargados por el
-usuario: no forman parte de este archivo. **MQTT** ofrece una integración
+**Copia de configuración** incluye ajustes, esferas, pantallas de carga y sus
+recursos, fotos, sonidos descargados, discos y la ROM del emulador si existe.
+No incluye contraseñas. Guarda el ZIP en privado. Al restaurar se sustituyen
+los archivos con la misma ruta y se conservan los demás.
+
+**MQTT** ofrece una integración
 opcional con sistemas domóticos compatibles.
 
 ## 13. Actualizaciones

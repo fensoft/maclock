@@ -72,18 +72,25 @@ static bool build_export_entries(
         0xFFFFFFFFUL;
     entries.push_back(configuration);
 
-    std::vector<String> downloaded;
-    collect_files("/downloaded", downloaded);
-    for (const String &path : downloaded)
+    // Keep project-local assets alongside the JSON and selected project ID.
+    for (const char *root : {"/downloaded", "/loading", "/clockface", "/screensaver"})
     {
-        ExportEntry entry;
-        entry.source_path = path;
-        entry.archive_name =
-            String(kDownloadedPrefix) +
-            path.substring(strlen("/downloaded/"));
-        if (!calculate_file_crc(entry, error))
-            return false;
-        entries.push_back(entry);
+        std::vector<String> files;
+        collect_files(root, files);
+        for (const String &path : files)
+        {
+            ExportEntry entry;
+            entry.source_path = path;
+            entry.archive_name = path.substring(1);
+            if (restore_destination(entry.archive_name) != path)
+            {
+                error = String("Unsupported backup path: ") + path;
+                return false;
+            }
+            if (!calculate_file_crc(entry, error))
+                return false;
+            entries.push_back(entry);
+        }
     }
 
     std::vector<String> floppies;
@@ -99,18 +106,6 @@ static bool build_export_entries(
             (name ? name + 1 : path.c_str());
         if (!calculate_file_crc(entry, error))
             return false;
-        entries.push_back(entry);
-    }
-
-    std::vector<String> loading;
-    collect_files("/loading", loading);
-    for (const String &path : loading)
-    {
-        ExportEntry entry;
-        entry.source_path = path;
-        entry.archive_name = String(kLoadingPrefix) +
-            path.substring(strlen("/loading/"));
-        if (!calculate_file_crc(entry, error)) return false;
         entries.push_back(entry);
     }
 

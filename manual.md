@@ -355,10 +355,11 @@ Open **Configuration Backup** to save a copy of your settings. Keep a recent
 backup, especially before making many changes. The same application restores a
 previous backup.
 
-Configuration archives include loading-screen projects, their assets, and the
-selected loading screen. They do not replace the need to protect emulator disks
-or media that you downloaded yourself. Back up those files separately before a
-filesystem upload, reset, or file replacement.
+Configuration backups include clock faces, loading screens, their assets,
+slideshow photos, downloaded sounds, emulator disks and the ROM if present.
+Keep the ZIP private. Passwords are excluded. Restore replaces matching files
+and keeps files absent from the archive, including when restoring an older
+backup. Leave room for a staged copy and keep separate copies of valuable disks.
 
 ### Optional home automation
 

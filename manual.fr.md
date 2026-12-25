@@ -239,10 +239,12 @@ pas supprimables.
 
 ![Gestionnaire de sons](img/manual/sound-manager-web.png)
 
-**Sauvegarde de configuration** exporte et restaure vos réglages, les projets
-d’écran de chargement et leurs PNG, ainsi que l’écran de chargement sélectionné.
-Conservez aussi une copie séparée des disques de l’émulateur et des médias
-téléchargés par l’utilisateur : ils ne font pas partie de cette archive.
+**Sauvegarde de configuration** inclut les réglages, les cadrans, les écrans
+de chargement et leurs fichiers, les photos du diaporama, les sons téléchargés,
+les disques et la ROM de l’émulateur si elle est présente. Les mots de passe
+sont exclus. Gardez cette archive privée. La restauration remplace les fichiers
+de même chemin et conserve les autres.
+
 L’application **MQTT** permet l’intégration facultative à une installation
 domotique.
 

@@ -154,7 +154,7 @@ bool touch_load_calibration()
     return true;
 }
 
-void touch_save_calibration()
+bool touch_save_calibration()
 {
     TouchCalibData data = {};
     data.magic = kCalibMagic;
@@ -163,7 +163,7 @@ void touch_save_calibration()
     data.miny = min_y;
     data.maxy = max_y;
     EEPROM.put(0, data);
-    EEPROM.commit();
+    return EEPROM.commit();
 }
 
 TouchCalibration touch_calibration()
@@ -200,8 +200,7 @@ bool touch_restore_calibration(
         touch_set_calibration(
             calibration.min_x, calibration.max_x,
             calibration.min_y, calibration.max_y);
-        touch_save_calibration();
-        return true;
+        return touch_save_calibration();
     }
 
     touch_reset_calibration();

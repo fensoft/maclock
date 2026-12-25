@@ -30,6 +30,6 @@ bool touch_read_raw(uint16_t &x, uint16_t &y);
 void touch_set_calibration(uint16_t minx, uint16_t maxx, uint16_t miny, uint16_t maxy);
 void touch_eeprom_begin();
 bool touch_load_calibration();
-void touch_save_calibration();
+bool touch_save_calibration();
 TouchCalibration touch_calibration();
 bool touch_restore_calibration(const TouchCalibration &calibration);

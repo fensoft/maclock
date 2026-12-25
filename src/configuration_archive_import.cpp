@@ -75,148 +75,121 @@ void ConfigurationArchive::sendExport(WebServer &server)
     state_->events->endControlPanelNetworkTransfer();
 }
 
-void ConfigurationArchive::receiveUpload(
-    WebServer &server)
+bool ConfigurationArchive::recoveryPending()
+{
+    return LittleFS.exists(kRestoreJournal);
+}
+
+bool ConfigurationArchive::recover(ControlPanelEventSink &events)
+{
+    if (recoveryPending() && !rollback_restore(events, true))
+        return false;
+    remove_tree(kRestoreRoot);
+    return true;
+}
+
+void ConfigurationArchive::cancelUpload()
+{
+    if (!state_ || !state_->transfer_active)
+        return;
+    state_->transfer_active = false;
+    state_->upload_started = false;
+    state_->upload_finished = false;
+    state_->restore.abort();
+    state_->events->endControlPanelNetworkTransfer();
+}
+
+void ConfigurationArchive::receiveUpload(WebServer &server)
 {
     if (!state_ || !state_->events)
         return;
     HTTPUpload &upload = server.upload();
     if (upload.status == UPLOAD_FILE_START)
     {
+        cancelUpload();
         state_->upload_error.clear();
-        state_->upload_finished = false;
         state_->events->beginControlPanelNetworkTransfer();
         state_->transfer_active = true;
         state_->upload_started = state_->restore.begin();
-        if (!state_->upload_started)
-            state_->upload_error =
-                state_->restore.error();
+        if (state_->upload_started)
+            return;
+    }
+    else if (!state_->upload_started)
+        return;
+    else if (upload.status == UPLOAD_FILE_WRITE)
+    {
+        if (state_->restore.feed(upload.buf, upload.currentSize))
+            return;
+    }
+    else if (upload.status == UPLOAD_FILE_ABORTED)
+    {
+        state_->upload_error = "Backup upload was cancelled";
+        cancelUpload();
         return;
     }
-    if (upload.status == UPLOAD_FILE_WRITE)
+    else if (upload.status == UPLOAD_FILE_END && state_->restore.finish())
     {
-        if (state_->upload_started &&
-            !state_->restore.feed(
-                upload.buf, upload.currentSize))
-        {
-            state_->upload_error =
-                state_->restore.error();
-            state_->upload_started = false;
-        }
-        return;
-    }
-    if (upload.status == UPLOAD_FILE_ABORTED)
-    {
-        state_->restore.abort();
         state_->upload_started = false;
         state_->upload_finished = true;
-        state_->upload_error =
-            "Backup upload was cancelled";
         return;
     }
-    if (upload.status == UPLOAD_FILE_END)
-    {
-        if (state_->upload_started &&
-            !state_->restore.finish())
-        {
-            state_->upload_error =
-                state_->restore.error();
-        }
-        state_->upload_started = false;
-        state_->upload_finished = true;
-    }
+    state_->upload_error = state_->restore.error();
+    cancelUpload();
 }
 
-void ConfigurationArchive::finishUpload(
-    WebServer &server)
+void ConfigurationArchive::finishUpload(WebServer &server)
 {
     std::vector<String> warnings;
-    bool network_changed = false;
     if (!state_ || !state_->events)
     {
-        send_result(
-            server, false,
-            "Control service is unavailable",
-            warnings, false, 503);
-        return;
-    }
-    if (!state_->upload_finished ||
-        state_->upload_error.length())
-    {
-        const String message =
-            state_->upload_error.length()
-                ? state_->upload_error
-                : String("No backup was uploaded");
-        state_->restore.abort();
-        if (state_->transfer_active)
-        {
-            state_->events->endControlPanelNetworkTransfer();
-            state_->transfer_active = false;
-        }
-        send_result(
-            server, false, message.c_str(),
-            warnings, false, 400);
+        send_result(server, false, "Control service is unavailable", warnings, false, 503);
         return;
     }
 
     ControlPanelConfiguration configuration;
-    String error;
-        if (!deserialize_configuration(
-            state_->restore.configuration(),
-            configuration, error) ||
-        !replace_restored_files(state_->restore.loadingFilesSeen()))
+    String error = state_->upload_error;
+    state_->upload_error.clear();
+    if (!state_->upload_finished ||
+        !deserialize_configuration(state_->restore.configuration(), configuration, error))
     {
-        if (!error.length())
-            error = "Could not install restored files";
-        state_->restore.abort();
-        if (state_->transfer_active)
-        {
-            state_->events->endControlPanelNetworkTransfer();
-            state_->transfer_active = false;
-        }
-        send_result(
-            server, false, error.c_str(),
-            warnings, false, 400);
+        cancelUpload();
+        send_result(server, false, error.length() ? error.c_str() : "No backup was uploaded",
+                    warnings, false, 400);
         return;
     }
 
-    resolve_restored_sounds(configuration, warnings);
-    const String previous_ssid =
-        state_->events->controlPanelConfiguration()
-            .wifi.ssid;
-    if (!state_->events->applyControlConfiguration(
-            configuration, network_changed))
+    ControlPanelEventSink &events = *state_->events;
+    const auto &media = state_->restore.media();
+    const auto previous = events.controlPanelConfiguration();
+    bool network_changed = false;
+    bool settings_started = false;
+    if (!prepare_restore(media, previous))
+        error = "Could not prepare restore; check storage space";
+    else if (!install_media(media))
+        error = "Could not install restored files";
+    else
     {
-        state_->restore.abort();
-        if (state_->transfer_active)
-        {
-            state_->events->endControlPanelNetworkTransfer();
-            state_->transfer_active = false;
-        }
-        send_result(
-            server, false,
-            "Configuration could not be restored",
-            warnings, false, 500);
-        return;
-    }
-    if (previous_ssid != configuration.wifi.ssid)
-    {
-        warnings.push_back(
-            "The Wi-Fi password was not restored; "
-            "Maclock kept its current password");
+        resolve_restored_sounds(configuration, warnings);
+        settings_started = true;
+        if (!events.applyControlConfiguration(configuration, network_changed) ||
+            !LittleFS.remove(kRestoreJournal))
+            error = "Configuration could not be committed";
     }
 
-    state_->restore.abort();
-    if (state_->transfer_active)
+    if (error.length())
     {
-        state_->events->endControlPanelNetworkTransfer();
-        state_->transfer_active = false;
+        if (recoveryPending() && !rollback_restore(events, settings_started))
+            error = "Restore interrupted; restart Maclock to retry recovery";
+        cancelUpload();
+        send_result(server, false, error.c_str(), warnings, false, 500);
+        return;
     }
-    send_result(
-        server, true,
-        network_changed
-            ? "Backup restored; reconnecting to Wi-Fi"
-            : "Backup restored",
-        warnings, network_changed, 200);
+
+    if (strcmp(previous.wifi.ssid, configuration.wifi.ssid) != 0)
+        warnings.push_back("The Wi-Fi password was not restored; Maclock kept its current password");
+    cancelUpload();
+    send_result(server, true, network_changed ? "Backup restored; reconnecting to Wi-Fi"
+                                              : "Backup restored",
+                warnings, network_changed, 200);
 }
 #endif

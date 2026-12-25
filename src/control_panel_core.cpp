@@ -161,6 +161,7 @@ static void discard_unfinished_uploads(ControlPanelService::State &state)
     state.photo_upload.reset();
     state.clockface_upload.reset();
     state.loading_upload.reset();
+    state.configuration_archive.cancelUpload();
 }
 
 void ControlPanelService::tick(const WifiModeSnapshot &wifi)

@@ -168,6 +168,9 @@ bool MaclockApp::applyControlConfiguration(
         return false;
     }
 
+    // Restore can replace JSON and images without changing the selected ID.
+    clock_view.custom_loaded_name[0] = '\0';
+    clock_view.custom_last_refresh_ms = 0;
     if (!applyControlAppearance(
             configuration.settings.language,
             configuration.brightness,
