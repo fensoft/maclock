@@ -530,6 +530,26 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(response.status, status, result)
             return result
 
+    def test_sound_upload_publishes_only_on_confirmation(self):
+        self.stop()
+        self.start({"MACLOCK_TEST_ABORT_AFTER_END": "cancel.mp3",
+                    "MACLOCK_TEST_SKIP_UPLOAD_END": "unfinished.mp3"})
+        folder = self.live / "downloaded"
+        neighbor = folder / ".maclock-sound-upload.tmp"
+        neighbor.write_bytes(b"keep")
+        fixture = b"ID3" + bytes(1234)  # synthetic header, no recording
+        for name in ("cancel.mp3", "unfinished.mp3"):
+            with self.subTest(name=name):
+                self.upload_file("sound/upload", name, fixture, 400)
+                self.assertFalse((folder / name).exists())
+        self.upload_file("sound/upload", "invalid.mp3", b"invalid", 400)
+        result = self.upload_file("sound/upload", "test.mp3", fixture, 201)
+        self.assertEqual(result["path"], "/downloaded/test-2.mp3")
+        self.assertEqual((folder / "test-2.mp3").read_bytes(), fixture)
+        self.assertEqual((folder / "test.mp3").read_bytes(), b"original")
+        self.assertEqual(neighbor.read_bytes(), b"keep")
+        self.assertFalse(list(self.live.glob(".maclock-upload-*")))
+
     def test_emulator_upload_requires_end_and_preserves_neighbors(self):
         self.stop()
         self.start({"MACLOCK_TEST_SKIP_UPLOAD_END": "unfinished.dsk",

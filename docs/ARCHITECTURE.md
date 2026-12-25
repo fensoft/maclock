@@ -224,6 +224,12 @@ Appearance persists the selected project after checking that its
 `/loading/<id>/loading.json` exists. The editor owns project and PNG asset
 creation; loading assets accept PNG files only.
 
+Project images, photos, MP3s and Mini vMac files use request-owned temporary
+paths. Multipart END seals a file but does not publish it. A final request
+callback checks the persisted length and format constraints before rename.
+An abort or server stop discards only that request’s temporary file. Sound
+imports also check that the destination name is still unused.
+
 ## Flash Layout And LittleFS
 
 `partitions.csv` defines:

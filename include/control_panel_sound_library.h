@@ -5,6 +5,7 @@
 #include <WebServer.h>
 
 #include "control_panel.h"
+#include "control_panel_upload.h"
 
 class ControlPanelSoundLibrary
 {
@@ -22,16 +23,11 @@ public:
 
     void cancelUpload()
     {
-        if (upload_file_ || upload_finished_ || upload_path_.length() || upload_error_.length())
-            resetUpload();
+        upload_.reset();
+        upload_path_.clear();
     }
 
 private:
-    void resetUpload();
-
-    fs::File upload_file_;
+    ControlPanelUpload upload_;
     String upload_path_;
-    String upload_error_;
-    size_t upload_size_ = 0;
-    bool upload_finished_ = false;
 };

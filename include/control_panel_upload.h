@@ -8,10 +8,13 @@
 class ControlPanelUpload
 {
 public:
-    enum class Type { Png, Jpeg, Json, Disk, Rom };
+    enum class Type { Png, Jpeg, Json, Disk, Rom, Mp3 };
 
+    static constexpr size_t maxSoundBytes = 6U * 1024U * 1024U;
     void begin(const String &target, Type type);
     void receive(const HTTPUpload &upload);
+    bool write(const uint8_t *bytes, size_t count);
+    void end(size_t expected);
     const char *finish(); // null on success, static error text otherwise
     void reset();
     void fail(const char *error); // static error text only

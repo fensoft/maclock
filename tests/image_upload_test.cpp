@@ -208,6 +208,27 @@ int main(int argc, char **argv)
     json = R"({"format":"maclock-loading-screen","version":1,"width":304,"height":224,"objects":[{"type":"image","x":0,"y":0,"width":1,"height":1,"template":"missing.png"}]})";
     save_loading_project();
     assert(!succeeded && files.at(project) == committed);
+    // Streamed sound imports use the same staged writer without HTTPUpload.
+    const uint8_t sample[] = {'I', 'D', '3', 0, 0};
+    ControlPanelUpload sound;
+    const char *path = "/downloaded/test.mp3";
+    sound.begin(path, ControlPanelUpload::Type::Mp3);
+    assert(sound.write(sample, sizeof(sample)));
+    sound.end(sizeof(sample) + 1);
+    assert(sound.finish() && !files.count(path));
+    sound.begin(path, ControlPanelUpload::Type::Mp3);
+    assert(sound.write(sample, sizeof(sample)));
+    sound.end(sizeof(sample));
+    files[path] = "created during transfer";
+    assert(sound.finish() && files.at(path) == "created during transfer");
+    files.erase(path);
+    sound.begin(path, ControlPanelUpload::Type::Mp3);
+    short_write = true;
+    assert(!sound.write(sample, sizeof(sample)));
+    short_write = false;
+    sound.end(sizeof(sample));
+    assert(sound.finish() && files.size() == 2);
+
     // One grey 8x8 MCU: a unit quantizer, one zero DC and one end-of-block code.
     std::string jpeg("\xff\xd8\xff\xdb\0\x43\0", 7);
     jpeg.append(64, '\1');

@@ -110,7 +110,10 @@ void ControlPanelUpload::append(const uint8_t *bytes, size_t count)
     if (!file_ || ended_ || !count) return;
     if (type_ == Type::Rom && count > 128U * 1024U - written_)
         return fail("The Macintosh Plus ROM must be exactly 128 KiB");
-    if (type_ != Type::Disk && type_ != Type::Rom && count > kMaxUploadBytes - written_)
+    if (type_ == Type::Mp3 && count > maxSoundBytes - written_)
+        return fail("MP3 files are limited to 6 MiB");
+    if (type_ != Type::Disk && type_ != Type::Rom && type_ != Type::Mp3 &&
+        count > kMaxUploadBytes - written_)
         return fail("Uploads are limited to 1 MiB");
     if (count > SIZE_MAX - written_) return fail("Upload size overflow");
     if (!bytes || file_.write(bytes, count) != count)
@@ -118,19 +121,29 @@ void ControlPanelUpload::append(const uint8_t *bytes, size_t count)
     written_ += count;
 }
 
+bool ControlPanelUpload::write(const uint8_t *bytes, size_t count)
+{
+    if (!file_ || ended_) return false;
+    append(bytes, count);
+    return !error_;
+}
+
+void ControlPanelUpload::end(size_t expected)
+{
+    if (!file_) return;
+    if (expected != written_) return fail("Incomplete upload");
+    ended_ = true;
+    file_.close();
+}
+
 void ControlPanelUpload::receive(const HTTPUpload &upload)
 {
     if (upload.status == UPLOAD_FILE_ABORTED)
         return fail("Upload was cancelled");
     if (upload.status == UPLOAD_FILE_WRITE)
-        append(upload.buf, upload.currentSize);
-    if (upload.status == UPLOAD_FILE_END && file_)
-    {
-        if (upload.totalSize != written_)
-            return fail("Incomplete upload");
-        ended_ = true;
-        file_.close();
-    }
+        write(upload.buf, upload.currentSize);
+    if (upload.status == UPLOAD_FILE_END)
+        end(upload.totalSize);
 }
 
 const char *ControlPanelUpload::commit()
@@ -143,6 +156,15 @@ const char *ControlPanelUpload::commit()
         return "The Macintosh Plus ROM must be exactly 128 KiB";
     if (type_ == Type::Disk && written_ % 512)
         return "A disk image must be 512-byte aligned";
+    if (type_ == Type::Mp3)
+    {
+        uint8_t header[3];
+        if (staged.read(header, sizeof(header)) != sizeof(header) ||
+            (memcmp(header, "ID3", 3) && !(header[0] == 0xFF && (header[1] & 0xE0) == 0xE0)))
+            return "Invalid MP3 signature";
+        if (LittleFS.exists(target_.c_str()))
+            return "Sound filename is already in use";
+    }
     const bool image = type_ == Type::Png || type_ == Type::Jpeg;
     const bool valid = !image || valid_signature(staged, type_);
     staged.close();

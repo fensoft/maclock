@@ -13,12 +13,8 @@
 
 namespace
 {
-static constexpr size_t kMaxSoundFileBytes =
-    6U * 1024U * 1024U;
 static constexpr const char *kDownloadedSoundDirectory =
     "/downloaded";
-static constexpr const char *kSoundUploadTemporaryPath =
-    "/downloaded/.maclock-sound-upload.tmp";
 static constexpr size_t kMaxMyInstantsResults = 20;
 
 void send_json(
@@ -219,21 +215,6 @@ String unique_sound_path(const String &filename)
                stem + "-" + String(suffix) + ".mp3";
     }
     return LittleFS.exists(path.c_str()) ? String() : path;
-}
-
-bool has_mp3_signature(const char *path)
-{
-    fs::File file = LittleFS.open(path, "r");
-    if (!file)
-        return false;
-    uint8_t signature[3] = {};
-    const size_t read = file.read(signature, sizeof(signature));
-    file.close();
-    return read == sizeof(signature) &&
-           ((signature[0] == 'I' && signature[1] == 'D' &&
-             signature[2] == '3') ||
-            (signature[0] == 0xFF &&
-             (signature[1] & 0xE0) == 0xE0));
 }
 
 bool url_has_prefix(
@@ -711,35 +692,24 @@ bool download_import(
         return false;
     }
 
-    LittleFS.remove(kSoundUploadTemporaryPath);
-    fs::File file =
-        LittleFS.open(kSoundUploadTemporaryPath, "w");
-    if (!file)
-    {
-        error = "Could not create the sound file";
-        http.end();
-        return false;
-    }
-
-    size_t written = 0;
+    const String filename = suggested_name.length()
+        ? sanitize_sound_filename(suggested_name.c_str()) : filename_from_url(url);
+    saved_path = unique_sound_path(filename);
+    ControlPanelUpload staging;
+    staging.begin(saved_path, ControlPanelUpload::Type::Mp3);
 #ifdef MACLOCK_LOCAL
     const String content = http.getString();
-    if (content.length() <= kMaxSoundFileBytes)
-    {
-        written = file.write(
-            reinterpret_cast<const uint8_t *>(content.c_str()),
-            content.length());
-    }
+    const size_t expected = content.length();
+    staging.write(reinterpret_cast<const uint8_t *>(content.c_str()), expected);
 #else
     const int content_length = http.getSize();
-    if (content_length > 0 &&
-        static_cast<size_t>(content_length) <=
-            kMaxSoundFileBytes)
+    const size_t expected = content_length > 0 ? static_cast<size_t>(content_length) : 0;
+    if (expected && expected <= ControlPanelUpload::maxSoundBytes)
     {
         auto *stream = http.getStreamPtr();
         uint8_t buffer[1024];
         uint32_t last_data = millis();
-        const size_t expected = static_cast<size_t>(content_length);
+        size_t written = 0;
         while (stream && written < expected && slices.checkpoint())
         {
             const int available = stream->available();
@@ -753,40 +723,17 @@ bool download_import(
             if (chunk > sizeof(buffer)) chunk = sizeof(buffer);
             if (chunk > size_t(available)) chunk = size_t(available);
             const int count = stream->read(buffer, chunk);
-            if (count <= 0 || file.write(buffer, count) != size_t(count)) break;
+            if (count <= 0 || !staging.write(buffer, count)) break;
             written += size_t(count);
             last_data = millis();
         }
-        if (written != expected) written = 0;
     }
 #endif
-    file.close();
     http.end();
-    if (!written || written > kMaxSoundFileBytes)
+    staging.end(expected);
+    if (const char *failure = staging.finish())
     {
-        LittleFS.remove(kSoundUploadTemporaryPath);
-        error =
-            "The MP3 is empty, too large, or has no file size";
-        return false;
-    }
-    if (!has_mp3_signature(kSoundUploadTemporaryPath))
-    {
-        LittleFS.remove(kSoundUploadTemporaryPath);
-        error = "The URL did not return a valid MP3 file";
-        return false;
-    }
-
-    const String filename = suggested_name.length()
-                                ? sanitize_sound_filename(
-                                      suggested_name.c_str())
-                                : filename_from_url(url);
-    saved_path = unique_sound_path(filename);
-    if (!saved_path.length() ||
-        !LittleFS.rename(
-            kSoundUploadTemporaryPath, saved_path.c_str()))
-    {
-        LittleFS.remove(kSoundUploadTemporaryPath);
-        error = "Could not save the downloaded MP3";
+        error = failure;
         return false;
     }
     SoundSelector::scan();
@@ -817,130 +764,34 @@ void ControlPanelSoundLibrary::appendSnapshot(
     }
 }
 
-void ControlPanelSoundLibrary::resetUpload()
+void ControlPanelSoundLibrary::receiveUpload(WebServer &server)
 {
-    if (upload_file_)
-        upload_file_.close();
-    LittleFS.remove(kSoundUploadTemporaryPath);
+    const HTTPUpload &part = server.upload();
+    if (part.status != UPLOAD_FILE_START)
+        return upload_.receive(part);
+
+    cancelUpload();
+    if (!ends_with_ignore_case(part.filename.c_str(), ".mp3"))
+        return upload_.fail("Only MP3 files are accepted");
+    upload_path_ = unique_sound_path(sanitize_sound_filename(part.filename.c_str()));
+    upload_.begin(upload_path_, ControlPanelUpload::Type::Mp3);
+}
+
+void ControlPanelSoundLibrary::finishUpload(WebServer &server)
+{
+    const char *error = upload_.finish();
+    const String path = upload_path_;
     upload_path_.clear();
-    upload_error_.clear();
-    upload_size_ = 0;
-    upload_finished_ = false;
-}
-
-void ControlPanelSoundLibrary::receiveUpload(
-    WebServer &server)
-{
-    HTTPUpload &upload = server.upload();
-    if (upload.status == UPLOAD_FILE_START)
+    if (error)
     {
-        resetUpload();
-        if (!ensure_downloaded_sound_directory())
-        {
-            upload_error_ =
-                "Could not create the downloaded sounds folder";
-            return;
-        }
-        const String filename =
-            sanitize_sound_filename(upload.filename.c_str());
-        if (!ends_with_ignore_case(
-                upload.filename.c_str(), ".mp3"))
-        {
-            upload_error_ = "Only MP3 files are accepted";
-            return;
-        }
-        upload_path_ = unique_sound_path(filename);
-        if (!upload_path_.length())
-        {
-            upload_error_ =
-                "Could not choose a unique sound filename";
-            return;
-        }
-        upload_file_ =
-            LittleFS.open(kSoundUploadTemporaryPath, "w");
-        if (!upload_file_)
-            upload_error_ = "Could not create the sound file";
+        send_result(server, false, error, 400);
         return;
     }
-
-    if (upload.status == UPLOAD_FILE_WRITE)
-    {
-        if (upload_error_.length() || !upload_file_)
-            return;
-        if (upload_size_ + upload.currentSize >
-            kMaxSoundFileBytes)
-        {
-            upload_error_ = "MP3 files are limited to 6 MB";
-            upload_file_.close();
-            LittleFS.remove(kSoundUploadTemporaryPath);
-            return;
-        }
-        const size_t written = upload_file_.write(
-            upload.buf, upload.currentSize);
-        upload_size_ += written;
-        if (written != upload.currentSize)
-        {
-            upload_error_ =
-                "LittleFS does not have enough free space";
-            upload_file_.close();
-            LittleFS.remove(kSoundUploadTemporaryPath);
-        }
-        return;
-    }
-
-    if (upload.status == UPLOAD_FILE_ABORTED)
-    {
-        upload_error_ = "Sound upload was cancelled";
-        if (upload_file_)
-            upload_file_.close();
-        LittleFS.remove(kSoundUploadTemporaryPath);
-        upload_finished_ = true;
-        return;
-    }
-
-    if (upload.status != UPLOAD_FILE_END)
-        return;
-    if (upload_file_)
-        upload_file_.close();
-    if (!upload_error_.length() &&
-        (!upload_size_ ||
-         !has_mp3_signature(kSoundUploadTemporaryPath)))
-    {
-        upload_error_ = "The uploaded file is not a valid MP3";
-    }
-    if (!upload_error_.length() &&
-        !LittleFS.rename(
-            kSoundUploadTemporaryPath, upload_path_.c_str()))
-    {
-        upload_error_ = "Could not finish the sound upload";
-    }
-    if (upload_error_.length())
-        LittleFS.remove(kSoundUploadTemporaryPath);
-    else
-        SoundSelector::scan();
-    upload_finished_ = true;
-}
-
-void ControlPanelSoundLibrary::finishUpload(
-    WebServer &server)
-{
-    if (!upload_finished_)
-    {
-        resetUpload();
-        send_result(
-            server, false, "No MP3 file was uploaded", 400);
-        return;
-    }
-    if (upload_error_.length())
-    {
-        send_result(
-            server, false, upload_error_.c_str(), 400);
-        return;
-    }
+    SoundSelector::scan();
     JsonDocument document;
     document["ok"] = true;
     document["message"] = "Sound uploaded";
-    document["path"] = upload_path_;
+    document["path"] = path;
     send_json(server, document, 201);
 }
 
