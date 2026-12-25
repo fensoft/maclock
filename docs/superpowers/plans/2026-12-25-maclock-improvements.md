@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 57/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 58/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**14 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**13 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -45,7 +45,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 | [B. Correct visible behavior](#area-b) | [08 — Fix Continuous Seconds persistence](#task-08) **1/2**<br>[09 — Repair editor duplication](#task-09) **2/2**<br>[10 — Prevent lost autosaves](#task-10) **3/3**<br>[11 — Define and enforce alarm delivery](#task-11) **0/3** |
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **2/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
-| [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **1/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **1/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **1/3** |
+| [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **2/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **1/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **1/3** |
 | [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **1/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
 | [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **2/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **3/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
 
@@ -336,7 +336,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 ### 22 · P1 — Separate network readiness from English status text
 
 - [x] [`src/ui/maclock_state_machine.cpp:174–181`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/ui/maclock_state_machine.cpp#L174-L181) gates services on the text prefix “Online” emitted by [`src/wifi_mode.cpp:655–665`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/wifi_mode.cpp#L655-L665). Add a typed phase or readiness flags to [`include/wifi_mode_internal.h`](../../../include/wifi_mode_internal.h) and the public snapshot definition. Preserve the initial forecast/NTP resource exclusion without parsing display text.
-- [ ] **Partial: Readiness predicates are tested; cover the complete portal, reconnect and translation sequence.** — Test DHCP complete but initial sync busy, online with weather failure, NTP unavailable, Wi-Fi disabled, portal active, reconnect and translated status. Local controls should not depend indefinitely on a third-party weather service. Keep the station server separate from setup DNS/HTTP.
+- [x] **The real station loop runs with a simulated radio through DHCP, failed geocoding, forecast and NTP, translated status, portal DNS/HTTP, reconnect, rollover and disable.** — Test DHCP complete but initial sync busy, online with weather failure, NTP unavailable, Wi-Fi disabled, portal active, reconnect and translated status. Local controls should not depend indefinitely on a third-party weather service. Keep the station server separate from setup DNS/HTTP.
 
 <a id="task-23"></a>
 

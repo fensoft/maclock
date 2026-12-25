@@ -186,7 +186,11 @@ loop, irrespective of how many translation units contain the views.
 The station task receives its own service state. The settings, portal,
 station, weather and public service units compile independently. Worker
 readiness is an explicit snapshot flag, not a comparison of translated status
-text. A failed city lookup can still release local controls. A stale UTC
+text. A failed city lookup can still release local controls. Station retries
+measure elapsed time, so reconnecting after weeks of uptime does not wait
+for the counter to wrap. The public service owns portal startup, shutdown
+and polling; page rendering and request handlers stay in the portal unit.
+A stale UTC
 offset cannot authorize a clock correction. Geocoding and forecast requests
 use verified HTTPS. The board can obtain UTC from NTP before the first TLS
 request; this does not establish a local timezone or make the RTC valid.

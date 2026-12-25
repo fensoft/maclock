@@ -55,7 +55,7 @@ void WifiService::State::begin_station_connection(const WifiSettings &settings)
 
 void WifiService::State::run_station()
 {
-    uint32_t next_connection_attempt = 0;
+    RetryDelay connection_retry(kConnectRetryMs, kConnectRetryMs);
     uint32_t connection_deadline = 0;
     bool connection_pending = false;
     bool station_was_connected = false;
@@ -71,7 +71,7 @@ void WifiService::State::run_station()
             disconnect_wifi();
             while (this->handoff.acknowledge())
                 vTaskDelay(pdMS_TO_TICKS(20));
-            next_connection_attempt = 0;
+            connection_retry.reset();
             connection_pending = false;
             station_was_connected = false;
             continue;
@@ -91,23 +91,19 @@ void WifiService::State::run_station()
         {
             apply_backup_settings(restored);
             disconnect_wifi();
-            next_connection_attempt = 0;
+            connection_retry.reset();
             connection_pending = false;
             station_was_connected = false;
         }
 
         WifiSettings settings = settings_snapshot();
-        if (!settings.enabled)
+        if (!settings.enabled || !settings.ssid[0] || !settings.city[0])
         {
             disconnect_wifi();
-            set_status("Wi-Fi is disabled");
-            responsive_delay(500);
-            continue;
-        }
-        if (!settings.ssid[0] || !settings.city[0])
-        {
-            disconnect_wifi();
-            set_status("Setup is required");
+            connection_retry.reset();
+            connection_pending = false;
+            station_was_connected = false;
+            set_status(settings.enabled ? "Setup is required" : "Wi-Fi is disabled");
             responsive_delay(500);
             continue;
         }
@@ -134,10 +130,10 @@ void WifiService::State::run_station()
                 connection_pending = false;
                 disconnect_wifi();
                 set_status("Offline - retrying soon");
-                next_connection_attempt = now + kConnectRetryMs;
+                connection_retry.failed(now);
                 continue;
             }
-            if ((int32_t)(now - next_connection_attempt) < 0)
+            if (!connection_retry.ready(now))
             {
                 vTaskDelay(pdMS_TO_TICKS(250));
                 continue;
@@ -150,7 +146,7 @@ void WifiService::State::run_station()
         }
 
         connection_pending = false;
-        next_connection_attempt = 0;
+        connection_retry.reset();
         if (!station_was_connected || strcmp(city, settings.city) ||
             strcmp(country, settings.country))
         {

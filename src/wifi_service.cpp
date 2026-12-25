@@ -1,4 +1,5 @@
 #include "wifi_mode_internal.h"
+#include <WiFi.h>
 
 WifiModeSnapshot WifiService::snapshot()
 {
@@ -47,4 +48,69 @@ bool WifiService::pause()
 void WifiService::resume()
 {
     state_->handoff.resume();
+}
+
+void WifiService::startPortal()
+{
+    if (state_->portal_active)
+        return;
+
+    if (!pause())
+    {
+        state_->set_status("Wi-Fi busy - try again");
+        return;
+    }
+    state_->configure_portal_routes();
+    WiFi.mode(WIFI_STA);
+    delay(50);
+    state_->scan_detected_networks();
+    WiFi.mode(WIFI_AP);
+    const bool access_point_started = WiFi.softAP(kSetupSsid);
+    delay(100);
+    if (access_point_started)
+    {
+        state_->dns_server.start(53, "*", WiFi.softAPIP());
+        state_->web_server.begin();
+        state_->portal_server_active = true;
+    }
+    state_->portal_active = true;
+
+    state_->lock_state();
+    state_->snapshot.portal_active = true;
+    state_->snapshot.connected = false;
+    state_->snapshot.services_ready = false;
+    copy_text(state_->snapshot.status,
+              access_point_started
+                  ? "Connect to Maclock Setup"
+                  : "Could not start setup network");
+    state_->unlock_state();
+}
+
+void WifiService::processPortal()
+{
+    if (!state_->portal_active)
+        return;
+    if (!state_->portal_server_active)
+        return;
+    state_->dns_server.processNextRequest();
+    state_->web_server.handleClient();
+}
+
+void WifiService::stopPortal()
+{
+    if (!state_->portal_active)
+        return;
+    if (state_->portal_server_active)
+    {
+        state_->dns_server.stop();
+        state_->web_server.stop();
+        state_->portal_server_active = false;
+    }
+    WiFi.softAPdisconnect(true);
+    state_->portal_active = false;
+
+    state_->lock_state();
+    state_->snapshot.portal_active = false;
+    state_->unlock_state();
+    resume();
 }
