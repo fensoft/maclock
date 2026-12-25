@@ -61,7 +61,7 @@ class PanelBrowser(unittest.TestCase):
                 page = self.panel(language, width)
                 expect(page.locator("html")).to_have_attribute("lang", code)
                 apps = page.locator(".desktop-app").evaluate_all("items => items.map(el => el.dataset.app)")
-                self.assertEqual(len(apps), 14)
+                self.assertEqual(len(apps), 15)
                 for name in ["launcher", *apps]:
                     if name != "launcher":
                         page.locator(f'[data-app="{name}"]').press("Enter")

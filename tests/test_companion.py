@@ -1,0 +1,38 @@
+"""Exercise the actual firmware routes with isolated simulator data."""
+import json
+import os
+import unittest
+from urllib.parse import urlencode
+from urllib.request import urlopen
+from urllib.error import HTTPError
+
+import test_configuration_backup as fixtures
+
+
+@unittest.skipUnless(os.getenv("MACLOCK_SIMULATOR"), "set MACLOCK_SIMULATOR")
+class CompanionTests(unittest.TestCase):
+    def setUp(self):
+        self.device = fixtures.BackupTests()
+        self.addCleanup(self.device.doCleanups)
+        self.device.setUp()
+
+    def api(self, section, payload=None, status=200):
+        endpoint = self.device.base.split("configuration/")[0] + "plus/" + section
+        data = None if payload is None else urlencode({"json": json.dumps(payload)}).encode()
+        try:
+            response = urlopen(endpoint, data, timeout=6)
+        except HTTPError as exc:
+            response = exc
+        with response:
+            self.assertEqual(response.status, status)
+            return json.load(response)
+
+    def test_floppy_rules(self):
+        self.assertEqual(self.api("floppy")["insert"], "none")
+        rules = dict(insert="timer", remove="sound", minutes=14)
+        self.api("floppy", rules)
+        self.api("floppy", dict(rules, minutes=0), 400)
+        self.api("floppy", dict(rules, remove="bad"), 400)
+        self.device.stop()
+        self.device.start()
+        self.assertEqual(self.api("floppy"), rules)

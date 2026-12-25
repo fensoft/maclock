@@ -165,6 +165,7 @@ set(MACLOCK_APPLICATION_SOURCES
     src/lv_font_seven_segment_80.c
     src/lv_font_seven_segment_96.c
     src/maclock_app.cpp
+    src/companion.cpp
     src/ui/boot_options_view_datetime.cpp
     src/ui/boot_options_view_events.cpp
     src/ui/boot_options_view_layout.cpp

@@ -22,6 +22,7 @@ const translations = [
     welcome:
       "Adjust your clock from any computer or phone on the same network. Changes are saved directly to Maclock.",
     connected: "Connected locally",
+    maclockPlus: "Maclock Plus",
     launcherTitle: "Control Panels",
     launcherMouseHint:
       "Single-click to select. Double-click an icon to open it.",
@@ -264,6 +265,7 @@ const translations = [
     welcome:
       "Réglez votre horloge depuis un ordinateur ou un téléphone connecté au même réseau. Les modifications sont enregistrées directement dans Maclock.",
     connected: "Connecté localement",
+    maclockPlus: "Maclock Plus",
     launcherTitle: "Panneaux de contrôle",
     launcherMouseHint:
       "Cliquez une fois pour sélectionner. Double-cliquez sur une icône pour l’ouvrir.",
@@ -499,6 +501,7 @@ const translations = [
     welcome:
       "Ajusta el reloj desde cualquier ordenador o teléfono conectado a la misma red. Los cambios se guardan directamente en Maclock.",
     connected: "Conectado localmente",
+    maclockPlus: "Maclock Plus",
     launcherTitle: "Paneles de control",
     launcherMouseHint:
       "Haz clic una vez para seleccionar. Haz doble clic en un icono para abrirlo.",
@@ -734,6 +737,7 @@ const translations = [
     welcome:
       "Stelle deine Uhr von jedem Computer oder Telefon im selben Netzwerk ein. Änderungen werden direkt in Maclock gespeichert.",
     connected: "Lokal verbunden",
+    maclockPlus: "Maclock Plus",
     launcherTitle: "Kontrollfelder",
     launcherMouseHint:
       "Einmal klicken zum Auswählen. Doppelklicken zum Öffnen.",
@@ -969,6 +973,7 @@ const translations = [
     welcome:
       "Regola l’orologio da qualsiasi computer o telefono connesso alla stessa rete. Le modifiche vengono salvate direttamente in Maclock.",
     connected: "Connesso localmente",
+    maclockPlus: "Maclock Plus",
     launcherTitle: "Pannelli di controllo",
     launcherMouseHint:
       "Fai clic una volta per selezionare. Fai doppio clic su un’icona per aprirla.",

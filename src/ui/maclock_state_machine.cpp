@@ -144,6 +144,7 @@ void MaclockApp::begin()
     if (!ConfigurationArchive::recover(*this))
         Serial.println("Backup rollback incomplete; retaining recovery journal");
     this->controlPanel().begin(*this);
+    companion_.begin();
     const bool input_ready = this->input().startTask();
     const bool audio_ready = this->audio().startTask();
     this->weather().begin();
@@ -385,6 +386,8 @@ void MaclockApp::tick()
         }
     }
 
+    companion_.tick(now, inputs.floppy, current_state_ == UiState::Normal &&
+                    requested_state_ == UiState::None && !network_transfer_depth_);
     switch (current_state_)
     {
     case UiState::None:

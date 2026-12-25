@@ -1,4 +1,5 @@
 #pragma once
+#include "companion.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -39,6 +40,8 @@ public:
     UiState localState() const { return current_state_; }
 #endif
 
+    const char *localFloppyPath() const { return ui_.floppy_sound_path; }
+    uint8_t localFloppyVolume() const { return ui_.floppy_sound_volume; }
     void begin();
     void tick();
     unsigned idleDelayMs() const;
@@ -153,6 +156,7 @@ private:
     bool acquirePlayback();
     void syncUpdatePrompt(bool allowed);
 
+    Companion companion_{*this};
     MaclockHal &hal_;
     SettingsStore settings_store_;
     AppSettings settings_;
