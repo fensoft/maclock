@@ -85,7 +85,7 @@ struct Volume {
     bool mkdir(const char *) { directory = true; durable(); return true; }
     bool rmdir(const char *) { directory = false; durable(); return true; }
 } LittleFS;
-bool valid_asset_path(const char *p) { return !strcmp(p,"/base") || !strcmp(p,"/added"); }
+bool valid_asset_path(const char *p) { return !strcmp(p,"/base") || !strcmp(p,"/added") || !strcmp(p,"/retired") || !strcmp(p,"/edited"); }
 bool ensure_parent_directories(const char *) { return true; }
 bool hash_file(const char *p, String &out) {
     if (!files.count(p)) return false;
@@ -101,7 +101,7 @@ static unsigned trial(Scenario mode, unsigned cut)
     directory = false;
     operations = 0;
     interrupt_at = cut;
-    files = {{"/base","before"}, {"/personal","untouched"}};
+    files = {{"/base","before"}, {"/personal","untouched"}, {"/retired","stock"}, {"/edited","user"}};
     Preferences prefs;
     prefs.values["assetVer"] = "1";
     const bool refresh = mode == Scenario::Refresh || mode == Scenario::Corrupt;
@@ -111,10 +111,13 @@ static unsigned trial(Scenario mode, unsigned cut)
         assert(begin_batch(prefs, refresh, "2", "manifest", error));
         AssetRecord old = {"/base", "after", 1}, added = {"/added", "new", 0};
         files[kBatchIndex] = std::string(reinterpret_cast<char *>(&old), sizeof(old));
+        AssetRecord retired = {"/retired", "stock", 2}, edited = {"/edited", "stock", 2};
+        files[kBatchIndex].append(reinterpret_cast<char *>(&retired), sizeof(retired));
+        files[kBatchIndex].append(reinterpret_cast<char *>(&edited), sizeof(edited));
         files[kBatchIndex].append(reinterpret_cast<char *>(&added), sizeof(added));
         durable();
         files["/.ota/n0"] = "after"; durable();
-        files["/.ota/n1"] = mode == Scenario::Corrupt ? "bad" : "new"; durable();
+        files["/.ota/n3"] = mode == Scenario::Corrupt ? "bad" : "new"; durable();
         prefs.bytes = files[kBatchIndex].size(); durable();
         assert(set_phase(prefs, AssetPhase::Staged));
         if (mode != Scenario::Discard) {
@@ -141,7 +144,10 @@ static unsigned trial(Scenario mode, unsigned cut)
     assert(recover_batch(prefs, false));
     const bool installed = prefs.values["assetVer"] == "2";
     assert(files.at("/personal") == "untouched" && !directory);
-    assert(files.size() == (installed ? 3u : 2u));
+    assert(files.at("/edited") == "user");
+    assert(files.size() == 4);
+    if (installed) assert(!files.count("/retired"));
+    else assert(files.at("/retired") == "stock");
     assert(files.at("/base") == (installed ? "after" : "before"));
     if (installed) assert(files.at("/added") == "new");
     if (mode != Scenario::Refresh) assert(installed == confirmed);

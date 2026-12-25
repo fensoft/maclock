@@ -26,3 +26,18 @@ bool shouldInstallAsset(const char *path, const char *installed, const char *inc
             return strcmp(asset.digest, installed) == 0;
     return false;
 }
+
+// Retire only old project PNGs whose owning JSON is itself being upgraded.
+// Missing or edited projects, user copies, and paths outside this inventory
+// are intentionally left alone. No scan of the device root is needed.
+inline bool canRetireProjectImage(const ProjectAsset &asset, bool inNextRelease,
+                                  bool upgradingOwner, bool refresh)
+{
+    if (refresh || inNextRelease || !upgradingOwner || !asset.path || !asset.digest)
+        return false;
+    const char *path = asset.path;
+    if (strncmp(path, "/clockface/", 11) && strncmp(path, "/loading/", 9))
+        return false;
+    const size_t size = strlen(path);
+    return size > 4 && !strcmp(path + size - 4, ".png");
+}

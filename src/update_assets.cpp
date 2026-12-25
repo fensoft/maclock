@@ -52,6 +52,22 @@ bool install_assets(
             }
         }
     }
+    std::vector<const ProjectAsset *> obsolete;
+    for (const auto &asset : kBundledProjects)
+    {
+        if (refresh || !asset.path || !valid_asset_path(asset.path) ||
+            find_manifest_file(manifest_index, asset.path)) continue;
+        const char *leaf = strrchr(asset.path, '/');
+        if (!leaf) continue;
+        const String owner = String(asset.path).substring(0, leaf - asset.path + 1) +
+            (!strncmp(asset.path, "/loading/", 9) ? "loading.json" : "clockface.json");
+        const auto *project = find_manifest_file(manifest_index, owner.c_str());
+        if (!canRetireProjectImage(asset, false, project && project->install, refresh) ||
+            !LittleFS.exists(owner.c_str()) || !LittleFS.exists(asset.path))
+            continue;
+        obsolete.push_back(&asset);
+        budget.add(0, sizeof(AssetRecord));
+    }
     const size_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes();
     const size_t free_bytes = total > used ? total - used : 0;
     if (budget.peak() > free_bytes)
@@ -192,9 +208,23 @@ bool install_assets(
     http.end();
     if (!verified) return false;
 
+    // Append only after the incoming archive has verified, so staged file
+    // ordinals are unchanged. Retirements never count as free staging space.
+    for (const auto *asset : obsolete)
+    {
+        AssetRecord record = {};
+        strlcpy(record.path, asset->path, sizeof(record.path));
+        strlcpy(record.digest, asset->digest, sizeof(record.digest));
+        record.existed = kRetire;
+        if (index.write(reinterpret_cast<const uint8_t *>(&record), sizeof(record)) != sizeof(record))
+        {
+            error = "Cannot journal obsolete project image";
+            return false;
+        }
+    }
     index.close();
     fs::File check = LittleFS.open(kBatchIndex);
-    if (!check || check.size() != changed * sizeof(AssetRecord) ||
+    if (!check || check.size() != (changed + obsolete.size()) * sizeof(AssetRecord) ||
         !state.preferences->putUInt("otaBytes", check.size()) ||
         !set_phase(*state.preferences, AssetPhase::Staged))
     {

@@ -3,6 +3,9 @@
 // Each old file is moved, not copied. The index is durable before PendingBoot.
 constexpr char kBatchDir[] = "/.ota";
 constexpr char kBatchIndex[] = "/.ota/index";
+// Keep the journal layout compatible: 0 = new, 1 = replace, 2 = retire.
+// Older rollback readers treat both nonzero operations as pre-existing.
+constexpr uint8_t kRetire = 2;
 struct AssetRecord
 {
     char path[192];
@@ -83,6 +86,19 @@ bool replay_batch(Preferences &prefs, bool undo)
                      LittleFS.exists(path) && !LittleFS.remove(path)) return false;
             continue;
         }
+        if (record.existed == kRetire)
+        {
+            // Recheck the baseline at activation. A user edit made after
+            // staging wins. Keep the old image until firmware confirmation.
+            if (LittleFS.exists(backup.c_str()) || !LittleFS.exists(path))
+                continue;
+            String installed;
+            if (hash_file(path, installed) && equals_digest(installed, record.digest) &&
+                !LittleFS.rename(path, backup.c_str()))
+                return false;
+            continue;
+        }
+        if (record.existed > 1) return false;
         if (LittleFS.exists(staged.c_str()))
         {
             if (!ensure_parent_directories(path)) return false;

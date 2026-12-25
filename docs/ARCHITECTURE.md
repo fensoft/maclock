@@ -273,7 +273,11 @@ forward-only. A 32 KiB dictionary is the largest decompression allocation.
 Unchanged files are consumed without inflation. The installer budgets all
 changed entries, metadata, directories and a reserve. Existing project files
 that do not match the running firmware's known originals are preserved.
-Neither refresh nor full OTA deletes unrelated files.
+Neither refresh nor full OTA deletes unrelated files. Only a paired upgrade
+can retire a previously bundled PNG missing from the new manifest, and only
+when replacing its owning project JSON. Its digest must still match at boot;
+the journal retains its old bytes until confirmation. Standalone refresh,
+custom projects and unknown files are excluded.
 
 Changed assets are verified and staged in `/.ota`. The complete ZIP is checked
 before activation. The journal tracks the source, target, manifest identity,

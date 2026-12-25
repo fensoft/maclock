@@ -20,5 +20,11 @@ int main()
     }
     assert(!shouldInstallAsset("/loading/mine/icon.png", "custom", "new", bundled));
     assert(!shouldInstallAsset("/clockface/mine/clockface.json", "custom", "new", bundled));
+    assert(canRetireProjectImage(bundled[1], false, true, false));
+    assert(!canRetireProjectImage(bundled[1], true, true, false));
+    assert(!canRetireProjectImage(bundled[1], false, false, false));
+    assert(!canRetireProjectImage(bundled[1], false, true, true));
+    assert(!canRetireProjectImage(bundled[0], false, true, false));
+    assert(!canRetireProjectImage({"/downloaded/a.png", "old"}, false, true, false));
     assert(shouldInstallAsset("/startup.mp3", "old", "new", bundled));
 }
