@@ -37,12 +37,20 @@ public:
     explicit WeatherService(I2cBus &bus) : bus_(bus) {}
 
     void begin();
-    WeatherReading read();
+    void poll(uint32_t now);
+    const WeatherReading &read() const { return sample_; }
 
     WeatherSensorType type() const;
     uint8_t address() const;
 
 private:
+    enum class Conversion { Idle, Temperature, Humidity };
+    Conversion phase_ = Conversion::Idle;
+    bool started_ = false;
+    uint32_t started_ms_ = 0;
+    uint32_t phase_ms_ = 0;
+    float temperature_ = 0;
+    WeatherReading sample_;
     I2cBus &bus_;
     Adafruit_BMP5xx bmp_;
     Adafruit_HTU21DF htu2x_;

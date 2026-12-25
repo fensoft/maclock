@@ -198,6 +198,7 @@ void MaclockApp::tick()
         runtime_metrics::input(micros());
     screensaver_last_encoder_ = observed_encoder;
     timer_service.update(now);
+    weather_service.poll(now);
 
     const auto is_rotary_menu = [](UiState state)
     {

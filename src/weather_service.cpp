@@ -16,6 +16,9 @@ static bool finite_reading(float value)
 
 void WeatherService::begin()
 {
+    phase_ = Conversion::Idle;
+    started_ = false;
+    sample_ = {};
     type_ = WeatherSensorType::None;
     address_ = 0;
     static constexpr uint8_t bmp_addresses[] = {
@@ -51,52 +54,110 @@ void WeatherService::begin()
     Serial.println("No weather sensor detected");
 }
 
-WeatherReading WeatherService::read()
+#ifndef MACLOCK_LOCAL
+namespace
 {
+// HTU21D no-hold commands release the shared bus during conversion.
+bool requestConversion(TwoWire &wire, uint8_t command)
+{
+    wire.beginTransmission(HTU21DF_I2CADDR);
+    const bool sent = wire.write(command) == 1;
+    return wire.endTransmission() == 0 && sent;
+}
+
+bool readConversion(TwoWire &wire, bool humidity, uint16_t &raw)
+{
+    if (wire.requestFrom(uint8_t(HTU21DF_I2CADDR), uint8_t(3)) != 3)
+        return false;
+    uint8_t crc = 0;
+    raw = 0;
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        const int byte = wire.read();
+        if (byte < 0) return false;
+        raw = (raw << 8) | byte;
+        crc ^= byte;
+        for (int bit = 0; bit < 8; ++bit)
+            crc = (crc << 1) ^ ((crc & 0x80) ? 0x31 : 0);
+    }
+    const bool valid = wire.read() == crc && bool(raw & 2) == humidity;
+    raw &= 0xfffc;
+    return valid;
+}
+}
+#endif
+
+void WeatherService::poll(uint32_t now)
+{
+    if (type_ == WeatherSensorType::None) return;
+    if (phase_ == Conversion::Idle)
+    {
+        if (started_ && now - started_ms_ < 1000) return;
+        started_ = true;
+        started_ms_ = now;
+    }
+    else if (now - phase_ms_ < 55)
+        return;
+
     runtime_metrics::Scope profile(runtime_metrics::Metric::I2c);
     WeatherReading reading;
-    switch (type_)
+    if (type_ == WeatherSensorType::Bmp5xx)
     {
-    case WeatherSensorType::Bmp5xx:
-        if (!bmp_.performReading() || !finite_reading(bmp_.temperature) ||
-            !finite_reading(bmp_.pressure))
-            return reading;
-        reading.valid = true;
-        reading.temperature = bmp_.temperature;
-        reading.gauge_value = bmp_.pressure;
-        reading.gauge_min = 980.0f;
-        reading.gauge_max = 1040.0f;
-        reading.condition =
-            reading.gauge_value < 1000.0f
-                ? WeatherCondition::Rainy
-                : reading.gauge_value < 1020.0f
-                      ? WeatherCondition::Cloudy
-                      : WeatherCondition::Sunny;
-        return reading;
+        // BMP runs continuously; performReading only fetches the last pair.
+        if (bmp_.performReading() && finite_reading(bmp_.temperature) &&
+            finite_reading(bmp_.pressure))
+        {
+            reading.valid = true;
+            reading.temperature = bmp_.temperature;
+            reading.gauge_value = bmp_.pressure;
+            reading.gauge_min = 980.0f;
+            reading.gauge_max = 1040.0f;
+            reading.condition = bmp_.pressure < 1000.0f ? WeatherCondition::Rainy :
+                bmp_.pressure < 1020.0f ? WeatherCondition::Cloudy : WeatherCondition::Sunny;
+        }
+        sample_ = reading;
+        return;
+    }
 
-    case WeatherSensorType::Htu2x:
+#ifdef MACLOCK_LOCAL
+    temperature_ = htu2x_.readTemperature();
+    const float humidity = htu2x_.readHumidity();
+#else
+    auto &wire = bus_.wire();
+    const auto previous = phase_;
+    phase_ = Conversion::Idle;
+    phase_ms_ = now;
+    if (previous == Conversion::Idle)
     {
-        const float temperature = htu2x_.readTemperature();
-        const float humidity = htu2x_.readHumidity();
-        if (!finite_reading(temperature) || !finite_reading(humidity))
-            return reading;
+        if (requestConversion(wire, 0xF3)) phase_ = Conversion::Temperature;
+        else sample_ = {};
+        return;
+    }
+    uint16_t raw;
+    if (!readConversion(wire, previous == Conversion::Humidity, raw))
+    {
+        sample_ = {};
+        return;
+    }
+    if (previous == Conversion::Temperature)
+    {
+        temperature_ = raw * (175.72f / 65536.0f) - 46.85f;
+        if (requestConversion(wire, 0xF5)) phase_ = Conversion::Humidity;
+        else sample_ = {};
+        return;
+    }
+    const float humidity = raw * (125.0f / 65536.0f) - 6.0f;
+#endif
+    if (finite_reading(temperature_) && finite_reading(humidity))
+    {
         reading.valid = true;
-        reading.temperature = temperature;
+        reading.temperature = temperature_;
         reading.gauge_value = humidity;
-        reading.gauge_min = 0.0f;
         reading.gauge_max = 100.0f;
-        reading.condition =
-            humidity >= 70.0f
-                ? WeatherCondition::Rainy
-                : humidity >= 40.0f
-                      ? WeatherCondition::Cloudy
-                      : WeatherCondition::Sunny;
-        return reading;
+        reading.condition = humidity >= 70.0f ? WeatherCondition::Rainy :
+            humidity >= 40.0f ? WeatherCondition::Cloudy : WeatherCondition::Sunny;
     }
-
-    default:
-        return reading;
-    }
+    sample_ = reading;
 }
 
 WeatherSensorType WeatherService::type() const

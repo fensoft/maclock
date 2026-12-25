@@ -96,11 +96,40 @@ int main()
         bmp = address;
         sensor.begin();
         assert(sensor.address() == address);
+        if (address == 0x40)
+        {
+            bytes = 3;
+            sensor.poll(UINT32_MAX - 25);
+            assert(reg == 0xF3 && !sensor.read().valid);
+            sensor.poll(19);
+            assert(reg == 0xF3);
+            point[0] = 0x68; point[1] = 0x38; point[2] = 0x1e;
+            sensor.poll(30);
+            assert(reg == 0xF5 && !sensor.read().valid);
+            point[0] = 0x90; point[1] = 0x02; point[2] = 0x2f;
+            sensor.poll(90);
+            assert(sensor.read().valid && sensor.read().gauge_value > 64);
+            sensor.poll(2000);
+            point[2] ^= 1;
+            sensor.poll(2060);
+            assert(!sensor.read().valid); // bad conversion CRC
+            sensor.poll(4000);
+            bytes = 2;
+            sensor.poll(4060);
+            assert(!sensor.read().valid);
+            continue;
+        }
         value = NAN;
+        sensor.poll(0);
         assert(!sensor.read().valid);
         value = INFINITY;
+        sensor.poll(1000);
         assert(!sensor.read().valid);
-        value = address == 0x40 ? 65 : 1000;
+        value = 1000;
+        sensor.poll(2000);
         assert(sensor.read().valid);
+        value = NAN;
+        sensor.poll(2100);
+        assert(sensor.read().valid); // cached, no new transaction
     }
 }
