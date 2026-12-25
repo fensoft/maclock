@@ -5,6 +5,17 @@
 
 namespace face_render
 {
+struct Variant
+{
+    char program[192];
+    bool blink;
+};
+
+inline const Variant *select(const Variant *variants, size_t count, uint32_t bucket)
+{
+    return count ? &variants[bucket % count] : nullptr;
+}
+
 enum class Key : uint8_t
 {
     Unknown,

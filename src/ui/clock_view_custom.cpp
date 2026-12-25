@@ -168,9 +168,13 @@ static bool render_custom_text(
         ? static_cast<uint8_t>(1 + 2 * colon_count) : 1;
     if (required_parts > sizeof(state.parts) / sizeof(state.parts[0]))
         return false;
+    state.active_parts = required_parts;
     while (state.part_count < required_parts)
     {
         lv_obj_t *part = create_clock_face_label(parent, state.font, state.stroke);
+        // A later random variant may require more label parts. Keep the
+        // parts together below project layers created after the text.
+        if (initialized) lv_obj_move_to_index(part, lv_obj_get_index(state.parts[state.part_count - 1]) + 1);
         lv_label_set_long_mode(part, LV_LABEL_LONG_CLIP);
         state.parts[state.part_count++] = part;
     }
@@ -178,7 +182,7 @@ static bool render_custom_text(
     if (!state.blink_colons)
     {
         lv_obj_t *part = state.parts[0];
-        if (!initialized)
+        if (!initialized || state.variant_count)
         {
             lv_obj_set_pos(part, state.x, state.y);
             lv_obj_set_width(part, state.width);
@@ -790,6 +794,8 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
         custom_line_count = 0;
         custom_seconds_hand = false;
         custom_line_ms = 0;
+        for (size_t i = 0; i < custom_text_count; ++i)
+            heap_caps_free(custom_texts[i].variants);
         custom_text_count = 0;
         custom_image_count = 0;
         custom_visibility_count = 0;
@@ -956,28 +962,41 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         dynamic_text.visible_if = face_render::condition(visible_if);
                         const JsonArrayConst random = item["random"];
                         const char *template_text = item["template"] | "";
-                        if (!random.isNull() && random.size())
-                        {
-                            const uint32_t interval = random_interval ? random_interval : 1;
-                            custom_random_interval_seconds = interval;
-                            custom_random_bucket = snapshot.current.unixtime() / interval;
-                            template_text = random[custom_random_bucket % random.size()] | template_text;
-                        }
-                        if (!custom_face_localize_template(template_text, translations,
-                                dynamic_text.template_text,
-                                sizeof(dynamic_text.template_text)))
-                        { valid = false; break; }
                         const char *face_name = document["name"] | "";
-                        dynamic_text.blink_colons =
-                            g_face_customization.colon_blink != ColonBlinkInterval::None &&
-                            strcmp(face_name, "Departure Board") &&
-                            (strstr(dynamic_text.template_text, "{hour}") ||
-                             strstr(dynamic_text.template_text, "{time}") ||
-                             strstr(dynamic_text.template_text, "{time_min}") ||
-                             strstr(dynamic_text.template_text, "{time_seconds}"));
+                        const bool blink = g_face_customization.colon_blink != ColonBlinkInterval::None &&
+                            strcmp(face_name, "Departure Board");
+                        if (random.size())
+                        {
+                            custom_random_interval_seconds = random_interval ? random_interval : 1;
+                            custom_random_bucket = snapshot.current.unixtime() / custom_random_interval_seconds;
+                            dynamic_text.variants = static_cast<face_render::Variant *>(
+                                heap_caps_calloc(random.size(), sizeof(face_render::Variant),
+                                    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+                            if (!dynamic_text.variants) { valid = false; break; }
+                            dynamic_text.variant_count = random.size();
+                        }
+                        face_render::Variant single = {};
+                        for (size_t n = 0; n < (random.size() ? random.size() : 1); ++n)
+                        {
+                            auto &variant = random.size() ? dynamic_text.variants[n] : single;
+                            const char *source = random.size() ? (random[n] | template_text) : template_text;
+                            if (!custom_face_localize_template(source, translations,
+                                    variant.program, sizeof(variant.program)))
+                            { valid = false; break; }
+                            variant.blink = blink &&
+                                (strstr(variant.program, "{hour}") || strstr(variant.program, "{time}") ||
+                                 strstr(variant.program, "{time_min}") || strstr(variant.program, "{time_seconds}"));
+                            if (!face_render::compile(variant.program))
+                            { valid = false; break; }
+                        }
+                        if (!valid) break;
+                        const auto *selected = face_render::select(dynamic_text.variants,
+                            dynamic_text.variant_count, custom_random_bucket);
+                        if (!selected) selected = &single;
+                        dynamic_text.blink_colons = selected->blink;
+                        strlcpy(dynamic_text.template_text, selected->program, sizeof(dynamic_text.template_text));
                         char text[192];
-                        if (!face_render::compile(dynamic_text.template_text) ||
-                            !custom_face_expand(dynamic_text.template_text,
+                        if (!custom_face_expand(dynamic_text.template_text,
                                 snapshot, text, sizeof(text)) ||
                             !render_custom_text(custom_face, dynamic_text,
                                 text, snapshot))
@@ -1154,9 +1173,16 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
             custom_random_interval_seconds;
         if (bucket != custom_random_bucket)
         {
-            custom_loaded_name[0] = '\0';
-            showCustomFace(snapshot);
-            return;
+            custom_random_bucket = bucket;
+            custom_last_refresh_ms = 0;
+            for (size_t i = 0; i < custom_text_count; ++i)
+            {
+                auto &state = custom_texts[i];
+                const auto *selected = face_render::select(state.variants, state.variant_count, bucket);
+                if (!selected) continue;
+                state.blink_colons = selected->blink;
+                strlcpy(state.template_text, selected->program, sizeof(state.template_text));
+            }
         }
     }
 
@@ -1188,7 +1214,7 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
         const bool visible = custom_face_visible(text_state.visible_if, snapshot);
         for (size_t part = 0; part < text_state.part_count; ++part)
         {
-            set_face_visibility(text_state.parts[part], visible);
+            set_face_visibility(text_state.parts[part], visible && part < text_state.active_parts);
         }
     }
 

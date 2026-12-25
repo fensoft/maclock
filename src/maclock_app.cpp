@@ -431,6 +431,9 @@ struct CustomFaceDynamicText
     lv_text_align_t align = LV_TEXT_ALIGN_LEFT;
     uint8_t part_count = 0;
     bool blink_colons = false;
+    uint8_t active_parts = 0;
+    face_render::Variant *variants = nullptr;
+    size_t variant_count = 0;
 };
 
 struct CustomFaceDynamicImage

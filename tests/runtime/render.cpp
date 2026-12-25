@@ -39,4 +39,7 @@ int main()
     assert(condition.matches(face_render::Timer));
     assert(!condition.matches(face_render::Timer | face_render::Wifi));
     assert(!face_render::condition("!unknown").matches(0));
+    face_render::Variant variants[2] = {};
+    assert(face_render::select(variants, 2, 3) == &variants[1]);
+    assert(!face_render::select(nullptr, 0, 3));
 }
