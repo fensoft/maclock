@@ -1,4 +1,5 @@
 #pragma once
+#include "asset_policy.h"
 
 static constexpr char kFirmwareName[] =
     "maclock-lolin-s3-firmware.bin";
@@ -77,7 +78,7 @@ struct ManifestEntry
     const char *path;
     JsonObjectConst file;
     uint16_t archive_order = UINT16_MAX;
-    bool install = false;
+    AssetAction action = AssetAction::Keep;
 };
 
 using ManifestIndex = std::vector<ManifestEntry>;

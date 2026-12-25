@@ -60,13 +60,13 @@ bool accept(JsonDocument manifest, const Bytes &bytes)
     ManifestIndex index;
     if (!validate_manifest(manifest, "1.2.3", error, index)) return false;
     assert(index.size() == 2);
-    index.front().install = true;
+    index.front().action = AssetAction::Add;
     FixtureReader reader{bytes};
     std::vector<Bytes> flash;
     return verify_asset_stream(reader, manifest["assets"], index, error,
         [&](const String &path, const ManifestEntry &entry, uint16_t method, uint32_t compressed, uint32_t size)
         {
-            assert(entry.install == (path == "/a.txt"));
+            assert(writesAsset(entry.action) == (path == "/a.txt"));
             JsonObjectConst file = entry.file;
             Bytes input(compressed), output(size);
             if (!reader.readExact(input.data(), compressed)) return false;

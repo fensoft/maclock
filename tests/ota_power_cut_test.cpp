@@ -5,6 +5,8 @@
 #endif
 #include <Arduino.h>
 #include "update_transaction.h"
+#include "asset_policy.h"
+#include <vector>
 #include <cassert>
 #include <map>
 #include <string>
@@ -85,7 +87,10 @@ struct Volume {
     bool mkdir(const char *) { directory = true; durable(); return true; }
     bool rmdir(const char *) { directory = false; durable(); return true; }
 } LittleFS;
-bool valid_asset_path(const char *p) { return !strcmp(p,"/base") || !strcmp(p,"/added") || !strcmp(p,"/retired") || !strcmp(p,"/edited"); }
+bool valid_asset_path(const char *p) {
+    return !strcmp(p,"/base") || !strcmp(p,"/added") || !strcmp(p,"/retired") ||
+           !strcmp(p,"/edited") || !strncmp(p, "/clockface/", 11) || !strncmp(p, "/loading/", 9);
+}
 bool ensure_parent_directories(const char *) { return true; }
 bool hash_file(const char *p, String &out) {
     if (!files.count(p)) return false;
@@ -155,8 +160,80 @@ static unsigned trial(Scenario mode, unsigned cut)
     assert(prefs.getUChar("otaPhase", 0) == 0);
     return exercised;
 }
+// This fixture represents file contents by their digest, just as hash_file
+// above does. Feed policy choices into the production activation journal.
+static void mixed_volume(bool refresh)
+{
+    const ProjectAsset stock[] = {
+        {"/clockface/mac/clockface.json", "old-layout"},
+        {"/clockface/mac/back.png", "old-image"},
+        {"/clockface/mac2/clockface.json", "old-layout"},
+        {"/clockface/mac2/obsolete.png", "obsolete"},
+        {"/loading/boot/loading.json", "old-layout"},
+        {"/loading/boot/icon.png", "old-image"},
+    };
+    files = {{"/clockface/mine/clockface.json", "personal"},
+             {"/loading/mine/loading.json", "custom"},
+             {"/unknown", "keep"}, {"/screensaver/photo.jpg", "photo"},
+             {"/downloaded/sound.mp3", "sound"}, {"/vMac.ROM", "synthetic"}};
+    for (int i : {1, 6, 7, 9})
+        files["/disk" + std::to_string(i) + ".dsk"] = "disk" + std::to_string(i);
+    for (const auto &asset : stock) files[asset.path] = asset.digest;
+    files["/clockface/mac/clockface.json"] = "local-layout";
+    files["/loading/boot/icon.png"] = "local-image";
+    Files expected = files;
+    expected["/clockface/mac2/clockface.json"] = "new-layout";
+    expected["/clockface/mac2/new.png"] = "added";
+    if (!refresh) expected.erase("/clockface/mac2/obsolete.png");
+
+    struct Entry { const char *path; const char *digest; AssetAction action = AssetAction::Keep; };
+    std::vector<Entry> next = {
+        {"/clockface/mac/back.png", "new-image"},
+        {"/clockface/mac/clockface.json", "new-layout"},
+        {"/clockface/mac2/clockface.json", "new-layout"},
+        {"/clockface/mac2/new.png", "added"},
+        {"/loading/boot/icon.png", "new-image"},
+        {"/loading/boot/loading.json", "new-layout"},
+    };
+    for (auto &entry : next) {
+        const auto it = files.find(entry.path);
+        entry.action = assetAction(entry.path,
+            it == files.end() ? nullptr : it->second.c_str(), entry.digest, stock);
+    }
+
+    assert(preserveEditedProjects(next) == 2);
+    Preferences prefs;
+    running = "1";
+    String error;
+    assert(begin_batch(prefs, refresh, "2", "mixed", error));
+    auto append = [&](const char *path, const char *digest, uint8_t existed) {
+        AssetRecord record{};
+        strcpy(record.path, path);
+        strcpy(record.digest, digest);
+        record.existed = existed;
+        auto &index = files[kBatchIndex];
+        if (existed != kRetire)
+            files[batch_path(index.size() / sizeof(record)).c_str()] = digest;
+        index.append(reinterpret_cast<const char *>(&record), sizeof(record));
+    };
+    for (const auto &entry : next)
+        if (writesAsset(entry.action)) append(entry.path, entry.digest, files.count(entry.path));
+    if (canRetireProjectImage(stock[3], false, writesAsset(next[2].action), refresh))
+        append(stock[3].path, stock[3].digest, kRetire);
+    prefs.bytes = files[kBatchIndex].size();
+    assert(set_phase(prefs, AssetPhase::Staged));
+    assert(set_phase(prefs, AssetPhase::PendingBoot));
+    if (!refresh) running = "2";
+    assert(recover_batch(prefs, !refresh));
+    if (!refresh) assert(commit_batch(prefs));
+    assert(recover_batch(prefs, false));
+    assert(files == expected);
+}
+
 int main()
 {
+    mixed_volume(false);
+    mixed_volume(true);
     unsigned total = 0;
     for (auto scenario : {Scenario::Refresh, Scenario::Corrupt, Scenario::Rollback,
                           Scenario::Confirm, Scenario::Discard}) {

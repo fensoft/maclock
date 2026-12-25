@@ -278,7 +278,10 @@ Unchanged files are consumed without inflation. The installer budgets all
 changed entries, metadata, directories and a reserve. The build reads project
 fingerprints from committed Git blobs, not staged or local edits. Without
 a readable Git baseline the updater preserves existing project files.
-Files that differ from known project originals are preserved.
+If any incoming project path conflicts with a local file, the whole project
+keeps its existing files. Missing files can still be added. This prevents a
+stock image upgrade from changing an edited layout, or a new layout from
+dropping the reference to an edited image.
 Neither refresh nor full OTA deletes unrelated files. Only a paired upgrade
 can retire a previously bundled PNG missing from the new manifest, and only
 when replacing its owning project JSON. Its digest must still match at boot;

@@ -1,21 +1,21 @@
 #ifdef MACLOCK_UPDATE_INSTALL_FRAGMENT
 #include "update_stream.h"
-static bool needs_asset_write(const char *path, const char *incoming)
+static AssetAction plan_asset(const char *path, const char *incoming)
 {
     String digest;
     if (!LittleFS.exists(path))
-        return true;
+        return AssetAction::Add;
     if (!hash_file(path, digest))
     {
         Serial.printf("Preserving unreadable asset: %s\n", path);
-        return false;
+        return AssetAction::Conflict;
     }
     if (equals_digest(digest, incoming))
-        return false;
-    const bool install = shouldInstallAsset(path, digest.c_str(), incoming, kBundledProjects);
-    if (!install)
+        return AssetAction::Keep;
+    const auto action = assetAction(path, digest.c_str(), incoming, kBundledProjects);
+    if (action == AssetAction::Conflict)
         Serial.printf("Preserving local project file: %s\n", path);
-    return install;
+    return action;
 }
 
 bool install_assets(
@@ -30,11 +30,13 @@ bool install_assets(
     // The update network guard excludes panel uploads for this operation.
     // Reuse only the live-tree decision, never the incoming or boot digest.
     for (auto &entry : manifest_index)
+        entry.action = plan_asset(entry.path, entry.file["sha256"] | "");
+    preserveEditedProjects(manifest_index);
+    for (const auto &entry : manifest_index)
     {
         const char *path = entry.path;
         JsonObjectConst file = entry.file;
-        entry.install = needs_asset_write(path, file["sha256"] | "");
-        if (entry.install)
+        if (writesAsset(entry.action))
         {
             ++changed_before_download;
             budget.add(file["size"] | 0U, sizeof(AssetRecord));
@@ -62,7 +64,7 @@ bool install_assets(
         const String owner = String(asset.path).substring(0, leaf - asset.path + 1) +
             (!strncmp(asset.path, "/loading/", 9) ? "loading.json" : "clockface.json");
         const auto *project = find_manifest_file(manifest_index, owner.c_str());
-        if (!canRetireProjectImage(asset, false, project && project->install, refresh) ||
+        if (!canRetireProjectImage(asset, false, project && writesAsset(project->action), refresh) ||
             !LittleFS.exists(owner.c_str()) || !LittleFS.exists(asset.path))
             continue;
         obsolete.push_back(&asset);
@@ -152,7 +154,7 @@ bool install_assets(
     const auto stage = [&](const String &path, const ManifestEntry &entry, uint16_t method,
                            uint32_t compressed_size, uint32_t uncompressed_size)
     {
-        if (!entry.install)
+        if (!writesAsset(entry.action))
         {
             if (!input.discard(compressed_size))
             {
