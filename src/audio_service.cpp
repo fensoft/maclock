@@ -8,6 +8,7 @@
 
 #ifndef MACLOCK_LOCAL
 #include <AudioFileSourcePROGMEM.h>
+#include "sound_cache.h"
 #include <LittleFS.h>
 #include <esp_heap_caps.h>
 #endif
@@ -15,6 +16,9 @@
 namespace
 {
 AudioService *g_preview_audio = nullptr;
+#ifndef MACLOCK_LOCAL
+SoundCache effects;
+#endif
 }
 
 AudioService::AudioService(DisplayService &display)
@@ -104,7 +108,9 @@ bool AudioService::startPlayback(const char *path, uint8_t volume, bool preload_
     display_.prepareAudioPlayback();
 
 #ifndef MACLOCK_LOCAL
-    if (preload_to_memory)
+    if (const auto *sound = effects.find(path))
+        file_ = new (std::nothrow) AudioFileSourcePROGMEM(sound->data, sound->size);
+    if (!file_ && preload_to_memory)
     {
         fs::File source = LittleFS.open(path, "r");
         const size_t size = source ? source.size() : 0;
@@ -174,6 +180,10 @@ void AudioService::taskEntry(void *context)
 
 void AudioService::runTask()
 {
+#ifndef MACLOCK_LOCAL
+    effects.preload([](const char *path) { return LittleFS.open(path, "r"); },
+                    [](size_t size) { return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); });
+#endif
     uint32_t generation = 0;
     for (;;)
     {
