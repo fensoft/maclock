@@ -13,8 +13,17 @@ const dynamicAssets = {
 const faceCatalogAssets = new Set(["icon.png"]);
 const optionalProjectAssets = new Set(["plugin.png"]);
 
+const reported = new Set();
 async function entries(directory) {
-  return (await readdir(directory, { withFileTypes: true })).filter((entry) => !entry.name.startsWith("."));
+  return (await readdir(directory, { withFileTypes: true })).filter(({ name }) => {
+    if (name === "Thumbs.db" || name === ".DS_Store" || name.startsWith("._")) {
+      const file = relative(root, join(directory, name));
+      if (!reported.has(file)) console.warn("Excluded OS metadata from LittleFS image:", file);
+      reported.add(file);
+      return false;
+    }
+    return !name.startsWith(".");
+  });
 }
 
 async function auditProject(directory, configName) {

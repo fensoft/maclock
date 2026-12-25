@@ -55,7 +55,7 @@ jobs:
             make
             patch
             tar
-            wget
+            curl
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja

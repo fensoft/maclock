@@ -240,3 +240,15 @@ Before closing the project:
 
 See [README.md](README.md#troubleshooting) for software troubleshooting and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for implementation details.
+
+### Reproducing a build
+
+Use PlatformIO Core 6.1.18 (the release workflow version), Node 22 and
+`npm ci`. The library versions in platformio.ini match the validated firmware;
+the desktop target uses the tagged revisions declared in CMake. Record
+`pio pkg list -e lolin_s3`, `node --version` and the Git revision for comparisons.
+`prepare.sh` verifies Mini vMac 36.04 before extraction and stamps the ordered
+patch inputs. For a stale or unstamped existing source tree, move it outside
+`src` for inspection before preparing a replacement. No disks are downloaded.
+LittleFS builds filter OS metadata from temporary inputs only. Local ROM and
+disk files still enter a local filesystem image; do not distribute that image.

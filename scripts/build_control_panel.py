@@ -60,14 +60,13 @@ if generated_fingerprint() != fingerprint:
     vite = web_dir / "node_modules" / ".bin" / "vite"
     installed_lock = web_dir / "node_modules" / ".package-lock.json"
     package_lock = web_dir / "package-lock.json"
+    stamp = installed_lock.parent / ".maclock-lock-digest"
+    lock_digest = hashlib.sha256(package_lock.read_bytes()).hexdigest()
     dependencies_stale = (
         not vite.exists()
         or not installed_lock.exists()
-        or (
-            package_lock.exists()
-            and package_lock.stat().st_mtime
-            > installed_lock.stat().st_mtime
-        )
+        or not stamp.exists()
+        or stamp.read_text() != lock_digest
     )
     if dependencies_stale:
         subprocess.run(
@@ -85,6 +84,9 @@ if generated_fingerprint() != fingerprint:
         },
         check=True,
     )
+
+    if dependencies_stale:
+        stamp.write_text(lock_digest)
 
     if generated_fingerprint() != fingerprint:
         raise RuntimeError(

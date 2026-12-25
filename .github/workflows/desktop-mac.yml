@@ -53,9 +53,6 @@ jobs:
         working-directory: web/control-panel
         run: npm ci
 
-      - name: Install preparation tools
-        run: brew install wget
-
       - name: Prepare Mini vMac source
         run: bash ./prepare.sh
 
