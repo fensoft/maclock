@@ -496,3 +496,32 @@ test("new layers never reuse a live ID after a removal or replace the wrong proj
   await stale;
   assert.equal(editor.project.objects.length, 0);
 });
+
+test("late project responses cannot overwrite the active editor", async t => {
+  let complete;
+  const stale = new Promise(resolve => { complete = resolve; });
+  const editor = await mount(t, Editor, path => {
+    if (path === "/api/loading/project?name=first") return stale;
+    if (path === "/api/loading/project?name=second") return json({ name: "second", objects: [] });
+  });
+  const opening = editor.openFromMaclock("first");
+  assert.equal(await editor.openFromMaclock("second"), true);
+  complete(json({ name: "first", objects: [] }));
+  assert.equal(await opening, false);
+  assert.equal(editor.project.name, "second");
+  assert.equal(editor.selectedFace, "second");
+});
+
+test("a failed image decode leaves the previous draft intact", async t => {
+  const editor = await mount(t, Editor, path => {
+    if (path === "/api/loading/project?name=broken")
+      return json({ name: "broken", objects: [{ type: "image", id: "icon", template: "broken.png" }] });
+  });
+  const draft = editor.project;
+  globalThis.Image = class { set src(_) { this.onerror(new Error("broken")); } };
+  t.after(() => { delete globalThis.Image; });
+  editor.selectedFace = "previous";
+  assert.equal(await editor.openFromMaclock("broken"), false);
+  assert.equal(editor.project, draft);
+  assert.equal(editor.selectedFace, "previous");
+});
