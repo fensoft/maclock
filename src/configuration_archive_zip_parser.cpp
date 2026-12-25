@@ -17,6 +17,15 @@ public:
             return false;
         }
         abort();
+        // Take a fresh snapshot for each request, before creating our own
+        // staging directory. A preview is not a reservation.
+        const size_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes();
+        available_ = total > used ? total - used : 0;
+        budget_ = AssetBudget{};
+        budget_.directory();
+        budget_.journal = 8192; // settings snapshot and JSON framing
+        if (!preview_ && !check_capacity())
+            return false;
         if (!preview_ && (LittleFS.exists(kRestoreRoot) || !LittleFS.mkdir(kRestoreRoot)))
         {
             fail("Could not create restore staging folders");
@@ -182,7 +191,7 @@ public:
         entry_count_ = 0;
         configuration_seen_ = false;
         media_.clear();
-        sizes_.clear();
+        missing_parents_.clear();
     }
 
     const String &configuration() const
@@ -196,7 +205,8 @@ public:
     }
 
     bool preview() const { return preview_; }
-    const std::vector<uint32_t> &sizes() const { return sizes_; }
+    size_t available() const { return available_; }
+    uint64_t required() const { return budget_.peak(); }
     bool settingsSelected() const { return (parts_ & Settings) != 0; }
 
     const std::vector<String> &media() const { return media_; }
@@ -261,6 +271,30 @@ private:
         return false;
     }
 
+    bool check_capacity()
+    {
+        if (required() <= available_)
+            return true;
+        fail("Not enough free space to safely restore this selection");
+        return false;
+    }
+
+    void include_media(const String &path)
+    {
+        budget_.add(entry_size_, 64 + 2 * path.length());
+        if (LittleFS.exists(path.c_str()))
+            return;
+        for (const char *slash = strchr(path.c_str() + 1, '/'); slash; slash = strchr(slash + 1, '/'))
+        {
+            const String parent = path.substring(0, slash - path.c_str());
+            if (std::find(missing_parents_.begin(), missing_parents_.end(), parent) !=
+                    missing_parents_.end() || LittleFS.exists(parent.c_str()))
+                continue;
+            missing_parents_.push_back(parent);
+            budget_.directory();
+        }
+    }
+
     bool open_entry()
     {
         if (duplicate_name())
@@ -287,7 +321,8 @@ private:
         }
         else
         {
-            if (!restore_destination(name_).length())
+            const String destination = restore_destination(name_);
+            if (!destination.length())
             {
                 fail("The backup contains an invalid media path");
                 return false;
@@ -295,12 +330,14 @@ private:
             // Parse and CRC every entry, but never allocate space for excluded media.
             if (!(parts_ & media_part(name_)))
                 return data_remaining_ ? true : finish_entry();
+            include_media(destination);
             if (preview_)
             {
                 media_.push_back(name_);
-                sizes_.push_back(entry_size_);
                 return data_remaining_ ? true : finish_entry();
             }
+            if (!check_capacity())
+                return false;
             stage_entry_ = true;
             const String path = transaction_file("new", media_.size());
             output_ = LittleFS.open(path.c_str(), "w");
@@ -377,7 +414,9 @@ private:
     uint16_t entry_count_ = 0;
     bool current_is_configuration_ = false;
     bool preview_ = false;
-    std::vector<uint32_t> sizes_;
+    AssetBudget budget_;
+    size_t available_ = 0;
+    std::vector<String> missing_parents_;
     uint8_t parts_ = 0;
     bool stage_entry_ = false;
     bool configuration_seen_ = false;

@@ -194,32 +194,15 @@ void ConfigurationArchive::finishUpload(WebServer &server)
         result["mqttConflict"] = conflict;
         auto replace = result["replace"].to<JsonArray>();
         auto add = result["add"].to<JsonArray>();
-        AssetBudget budget;
-        budget.directory();
-        budget.journal = 8192; // settings snapshot and JSON framing
-        std::vector<String> directories;
-        for (size_t i = 0; i < media.size(); ++i)
+        for (const auto &name : media)
         {
-            const String path = restore_destination(media[i]);
-            const bool exists = LittleFS.exists(path.c_str());
-            if (exists) replace.add(path);
+            const String path = restore_destination(name);
+            if (LittleFS.exists(path.c_str())) replace.add(path);
             else add.add(path);
-            budget.add(state_->restore.sizes()[i], 64 + 2 * path.length());
-            if (exists) continue;
-            for (const char *slash = strchr(path.c_str() + 1, '/'); slash; slash = strchr(slash + 1, '/'))
-            {
-                const String parent = path.substring(0, slash - path.c_str());
-                if (std::find(directories.begin(), directories.end(), parent) != directories.end())
-                    continue;
-                directories.push_back(parent);
-                if (!LittleFS.exists(parent.c_str())) budget.directory();
-            }
         }
-        const size_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes();
-        const size_t available = total > used ? total - used : 0;
-        result["available"] = available;
-        result["required"] = budget.peak();
-        result["fits"] = budget.peak() <= available;
+        result["available"] = state_->restore.available();
+        result["required"] = state_->restore.required();
+        result["fits"] = state_->restore.required() <= state_->restore.available();
         result["ok"] = true;
         cancelUpload();
         if (result.overflowed())

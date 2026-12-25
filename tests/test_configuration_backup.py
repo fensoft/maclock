@@ -196,6 +196,7 @@ class BackupTests(unittest.TestCase):
     def test_legacy_merge_and_invalid_upload_retry(self):
         config = json.loads(self.archive["configuration.json"])
         config["version"] = 2
+        config.pop("mqtt", None)  # v2 predates optional broker preferences
         legacy = {"configuration.json": json.dumps(config), "downloaded/new.mp3": b"new"}
         self.restore({**legacy, "unexpected": b"bad"}, 400)
         self.assertEqual(self.export(), self.archive)
@@ -388,6 +389,50 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(self.archive["floppies/disk2.dsk"], b"original")
         self.assertEqual(json.loads(self.archive["configuration.json"])["settings"]["brightness"], 2)
 
+    def test_archive_entry_limits(self):
+        config = self.archive["configuration.json"]
+        for count in (255, 256, 257):  # configuration counts as one entry
+            entries = {"configuration.json": config}
+            entries.update({f"downloaded/track-{i}.mp3": b"x" for i in range(count - 1)})
+            preview = self.restore(entries, 400 if count > 256 else 200, preview=True)
+            if count <= 256:
+                self.assertEqual(len(preview["add"]), count - 1)
+        for size in (65535, 65536, 65537):
+            self.restore({"configuration.json": config.ljust(size, b" ")},
+                         400 if size > 65536 else 200, preview=True)
+        for length in (158, 159, 160):
+            name = "downloaded/".ljust(length - 4, "a") + ".mp3"
+            self.restore({"configuration.json": config, name: b"media"},
+                         400 if length >= 160 else 200, preview=True)
+        self.assertEqual(self.export(), self.archive)
+        self.assertFalse((self.live / ".maclock-restore").exists())
+
+    def test_restore_rechecks_capacity_after_preview(self):
+        change = {"configuration.json": self.archive["configuration.json"],
+                  "downloaded/test.mp3": b"x" * 80000}
+        initial = self.restore(change, preview=True)
+        self.assertTrue(initial["fits"])
+        padding = self.live / "unrelated.bin"
+        with padding.open("wb") as stream:
+            stream.truncate(initial["available"] - initial["required"] + 1)
+        tight = self.restore(change, preview=True)
+        self.assertFalse(tight["fits"])
+        self.assertEqual(tight["required"], tight["available"] + 1)
+        self.restore(change, 400)
+        self.assertEqual(self.export(), self.archive)
+        self.assertFalse((self.live / ".maclock-restore").exists())
+        selected = self.restore(change, query="?parts=1", preview=True)
+        self.assertTrue(selected["fits"])  # excluded sound needs no staging
+        self.assertEqual(selected["replace"], [])
+        with padding.open("r+b") as stream:
+            stream.truncate(padding.stat().st_size - 1)
+        exact = self.restore(change, preview=True)
+        self.assertEqual(exact["required"], exact["available"])
+        self.assertTrue(exact["fits"])
+        self.restore(change, query="?parts=2")
+        self.assertEqual(self.export()["downloaded/test.mp3"], change["downloaded/test.mp3"])
+        self.restore(change, query="?parts=1")
+
     def test_preview_is_read_only(self):
         before = self.archive
         changes = {"configuration.json": before["configuration.json"],
@@ -396,6 +441,11 @@ class BackupTests(unittest.TestCase):
         preview = self.restore(changes, query="?parts=2", preview=True)
         self.assertEqual(preview["replace"], ["/downloaded/test.mp3"])
         self.assertEqual(preview["add"], ["/downloaded/new.mp3"])
+        nested = dict(changes)
+        nested["downloaded/album/a.mp3"] = nested.pop("downloaded/test.mp3")
+        nested["downloaded/album/b.mp3"] = nested.pop("downloaded/new.mp3")
+        other = self.restore(nested, query="?parts=2", preview=True)
+        self.assertEqual(other["required"] - preview["required"], 8192)  # one new parent
         self.assertGreaterEqual(preview["required"], 14)
         self.assertGreaterEqual(preview["available"], preview["required"])
         self.assertFalse(preview["settings"])
