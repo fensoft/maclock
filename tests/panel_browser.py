@@ -53,6 +53,45 @@ class PanelBrowser(unittest.TestCase):
         page.locator(".app-launcher").wait_for()
         return page
 
+    def test_narrow_translated_windows(self):
+        issues = []
+        for width in (320, 360):
+            for language, code in enumerate(("en", "fr", "es", "de", "it")):
+                page = self.panel(language, width)
+                expect(page.locator("html")).to_have_attribute("lang", code)
+                apps = page.locator(".desktop-app").evaluate_all("items => items.map(el => el.dataset.app)")
+                self.assertEqual(len(apps), 14)
+                for name in ["launcher", *apps]:
+                    if name != "launcher":
+                        page.locator(f'[data-app="{name}"]').press("Enter")
+                        expect(page.locator(".active-window-slot h2[tabindex]")).to_be_focused()
+                    result = page.evaluate("""async () => {
+                      await document.fonts.ready;
+                      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                      const nodes = [document.documentElement, ...document.querySelectorAll(
+                        '.menu-bar, .mac-window, .mac-window__body, .app-grid, .desktop-app, .panel-form, .mac-button, .face-editor__preview')];
+                      const overflow = nodes.filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1)
+                        .map(el => [el.className || el.tagName, el.scrollWidth - el.clientWidth]);
+                      const style = getComputedStyle(document.querySelector('.mac-window'));
+                      return { overflow, motion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+                        duration: parseFloat(style.transitionDuration), scroll: getComputedStyle(document.documentElement).scrollBehavior };
+                    }""")
+                    self.assertTrue(result["motion"])
+                    self.assertLessEqual(result["duration"], 0.001)
+                    self.assertEqual(result["scroll"], "auto")
+                    if name in ("faceEditor", "loadingEditor"):
+                        bounds = page.locator(".face-editor canvas").bounding_box()
+                        self.assertGreater(bounds["width"], 240)
+                        self.assertLessEqual(bounds["x"] + bounds["width"], width)
+                        self.assertAlmostEqual(bounds["height"], bounds["width"] * 224 / 304, delta=1)
+                    if result["overflow"]:
+                        issues.append((width, code, name, result["overflow"]))
+                    if name != "launcher":
+                        page.keyboard.press("Escape")
+                        expect(page.locator(f'[data-app="{name}"]')).to_be_focused()
+                page.close()
+        self.assertFalse(issues, issues)
+
     def test_keyboard_restore_and_retry(self):
         page = self.panel(1, 360)
         icon = '[data-app="backup"]'

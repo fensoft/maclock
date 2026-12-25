@@ -664,6 +664,25 @@ input[type="radio"]:checked::after {
   padding-top: 3px;
 }
 
+.media-files th[scope="row"] {
+  text-align: left;
+}
+
+.media-files .mac-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+
+.media-files label:focus-within {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+
 .button-row--split {
   justify-content: space-between;
 }
@@ -1865,8 +1884,56 @@ hr {
     padding-inline: 10px;
   }
 
+  .menu-bar:not(.menu-bar--face-editor) {
+    justify-content: space-between;
+    gap: 4px;
+    font-size: clamp(12px, 3.8vw, 15px);
+  }
+
   .menu-bar > span {
     display: none;
+  }
+
+  .media-files,
+  .media-files tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .media-files thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .media-files tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+    align-items: center;
+    border-top: 1px solid #000;
+    padding: 10px 0;
+  }
+
+  .media-files td:first-of-type {
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .media-files td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .media-files .button-row {
+    flex-wrap: wrap;
+  }
+
+  .media-files .mac-button {
+    flex: 1 1 120px;
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
   }
 
   main {

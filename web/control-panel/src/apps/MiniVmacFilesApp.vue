@@ -14,17 +14,17 @@ defineProps({
   <section class="panel-form">
     <h2>{{ t("miniVmacFiles") }}</h2>
     <p class="help-text">{{ t("miniVmacFilesHelp") }}</p>
-    <table class="classic-table">
+    <table class="classic-table media-files">
       <thead>
         <tr>
-          <th>{{ t("file") }}</th>
-          <th>{{ t("status") }}</th>
-          <th>{{ t("actions") }}</th>
+          <th scope="col">{{ t("file") }}</th>
+          <th scope="col">{{ t("status") }}</th>
+          <th scope="col">{{ t("actions") }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="file in miniVmacFiles" :key="file.slot">
-          <td><strong>{{ file.name }}</strong></td>
+          <th scope="row">{{ file.name }}</th>
           <td>
             {{
               file.exists

@@ -29,3 +29,20 @@ in 16, 9 and 5 filesystem reads with 4, 8 and 16 KiB cache limits respectively.
 All three configurations use 128 reads in the scattered trace. These are
 operation counts, not measured hardware speedups. [DMA](DMA.md) remains
 opt-in pending real board testing.
+
+## Control panel extraction and size
+
+Recorded from the Node header generator and PlatformIO's `lolin_s3` flash
+usage summary at each commit and its direct parent. These are bytes; linked
+flash usage is not the padded firmware file size reported by release packaging.
+
+| Change | Parent → commit | Gzip before → after | Flash before → after |
+|---|---|---:|---:|
+| Polling and transfer composables | `e42e95f` → `cafcc7b` | 94,603 → 95,826 | 2,632,883 → 2,634,099 |
+| Eleven Vue window bodies | `439b3d8` → `d9cd1f9` | 93,594 → 94,830 | 2,646,903 → 2,648,135 |
+| Editor asset bookkeeping | `6954144` → `62233d9` | 97,735 → 97,909 | 2,624,379 → 2,624,555 |
+
+The changes include behavior fixes as well as file splits. Compare within
+each row rather than attributing intervening firmware changes to the panel.
+For the keyboard, translated mobile layout and reduced-motion checks see
+[the isolated browser test](../BUILD.md#isolated-browser-checks).

@@ -312,7 +312,10 @@ browser, or point `MACLOCK_CHROME` at a local Chrome executable. Run
 `python3 -B tests/panel_browser.py -v` to navigate the real embedded panel
 with the keyboard. The test starts a new browser and temporary simulator
 profile, blocks requests outside its loopback origin, and previews a synthetic
-backup without applying it.
+backup without applying it. It also checks launcher and window widths
+for the five locales at 320 and 360 CSS pixels, with reduced motion enabled.
+The browser test needs Playwright only for this opt-in run; the web panel
+does not include a browser automation dependency.
 
 ### Localized settings screenshots
 
