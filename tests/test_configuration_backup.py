@@ -206,6 +206,64 @@ class BackupTests(unittest.TestCase):
             self.assertFalse((root / asset).exists())
             self.assertTrue((root / "rev_a.png").exists())
 
+    def check_revision_failures(self, group, name):
+        self.stop()
+        root = self.live / group / name
+        manifest = root / (group + ".json")
+        old = json.loads(manifest.read_text())
+        old["objects"] = [
+            dict(id=str(i), type="image", template=f"old{i}.png", x=0, y=0, width=8, height=8)
+            for i in range(2)
+        ]
+        manifest.write_text(json.dumps(old))
+        images = self.data / "loading/macintosh"
+        original = [(images / filename).read_bytes() for filename in ("background.png", "boot.png")]
+        for item, pixels in zip(old["objects"], original):
+            (root / item["template"]).write_bytes(pixels)
+
+        def assert_current(expected, pixels):
+            url = self.base.split("configuration/")[0] + group + "/project?name=" + name
+            with urlopen(url, timeout=5) as response:
+                actual = json.load(response)
+            self.assertEqual(actual, expected)
+            self.assertEqual([(root / item["template"]).read_bytes() for item in actual["objects"]],
+                             pixels)
+            self.assertFalse(list(self.live.glob(".maclock-upload-*")))
+
+        for failure, extension, position in (("first", "png", 1), ("second", "png", 2),
+                                              ("json", "json", 1), ("none", "", 0)):
+            faults = {"MACLOCK_TEST_FAIL_WRITE": f"/.maclock-upload-0.{extension}",
+                      "MACLOCK_TEST_FAIL_WRITE_OPEN": str(position)} if position else {}
+            if failure == "none":
+                faults.update(MACLOCK_TEST_ABORT_AFTER_END="cancel.png",
+                              MACLOCK_TEST_ABORT_UPLOAD="partial.png")
+            self.start(faults)
+            assert_current(old, original)  # reopened after previous failed publication
+            if failure == "none":
+                # A stale client must not overwrite an existing revision by name.
+                route = f"{group}/asset/upload?name={name}&fresh=1"
+                self.upload_file(route, "old0.png", original[1], 400)
+                for filename, body in (("bad.gif", original[0]), ("cancel.png", original[0]),
+                                       ("partial.png", original[0]), ("huge.png", bytes(1024**2 + 1))):
+                    self.upload_file(route, filename, body, 400)
+                    self.assertFalse((root / filename).exists())
+                assert_current(old, original)
+            subprocess.run(["node", str(Path(__file__).with_name("publish_revision.mjs")),
+                            self.base.split("/api/")[0], group, name, failure], check=True)
+            if position:
+                assert_current(old, original)
+            self.stop()
+        self.start()
+        new = json.loads(manifest.read_text())
+        self.assertTrue(all(item["template"].startswith("rev_") for item in new["objects"]))
+        assert_current(new, original[::-1])
+
+    def test_clockface_revision_write_failures(self):
+        self.check_revision_failures("clockface", "mine")
+
+    def test_loading_revision_write_failures(self):
+        self.check_revision_failures("loading", "custom")
+
     def test_project_revision_and_selection_survive_restart(self):
         def post(path, status=200, **fields):
             url = self.base.split("configuration/")[0] + path

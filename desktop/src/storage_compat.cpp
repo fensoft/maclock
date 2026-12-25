@@ -8,6 +8,7 @@
 #include "host_compat.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cwctype>
 #include <filesystem>
@@ -731,6 +732,7 @@ struct fs::File::State
     bool directory = false;
     bool readable = false;
     bool writable = false;
+    bool fail_writes = false;
     std::filesystem::path real_path;
     std::string virtual_name;
     std::fstream stream;
@@ -809,8 +811,7 @@ size_t fs::File::write(
     if (!state_ || !state_->stream.is_open() ||
         !state_->writable || !buffer)
         return 0;
-    const char *fault = std::getenv("MACLOCK_TEST_FAIL_WRITE");
-    if (fault && state_->virtual_name == fault)
+    if (state_->fail_writes)
         return 0;
     state_->stream.write(
         reinterpret_cast<const char *>(buffer), size);
@@ -956,6 +957,18 @@ fs::File LittleFSFS::open(
         mode_text.find('r') != std::string::npos ||
         mode_text.find('+') != std::string::npos;
     state->writable = writing;
+    if (writing)
+    {
+        // Consecutive revision images reuse the same staging path. Count
+        // matching opens, not chunks, so the fault is independent of size.
+        const char *fault = std::getenv("MACLOCK_TEST_FAIL_WRITE");
+        if (fault && state->virtual_name == fault)
+        {
+            static std::atomic<unsigned> matching_opens{0};
+            const char *position = std::getenv("MACLOCK_TEST_FAIL_WRITE_OPEN");
+            state->fail_writes = !position || ++matching_opens == std::strtoul(position, nullptr, 10);
+        }
+    }
 
     const auto selected = resolve_read(*relative);
     if (!writing && !selected.empty() &&

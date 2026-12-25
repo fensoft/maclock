@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 54/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 56/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**17 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**15 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -41,12 +41,12 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 
 | Area | Tasks |
 |---|---|
-| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **3/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **1/3**<br>[04 — Restore audio on every archive exit](#task-04) **2/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **3/3** |
+| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **3/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **2/3**<br>[04 — Restore audio on every archive exit](#task-04) **2/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **3/3** |
 | [B. Correct visible behavior](#area-b) | [08 — Fix Continuous Seconds persistence](#task-08) **1/2**<br>[09 — Repair editor duplication](#task-09) **2/2**<br>[10 — Prevent lost autosaves](#task-10) **3/3**<br>[11 — Define and enforce alarm delivery](#task-11) **0/3** |
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **1/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
 | [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **1/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **1/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **1/3** |
-| [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **1/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **1/3** |
+| [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **1/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
 | [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **2/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **3/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
 
 ## Decision summary
@@ -137,7 +137,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 **Evidence:** [`src/control_panel_clockface.cpp:331`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/control_panel_clockface.cpp#L331) and [`src/control_panel_loading.cpp:194`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/control_panel_loading.cpp#L194) truncate live JSON. [`web/control-panel/src/face_editor/FaceEditor.vue:308`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/web/control-panel/src/face_editor/FaceEditor.vue#L308), [`348`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/web/control-panel/src/face_editor/FaceEditor.vue#L348) saves images and JSON separately; duplication publishes JSON before asset copying finishes. A safe individual file rename is insufficient.
 
-- [ ] **Partial: Editor and native failures are tested separately; repeat each failure through a fresh device boot.** — After 02, test failure at each image and JSON write, including a replacement with unchanged image filenames. Load the old project immediately and after restart.
+- [x] **The actual editor publishes two images and JSON over loopback. Each failed write preserves the previous layout and pixels immediately and across a simulator restart for both project types.** — After 02, test failure at each image and JSON write, including a replacement with unchanged image filenames. Load the old project immediately and after restart.
 - [x] Stage a project revision, validate every reference against staged plus retained files, then switch the active revision. For older clients, support single-file writes safely and use distinct asset names before changing JSON. Keep current public project paths readable.
 - [ ] **Board: Check the entire selection, deletion and cache sequence on the TFT.** — Update selected project IDs on successful rename; define fallback on deletion. Invalidate the affected LVGL assets only after commit. Verify preview, save, reopen, duplicate, rename, delete and restart with the same project active.
 
@@ -389,7 +389,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 ### 28 · P1 — Close host/device behavioral gaps
 
 - [ ] **Windows: Validate the full case-conflict and restart matrix on Windows as well as macOS.** — [`desktop/src/storage_compat.cpp:1004`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/desktop/src/storage_compat.cpp#L1004) only renames an overlay source, and removes the destination deletion marker before rename succeeds. Test source-only, overlay-only and mixed directories, failed rename, case conflicts and recreate-after-delete across restart. Keep source assets immutable; implement copy-on-write plus correct origin markers or document a deliberate unsupported operation.
-- [ ] **Partial: The HTTP fixture covers missing END, late abort, failed write and retry for archive and synthetic emulator media. Firmware HTTP callbacks use a fake SDK for cancellation and retry; the simulator rejects real activation. Extend project coverage.** — [`desktop/src/network_compat.cpp:530–548`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/desktop/src/network_compat.cpp#L530-L548) emits start/write/end on its normal multipart path. Add deterministic abort events and write faults. Run 02–07 against this seam rather than relying solely on browser success.
+- [x] **Loopback multipart tests exercise invalid names, collisions, aborts, late cancellation, size limits, targeted write failures, recovery and retry. Firmware activation stays confined to the fake SDK.** — [`desktop/src/network_compat.cpp:530–548`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/desktop/src/network_compat.cpp#L530-L548) emits start/write/end on its normal multipart path. Add deterministic abort events and write faults. Run 02–07 against this seam rather than relying solely on browser success.
 - [x] [`desktop/src/freertos_compat.cpp:64–99`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/desktop/src/freertos_compat.cpp#L64-L99), [`124–186`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/desktop/src/freertos_compat.cpp#L124-L186) registers host threads; self-delete exits via exception and completed records can persist until shutdown. Count outstanding tasks across repeated short workers. Reap only after completion and safe handle retirement; verify no growth, double joins or shutdown hangs. Keep host cooperative suspension distinct from hardware preemption.
 
 [↑ Contents](#contents)

@@ -253,8 +253,11 @@ disk files still enter a local filesystem image; do not distribute that image.
 
 ### Automated checks on macOS
 
-Use Node 22, Python 3.12 and PlatformIO Core 6.1.18 as in CI. From the root
-of a prepared checkout:
+Use Node 22.15 or later in the 22.x series, Python 3.12 and PlatformIO Core
+6.1.18 as in CI. Keep Node on PATH during Python discovery: the revision
+tests run the real editor publisher and HTTP client against the isolated
+simulator. They reopen both project types after each injected write fault.
+From the root of a prepared checkout:
 
 ```sh
 (cd web/control-panel && npm ci && npm test && npm run i18n:check && npm run build)
