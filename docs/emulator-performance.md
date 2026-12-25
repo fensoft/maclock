@@ -18,3 +18,14 @@ is already allocated. The inline fallback is retained. For device comparison
 build with `-DMINIVMAC_PROFILE` and `-DMINIVMAC_CACHE_KIB=4`, `8` or `16`;
 compare the serial cache misses, filesystem bytes and emulation lag for the
 same workload.
+
+## PCM
+
+Run `sh tests/runtime/pcm.sh` to exercise the queue feedback dead band.
+The existing Mini vMac timing governor samples the minimum pre-enqueue depth
+each second. It adds one emulated tick if the queue dipped below one block,
+or delays a tick if the minimum was at least four blocks. No sample-rate
+change or blocking send is required. With profiling enabled, compare qmin
+(before send), qmax (after send), dropped frames, and underruns. An underrun
+here is one continuous receive timeout episode of at least 35 ms after data
+has flowed, not a measured analog dropout; the I2S DMA may still have data.

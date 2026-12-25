@@ -40,6 +40,7 @@
 */
 
 #include "CNFGRAPI.h"
+#include "pcm_feedback.h"
 #include "SYSDEPNS.h"
 #include "ENDIANAC.h"
 
@@ -1496,7 +1497,10 @@ GLOBALOSGLUPROC MySound_EndWrite(ui4r actL)
 			TheSoundBuffer + (PrevWriteOffset & kAllBuffMask);
 
 		if (HaveSoundOut && cur_audio.wantplaying) {
-			ArduinoAPI_Sound_Write((const uint8_t *)p, kOneBuffLen);
+			const size_t queued = ArduinoAPI_Sound_Write((const uint8_t *)p, kOneBuffLen);
+			const ui4b level = pcm_feedback_blocks(queued, kOneBuffLen, DesiredMinFilledSoundBuffs);
+			if (level < MinFilledSoundBuffs)
+				MinFilledSoundBuffs = level;
 		}
 		ThePlayOffset = TheFillOffset;
 #endif

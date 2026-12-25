@@ -67,6 +67,8 @@ struct EmulatorProfileStats
     uint64_t AudioFrames;
     uint64_t AudioQueuedFrames;
     uint64_t AudioDroppedFrames;
+    uint32_t AudioUnderruns;
+    uint32_t AudioQueueLowWater;
     uint32_t AudioQueueHighWater;
     uint64_t DiskCacheHitBytes;
     uint64_t DiskReadBytes;
@@ -109,9 +111,12 @@ static void EmulatorProfileAddAudio(uint64_t duration_us,
 
 static void EmulatorProfileAddAudioQueue(size_t queued_frames,
                                          size_t dropped_frames,
+                                         size_t before,
                                          size_t queue_depth)
 {
     portENTER_CRITICAL(&EmulatorProfileCrit);
+    if (!EmulatorProfile.AudioQueuedFrames || before < EmulatorProfile.AudioQueueLowWater)
+        EmulatorProfile.AudioQueueLowWater = before;
     EmulatorProfile.AudioQueuedFrames += queued_frames;
     EmulatorProfile.AudioDroppedFrames += dropped_frames;
     if (queue_depth > EmulatorProfile.AudioQueueHighWater)
@@ -186,7 +191,7 @@ static void EmulatorProfileMaybeReport()
     Serial.printf(
         "[emu-prof] video=%.1fms regions=%u avg=%.2fms pixels=%llu "
         "audio=%.1fms blocked=%.1fms frames=%llu queued=%llu "
-        "dropped=%llu qmax=%u\n",
+        "dropped=%llu qmin=%u qmax=%u underruns=%u\n",
         render_ms,
         stats.RenderRegions,
         render_average_ms,
@@ -196,7 +201,7 @@ static void EmulatorProfileMaybeReport()
         (unsigned long long)stats.AudioFrames,
         (unsigned long long)stats.AudioQueuedFrames,
         (unsigned long long)stats.AudioDroppedFrames,
-        stats.AudioQueueHighWater);
+        stats.AudioQueueLowWater, stats.AudioQueueHighWater, stats.AudioUnderruns);
     Serial.printf(
         "[emu-prof] disk cache-hit=%lluB misses=%u fs-read=%lluB "
         "write=%lluB\n",
@@ -256,17 +261,32 @@ static void EmulatorAudioTask(void *param)
     (void)param;
     uint8_t mono_frames[kEmulatorAudioBlockFrames];
 
+#ifdef MINIVMAC_PROFILE
+    bool flowing = false;
+#endif
     while (!EmulatorAudioTaskShouldStop)
     {
         const size_t frame_count = xStreamBufferReceive(
             EmulatorAudioQueue,
             mono_frames,
             sizeof(mono_frames),
-            pdMS_TO_TICKS(10));
+            pdMS_TO_TICKS(35));
         if (frame_count == 0)
+        {
+#ifdef MINIVMAC_PROFILE
+            if (flowing && !EmulatorAudioTaskShouldStop)
+            {
+                portENTER_CRITICAL(&EmulatorProfileCrit);
+                ++EmulatorProfile.AudioUnderruns;
+                portEXIT_CRITICAL(&EmulatorProfileCrit);
+                flowing = false;
+            }
+#endif
             continue;
+        }
 
 #ifdef MINIVMAC_PROFILE
+        flowing = true;
         const uint64_t profile_start_us = (uint64_t)esp_timer_get_time();
         uint64_t profile_wait_us = 0;
         size_t profile_frames = 0;
@@ -489,22 +509,20 @@ void ArduinoAPI_Sound_UnInit()
     EmulatorSoundSampleRate = 0;
 }
 
-void ArduinoAPI_Sound_Write(const uint8_t *samples, size_t count)
+size_t ArduinoAPI_Sound_Write(const uint8_t *samples, size_t count)
 {
-    if (!EmulatorSoundStarted || !EmulatorAudioQueue ||
-        !samples || count == 0)
-    {
-        return;
-    }
+    if (!EmulatorSoundStarted || !EmulatorAudioQueue || !samples || !count)
+        return 0;
 
-    const size_t queued_frames =
-        xStreamBufferSend(EmulatorAudioQueue, samples, count, 0);
+    const size_t before = xStreamBufferBytesAvailable(EmulatorAudioQueue);
+    const size_t queued = xStreamBufferSend(EmulatorAudioQueue, samples, count, 0);
 #ifdef MINIVMAC_PROFILE
-    EmulatorProfileAddAudioQueue(
-        queued_frames,
-        count - queued_frames,
-        xStreamBufferBytesAvailable(EmulatorAudioQueue));
+    EmulatorProfileAddAudioQueue(queued, count - queued, before,
+                                 xStreamBufferBytesAvailable(EmulatorAudioQueue));
+#else
+    (void)queued;
 #endif
+    return before;
 }
 
 static void EmulatorButtonBegin(EmulatorButton &button, bool pressed)
