@@ -35,7 +35,7 @@ const state = {
   alarms: [alarm, { ...alarm, hour: 8 }], timer: {}, screensaver: {}, mqtt: {},
 };
 
-async function mount(t, component, handle = () => {}) {
+async function mount(t, component, handle = () => {}, storage = { getItem() {}, setItem() {} }) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   globalThis.window = Object.assign(new EventTarget(), {
     location: { hash: "" }, setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {},
@@ -43,7 +43,7 @@ async function mount(t, component, handle = () => {}) {
   });
   globalThis.document = { documentElement: {} };
   globalThis.history = { replaceState() {} };
-  globalThis.localStorage = { getItem() {}, setItem() {} };
+  globalThis.localStorage = storage;
   globalThis.ResizeObserver = class { disconnect() {} };
   globalThis.fetch = async (path, options) => await handle(path, options) ??
     json(path === "/api/state" ? state : options?.method === "POST" ? { ok: true } : {});
@@ -134,6 +134,33 @@ async function advance(t, ms = 500) {
   t.mock.timers.tick(ms);
   await flush();
 }
+
+test("the icon set is stored in this browser without saving device settings", async (t) => {
+  const posts = [];
+  const saved = new Map();
+  const app = await mount(t, App, (path, options) => {
+    if (options?.method === "POST") posts.push(path);
+  }, { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) });
+  assert.equal(app.iconSet, "classic");
+  app.openApp("appearance");
+  app.iconSet = "mini";
+  await advance(t);
+  assert.equal(saved.get("maclock.iconSet"), "mini");
+  assert.equal(app.readIconSet(), "mini");
+  app.iconSet = "classic";
+  await advance(t);
+  assert.equal(app.readIconSet(), "classic");
+  assert.deepEqual(posts, []);
+});
+
+test("icon selection still works when browser storage is blocked", async (t) => {
+  const blocked = () => { throw new Error("storage disabled"); };
+  const app = await mount(t, App, undefined, { getItem: blocked, setItem: blocked });
+  assert.equal(app.iconSet, "classic");
+  app.iconSet = "mini";
+  await nextTick();
+  assert.equal(app.iconSet, "mini");
+});
 
 test("switching and closing panels during debounce keeps both saves and warns only while dirty", async (t) => {
   const posts = [];

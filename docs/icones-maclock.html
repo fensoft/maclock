@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maclock — Atelier des icônes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1b2031;background:#f6f5ee;font:15px/1.35 "Helvetica Neue",Arial,sans-serif}
+header,nav,.bar,.title,.tools,.aux{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:14px 4%;background:#1b2031;color:white;font: bold 15px monospace;letter-spacing:1px}header span{color:#a7ead8;font-size:12px;margin-left:auto}
+main{max-width:1410px;margin:auto;padding:26px 4% 40px}h1{font-size:clamp(28px,4vw,48px);letter-spacing:-.05em;line-height:1;margin:0}p{margin:10px 0 20px}button,select{cursor:pointer;border:1.5px solid #1b2031;border-radius:4px;padding:8px 12px;color:inherit;background:white;font:inherit}button:hover,select:hover{background:#e4f6ed}button:focus-visible,select:focus-visible{outline:3px solid #ee6f43;outline-offset:2px}
+nav{margin-bottom:20px;gap:6px}.push{margin-left:auto}button[aria-pressed=true],#save{background:#1b2031;color:white}#save:hover{background:#344563}
+.layout{display:grid;grid-template-columns:1.08fr 1fr;gap:24px;align-items:start}.window,.panel{border:2px solid #1b2031;background:white;box-shadow:4px 4px #1b2031;min-width:0}
+.bar{background:white;border-bottom:2px solid;padding:5px 10px;gap:15px;font:bold 14px Arial}.bar button{padding:0;border:none;display:flex}.bar time{margin-left:auto;font: bold 14px monospace}
+.desktop{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 8px;gap:8px 1px;background:repeating-conic-gradient(#aaa 0 25%,#c8c8c8 0 50%) 0 0/4px 4px}
+.app{border:0;background:none;display:flex;align-items:center;justify-content:start;flex-direction:column;gap:5px;font:14px/1.15 Arial;padding:7px 1px;min-width:0;color:black}.app:hover{background:#fff5}.app span{padding:2px 4px;max-width:100%;overflow-wrap:anywhere}.app.on span{background:#101010;color:white}.app.on svg{filter:drop-shadow(2px 2px white)}
+.aux{border-top:2px solid;padding:6px;justify-content:space-around;gap:2px}.aux button{font:12px Arial;display:flex;align-items:center;gap:5px;border:0;padding:4px}.aux .on,.bar .on{background:#afefdb}
+svg{display:block;flex-shrink:0;image-rendering:pixelated}.title{padding:12px 14px;border-bottom:2px solid;justify-content:space-between}.title select{max-width:76%;font-weight:bold}.title b,small,.no,footer{font:12px monospace}
+.choices{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:14px}.choice{position:relative;display:grid;justify-items:center;align-content:start;gap:8px;padding:7px 1px 10px;border:1px solid #d5d5cd;font-size:13px;line-height:1.2;overflow-wrap:anywhere;min-width:0}.choice .no{justify-self:start;margin-left:6px;color:#535869}.choice.active,.cell.active{background:#b3f2dd;border-color:#1b2031;box-shadow:inset 0 0 0 1px #1b2031}.active .no:after{content:" ✓";font-weight:bold}.choice svg{max-width:100%;height:auto}.detail{display:flex;align-items:center;justify-content:space-evenly;gap:8px;padding:14px 8px;background:#f4f3ec;border-top:1px solid #ccc}.detail div{display:grid;justify-items:center;gap:6px}.tools{padding:12px;justify-content:space-between}.tools button{font-size:13px}.sheet{overflow:auto;max-height:75vh;border:2px solid;background:white}table{border-collapse:separate;border-spacing:0;width:100%}td,th{border-bottom:1px solid #ccc;padding:4px}th{position:sticky;left:0;background:#f6f5ee;z-index:1;text-align:left;font-size:14px;min-width:125px}thead th{top:0;z-index:2;text-align:center;background:#1b2031;color:white;min-width:0;font:13px monospace}thead th:first-child{left:0;z-index:3}td button{display:grid;place-items:center;margin:auto;width:100%;padding:5px;border:1px solid transparent}.cell{font-size:12px;min-height:100px;gap:4px;line-height:1.1;min-width:81px}footer{margin-top:24px;color:#505567} [hidden]{display:none!important}
+@media(max-width:960px){.layout{grid-template-columns:1fr}main{max-width:820px}.desktop{gap:4px}.app{font-size:13px}.panel{scroll-margin:10px}}
+@media(max-width:580px){main{padding:18px 10px}.push{margin:0}header span{font-size:10px}.bar{font-size:12px;gap:8px}.app{font-size:12px}.app svg{width:48px;height:48px}.choices{grid-template-columns:repeat(3,1fr);padding:8px}.title{gap:3px;padding:8px}.title select{max-width:74%;font-size:14px}.aux button{flex-direction:column}.detail svg{max-width:96px;height:auto}nav select,nav button{font-size:13px;padding:7px}.layout{gap:15px}th{min-width:98px;font-size:12px}.desktop{grid-template-columns:repeat(2,1fr)}}
+</style>
+<header><svg width="26" height="26" viewBox="0 0 13 13" fill="#a7ead8"><path d="M1 1h11v10H1zM2 12h9v1H2z"/><path fill="#1b2031" d="M2 2h9v6H2zM7 9h4v1H7z"/><path d="M6 3h1v2h2v1H6z"/></svg>MACLOCK <span>18 ICÔNES × 10 VARIANTES</span></header>
+<main><h1>Atelier des icônes</h1>
+<p>Choisis une fonction, puis un dessin. Le bureau affiche ta sélection à mesure que tu la composes.</p>
+<nav><button id="desk">Bureau</button><button id="all">Les 180 dessins</button>
+<select class="push" id="palette" aria-label="Palette"><option>Couleur classique</option><option>Macintosh 1 bit</option><option>LCD vert</option><option>Ambre</option></select>
+<select id="kit" aria-label="Présélection"><option>Ma sélection</option><option selected>Choix de l’atelier</option><option>Objets rétro</option><option>Symboles</option><option>Mini-écrans</option></select>
+<button id="save">Exporter mes choix</button></nav>
+<section id="studio" class="layout"><div class="window"><div class="bar"><button id="home" aria-label="Accueil"></button>Fichier <span>Édition</span> Présentation <span>Spécial</span><time>10:09</time></div><div class="desktop" id="apps"></div><div class="aux" id="extras"></div></div>
+<div class="panel" id="panel"><div class="title"><button id="prev" aria-label="Précédent">←</button><select id="category" aria-label="Fonction"></select><button id="next" aria-label="Suivant">→</button></div><div class="choices" id="options"></div><div class="detail" id="zoom"></div><div class="tools"><small id="caption"></small><button id="svg">Télécharger le SVG</button></div></div></section>
+<div class="sheet" id="sheet" hidden></div>
+<details style="margin-top:22px"><summary style="cursor:pointer">Voir et copier ma sélection</summary><textarea readonly aria-label="Ma sélection" id="list" rows="19" style="width:100%;margin-top:10px;font:14px/1.5 monospace" onclick="this.select()"></textarea></details><footer>MACLOCK / ÉTUDE GRAPHIQUE 01 · Grille de 32 × 32 pixels · Maquette locale, sans connexion à l’appareil.</footer></main>
+<script>
+const $=id=>document.getElementById(id);
+const labels=['Apparence','Localisation','MQTT','Économiseur d’écran','Minuteur','Réveil','Mode nuit','Carillon horaire','Gestionnaire de sons','Mise à jour','Sauvegarde de configuration','Fichiers Mini vMac','Éditeur de cadran','Éditeur d’écran de chargement','Accueil','Fichier son','Dépôt audio','Attente'];
+const names=[
+'Palette|Nuancier|Pinceau|Réglages|Soleil|Tube de peinture|Contraste|Écran RVB|Pipette|Rouleau',
+'Repère|Globe|Boussole|Plan plié|Cible|Drapeau|Satellite|Carte à l’écran|Rose des vents|Planète',
+'Réseau|Antenne|Serveur|Paquet|Diffusion|Routeur|Bus de données|Terminal|Nuage connecté|Puce radio',
+'Paysage|Étoiles|Poisson|Rebond|Veille|Comète|Labyrinthe|Écran endormi|Vagues|Montagnes',
+'Sablier|Chronomètre|Minuteur de cuisine|Compte à rebours|Quart restant|Sablier inversé|Cadran à segments|Écran minuteur|Minuteur à œuf|Fin du temps',
+'Réveil mécanique|Radio-réveil|Lever de soleil|Cadran sonore|Cloche et heure|Réveil carré|Vibreur|Écran réveil|Réveil de voyage|Matin',
+'Croissant|Lune et nuage|Ciel étoilé|Lampe|Sommeil|Pleine lune|Lune et pin|Écran de nuit|Lit|Volet',
+'Cloche|Carillon à tubes|Coucou|Gong|Cloche sonore|Clocher|Notes horaires|Écran carillon|Timbre de bureau|Pendule',
+'Haut-parleur|Cassette|Casque|Égaliseur|Double croche|Enceinte|Vinyle|Écran audio|Table de mixage|Onde',
+'Réception|Puce à jour|Colis|Nuage|Flèches|Fusée|Installation|Écran de mise à jour|Disque système|Nouvelle version',
+'Disquette|Coffre|Archives|Disque dur|Bouclier|Pile de disquettes|Copie|Écran de sauvegarde|Dossier verrouillé|Cartouche',
+'Mac compact|Disquette système|Dossier Mac|Mac et disque|ROM|Mac souriant|Deux lecteurs|Terminal Mac|Mac à souris|Mac ouvert',
+'Cadran et crayon|Montre|Grille|Aiguilles|Compas|Cadran numérique|Palette et heure|Écran de dessin|Calques|Cadran à points',
+'Démarrage|Progression|Drapeau de départ|Défilement|Éclair|Fenêtre de départ|Disquette de boot|Écran de chargement|Scène|Fusée et crayon',
+'Maison|Maclock|Fenêtre|Bureau|Toit et horloge|Cabane|Menu|Écran d’accueil|Petite tour|Clé',
+'Partition|Cassette audio|Note|Disque|Onde audio|Feuille stéréo|Piste|Écran musical|Dossier son|Micro',
+'Bac|Dossier entrant|Note et flèche|Boîte|Nuage audio|Disquette audio|Cible sonore|Écran de dépôt|Piste ajoutée|Prise jack',
+'Montre de poche|Sablier fin|Points|Roue|Aiguilles|Sable écoulé|Spirale|Écran occupé|Balancier|Café'
+].map(x=>x.split('|'));
+const palettes=[
+['','1b2031','fffdf3','b2b4c5','747893','ff7664','ffd568','60d5b1','68adfa','ad90ee','ffffff'],
+['','000000','ffffff','ffffff','000000','000000','ffffff','ffffff','000000','ffffff','ffffff'],
+['','102e2a','e8f4bd','a6c58e','65896e','437861','d6ee83','82bf86','70a679','98ce96','f2ffd1'],
+['','321c27','fff2cb','eabb8a','a56450','ed6038','ffd15e','ffae56','eb8450','db9878','ffffff']
+];
+function art(i,v){
+ const a=Array.from({length:32},()=>Array(32).fill(0));
+ const K=1,W=2,G=3,D=4,R=5,Y=6,T=7,B=8,P=9,H=10;
+ function dot(x,y,c=K){x=Math.round(x);y=Math.round(y);if(a[y]&&x>=0&&x<32)a[y][x]=c}
+ function rect(x,y,w,h,c=K){for(let j=0;j<h;j++)for(let k=0;k<w;k++)dot(x+k,y+j,c)}
+ function line(x,y,u,t,c=K,w=1){let n=Math.max(Math.abs(u-x),Math.abs(t-y),1);for(let q=0;q<=n;q++)rect(Math.round(x+(u-x)*q/n),Math.round(y+(t-y)*q/n),w,w,c)}
+ function path(p,c=K,w=1){for(let j=2;j<p.length;j+=2)line(p[j-2],p[j-1],p[j],p[j+1],c,w)}
+ function box(x,y,w,h,c=W,r=1){rect(x+r,y,w-2*r,h);rect(x,y+r,w,h-2*r);rect(x+1,y+1,w-2,h-2,c);if(r>1)for(let u of [x+1,x+w-2])for(let t of [y+1,y+h-2])dot(u,t)}
+ function bevel(x,y,w,h,c=G){box(x,y,w,h,c,2);rect(x+2,y+1,w-4,1,H);rect(x+1,y+2,1,h-4,H);rect(x+2,y+h-2,w-4,1,D);rect(x+w-2,y+2,1,h-4,D)}
+ function disc(x,y,r,c=K,ry=r){for(let t=-ry;t<=ry;t++)for(let u=-r;u<=r;u++)if(u*u/(r+.25)**2+t*t/(ry+.25)**2<=1)dot(x+u,y+t,c)}
+ function ring(x,y,r,c=W,ry=r){disc(x,y,r,K,ry);disc(x,y,r-1,c,ry-1)}
+ function polar(x,y,r,n,m=12){return [Math.round(x+r*Math.sin(2*Math.PI*n/m)),Math.round(y-r*Math.cos(2*Math.PI*n/m))]}
+ function ticks(x,y,r,n=12,c=K){for(let j=0;j<n;j++)dot(...polar(x,y,r,j,n),c)}
+ function star(x,y,r=3,c=Y){line(x-r,y,x+r,y);line(x,y-r,x,y+r);rect(x-1,y-1,3,3);dot(x,y,c)}
+ function clock(x=15,y=15,r=10,c=W,h=10,m=1){ring(x,y,r,c);if(r>7){ticks(x,y,r-2);line(x,y,...polar(x,y,r-3,m));line(x,y,...polar(x,y,r-5,h),K,2);disc(x,y,1,R)}else path([...polar(x,y,r-2,m),x,y,...polar(x,y,r-3,h)])}
+ function moon(x,y,r){ring(x,y,r,Y);disc(x+Math.round(.48*r),y-Math.round(.32*r),r-1,0);for(let j=0;j<32;j++)for(let k=0;k<32;k++)if(a[j][k]===Y&&(!a[j][k+1]||!a[j-1]?.[k]))dot(k,j)}
+ function sun(x,y,r){ring(x,y,r,Y);for(let j=0;j<8;j++)line(...polar(x,y,r+2,j,8),...polar(x,y,r+3,j,8))}
+ function note(x=13,y=21,c=K){disc(x,y,4,c,3);rect(x+2,y-14,3,15,c);path([x+4,y-14,x+9,y-11,x+9,y-7],c,2)}
+ function music(){disc(8,23,5,K,3);disc(22,20,5,K,3);rect(11,7,3,17);rect(25,4,3,17);for(let j=0;j<15;j++)rect(11+j,7-Math.floor(j/4),1,5);rect(6,22,4,1,B);rect(20,19,4,1,R)}
+ function arrow(x=15,y=3,l=16,c=B){rect(x-3,y,7,l-5);rect(x-2,y+1,5,l-6,c);for(let j=0;j<=7;j++){rect(x-7+j,y+l-7+j,15-2*j,1);if(j<6)rect(x-5+j,y+l-6+j,11-2*j,1,c)}rect(x-2,y+l-7,5,2,c)}
+ function progress(y=21,n=4){box(3,y,26,7,W);for(let j=0;j<n;j++)rect(5+j*4,y+2,3,3,j<3?T:B)}
+ function drive(y=20){bevel(2,y,28,9);rect(6,y+3,14,2);rect(23,y+3,3,2,T)}
+ function tray(){box(2,20,28,9,G);rect(5,19,22,5,W);rect(5,23,22,1);rect(13,25,6,2,D)}
+ function screen(c=K){rect(12,21,8,6);box(7,26,18,3,G);bevel(1,3,30,21);box(4,6,24,14,c);rect(23,21,3,1,T)}
+ function mac(c=G){box(6,26,20,4,D);bevel(4,2,24,26,c);box(7,5,18,14,K,2);rect(15,22,9,2);rect(8,22,3,2,R)}
+ function smile(){rect(11,9,2,3,W);rect(19,9,2,3,W);path([12,14,13,15,18,15,19,14],W)}
+ function disk(x=3,y=3,c=B){box(x,y,25,26,c,2);box(x+5,y,15,10,G,0);rect(x+14,y+2,3,6);box(x+4,y+13,17,13,W);for(let j=0;j<3;j++)rect(x+7,y+16+3*j,11,1,D);rect(x+1,y+21,2,2);rect(x+22,y+21,2,2)}
+ function folder(c=Y){box(2,5,13,9,c);box(2,8,27,19,c);rect(3,8,11,2,c);box(5,10,23,12,W);box(3,13,28,15,c);rect(5,14,24,1,H);rect(5,26,24,1,R)}
+ function paper(){box(5,2,22,28,W);for(let j=0;j<7;j++){rect(20+j,2,7-j,j,0);dot(20+j,2+j)}path([20,2,20,8,26,8]);rect(7,27,18,1,G)}
+ function pencil(){for(let y=10;y<=30;y++)for(let x=10;x<=30;x++){let u=x+y,t=x-y;if(u>=35&&u<=45&&t<=14&&t>=-19&&Math.abs(u-40)<=19+t){let c=u===35||u===45||t===14||t<=-18||Math.abs(u-40)===19+t?K:t<-14?W:t===8||t===11?K:t>11?R:t>8?G:u<39?H:Y;dot(x,y,c)}}rect(10,29,2,2)}
+ function cloud(){disc(9,15,7);disc(16,11,9);disc(24,16,6);rect(9,14,15,9);disc(9,15,6,W);disc(16,11,8,W);disc(24,16,5,W);rect(9,14,15,8,W);rect(8,20,17,2,B)}
+ function pin(x=15,y=12,r=10){for(let j=0;j<=r;j++){let w=r-j;rect(x-w,y+Math.floor(r/2)+j,2*w+1,1);if(w>1)rect(x-w+1,y+Math.floor(r/2)+j,2*w-1,1,R)}ring(x,y,r,R);ring(x,y,Math.floor(r*.42),W);rect(x-4,y-r+2,4,1,H)}
+ function waves(x,y,s=1){for(let r of [5,9])for(let j=-4;j<=4;j++){let [u,t]=polar(0,0,r,j,32);rect(x-s*t,y+u,2,2)}}
+ function bell(x=15,y=15,c=Y){ring(x,y-10,3,W);ring(x,y+9,4,c);ring(x,y-1,8,c);rect(x-8,y,17,7);rect(x-7,y,15,7,c);box(x-11,y+6,23,4,c);rect(x-7,y+5,15,2,c);rect(x-5,y-4,2,8,H);rect(x+5,y-3,2,9,R)}
+ function alarm(square=false){for(let x of [7,24]){ring(x,7,5,R,4);line(x,7,16,17,K,2);line(x,28,15,18,K,2)}rect(13,3,6,2);if(square)bevel(4,7,24,20,R);else ring(15,17,11,R);clock(15,17,9)}
+ function sand(n){for(let j=0;j<=20;j++){let w=Math.min(9,Math.abs(10-j)+1);rect(15-w,5+j,2*w+1,1);rect(16-w,5+j,2*w-1,1,W);if((j<10&&j>=n)||(j>10&&j>=20-n))rect(16-w,5+j,2*w-1,1,Y)}rect(15,14,1,10,R);for(let y of [2,25])box(4,y,23,5,P)}
+ function chip(c=T){for(let j=6;j<28;j+=4){rect(j,1,2,30);rect(1,j,30,2)}box(4,4,24,24,c);box(7,7,18,18,K);dot(6,6,W)}
+ function bars(){for(let j=0;j<7;j++){let h=[5,12,8,17,12,6,10][j];for(let t=0;t<h;t+=3)rect(3+j*4,24-t,3,2,t>11?R:t>6?Y:T)}}
+ function wave(c=K){[2,5,3,9,6,13,8,3,6,9,4,2,1].forEach((h,j)=>rect(3+j*2,16-h,1,h*2+1,c))}
+ function hills(){for(let j=0;j<27;j++){let h=Math.max(0,13-Math.abs(j-9),10-Math.abs(j-19));rect(j+2,25-h,1,h+1);if(h)rect(j+2,26-h,1,h,h>10?W:j>15?T:B)}}
+ function house(){box(5,13,22,16,W,0);rect(21,5,4,9);for(let j=0;j<14;j++){rect(15-j,2+j,2*j+2,1);if(j>1)rect(17-j,2+j,2*j-2,1,R)}box(12,18,8,11,Y,0);dot(17,24);box(7,18,4,6,B,0);box(21,18,4,6,B,0)}
+ function lock(){ring(16,15,6,G);disc(16,15,3,W);box(7,15,19,14,Y);disc(16,20,2);rect(15,20,3,5)}
+ function rocket(){for(let j=0;j<21;j++){let w=Math.min(6,Math.floor(j/2)+1,23-j);rect(15-w,2+j,2*w+1,1);rect(16-w,2+j,2*w-1,1,j<6?R:W)}ring(15,13,4,B);for(let s of [-1,1])path([15+s*6,16,15+s*10,23,15+s*5,21],K,2);path([13,24,15,29,17,24],R,2);rect(15,24,2,3,Y)}
+ function sliders(){for(let j=0;j<3;j++){let x=7+8*j;rect(x,4,2,24);box(x-3,[9,18,6][j],8,7,[R,Y,T][j]);rect(x-2,[12,21,9][j],6,1)}}
+ function palette(){ring(14,15,13,Y,12);disc(23,23,7,0);path([16,25,16,21,18,18,21,17,26,17]);ring(11,20,3,W);[[7,11,R],[13,7,T],[20,10,B],[23,15,P]].forEach(([x,y,c])=>ring(x,y,3,c))}
+ function cassette(){bevel(1,5,30,22,D);box(3,7,26,13,W);rect(4,8,24,3,R);box(6,12,20,6);for(let x of [9,22])ring(x,15,2,G);box(7,21,18,6,G);for(let x of [10,21])disc(x,24,1)}
+ function vinyl(){disc(15,15,14);ring(15,15,11,D);disc(15,15,10);ring(15,15,6,R);disc(15,15,2,W);path([5,12,6,9,10,5],G)}
+ function digits(x,y,s,c){for(let ch of s){let code={'0':'75557','1':'26227','2':'71747','3':'71717','5':'74717','7':'71111',':':'02020','Z':'71247','M':'57755','+':'02720','!':'22202'}[ch];for(let t=0;t<5;t++)for(let u=0;u<3;u++)if(code[t]&(4>>u))dot(x+u,y+t,c);x+=4}}
+ function radio(s){bevel(1,7,30,19);rect(5,5,6,2);rect(20,5,6,2);box(4,10,24,12,K);digits(6,13,s,Y);rect(5,26,4,2);rect(23,26,4,2)}
+ function grid(){box(3,3,25,25,W);for(let j=4;j<27;j+=6){rect(j,4,1,23,D);rect(4,j,23,1,D)}rect(11,11,5,5,B);rect(17,17,5,5,T)}
+ function node(x,y,c){box(x-4,y-3,9,7,c);rect(x-2,y-1,4,1,H)}
+ function network(){path([6,24,6,15,25,15,25,24],K,2);rect(15,5,2,20);node(15,6,P);node(6,24,B);node(15,24,T);node(25,24,Y)}
+ function antenna(){path([7,29,15,10,23,29],K,2);path([10,22,20,22,9,27,22,27]);ring(15,10,3,R);waves(17,10);waves(12,10,-1)}
+ function waveSea(){for(let t=0;t<3;t++)for(let j=0;j<28;j++)rect(j+2,14+t*5+Math.round(2*Math.sin(j/2)),1,3,[K,B,T][t])}
+ function face(){clock(14,14,12);pencil()}
+ function boot(){screen();rect(12,10,7,1,Y);rect(15,7,1,7,Y);box(7,15,18,4,W);rect(8,16,10,2,T);pencil()}
+ function tree(x,y){rect(x-1,y-6,3,7);for(let j=0;j<12;j++){let w=Math.floor(j/2);rect(x-w,y-15+j,2*w+1,1);if(w>0)rect(x-w+1,y-15+j,2*w-1,1,T)}}
+ function brush(){line(10,20,26,4,K,5);line(11,21,27,5,Y,3);line(10,18,14,22,G,2);ring(8,23,6,B);path([3,24,1,29,8,29]);rect(4,26,5,2,T)}
+ function monitor(kind){screen();switch(kind){
+ case 0:for(let j=0;j<3;j++)rect(7+6*j,8,5,10,[R,T,B][j]);break;
+ case 1:path([6,14,11,9,20,17,25,11],T);pin(16,10,4);break;
+ case 2:path([7,9,10,12,7,15],T);rect(12,15,7,1,T);rect(21,9,3,7,P);break;
+ case 3:path([8,12,10,14,12,12],W);path([18,12,20,14,22,12],W);digits(22,7,'Z',Y);break;
+ case 4:digits(6,10,'00:15',T);break;
+ case 5:digits(6,11,'07:00',Y);rect(11,1,10,2);break;
+ case 6:disc(13,12,5,Y);disc(15,10,4);path([19,12,23,12],W);rect(21,10,1,5,W);break;
+ case 7:disc(15,12,4,Y);rect(10,15,11,1,Y);dot(15,17,W);rect(15,7,1,2,W);break;
+ case 8:for(let j=0;j<9;j++){let h=[2,4,8,5,3,7,9,5,3][j];rect(7+2*j,17-h,1,h,T)}break;
+ case 9:rect(7,7,18,11,W);arrow(15,7,10,B);rect(8,18,15,1,W);break;
+ case 10:box(10,7,12,12,B);rect(13,8,6,3,G);rect(12,13,8,5,W);rect(14,15,4,1,K);break;
+ case 11:digits(10,10,'M+1',W);break;
+ case 12:clock(14,12,6);pencil();break;
+ case 13:box(6,11,20,5,W);rect(7,12,12,3,T);break;
+ case 14:for(let j=0;j<6;j++)rect(15-j,7+j,1+j*2,1,R);rect(11,13,9,5,W);rect(14,14,3,4);break;
+ case 15:disc(13,15,3,Y,2);rect(15,8,2,8,Y);rect(16,8,5,2,Y);rect(20,9,2,3,Y);break;
+ case 16:digits(7,10,'+',T);disc(17,15,3,Y,2);rect(19,8,2,8,Y);rect(20,8,4,2,Y);break;
+ case 17:for(let j=0;j<3;j++)disc(9+6*j,13,2,[R,Y,T][j]);break;
+ }}
+ function draw(...f){f[v]()}
+ if(v===7)monitor(i);
+ else switch(i){
+ case 0:draw(palette,()=>{for(let j=0;j<4;j++){line(6,23,6+j*6,3+j*4,K,6);line(7,24,7+j*6,4+j*4,[R,Y,T,B][j],4)}ring(9,25,2)},brush,sliders,()=>sun(15,15,10),()=>{line(6,18,20,4,K,10);line(7,19,21,5,W,8);line(11,15,16,10,T,8);box(3,24,7,6,D);disc(17,27,3,T,2)},()=>{ring(15,15,13);for(let y=2;y<29;y++)for(let x=15;x<30;x++)if(a[y][x])dot(x,y)},null,()=>{line(6,21,22,5,K,5);line(7,22,18,11,T,3);line(15,9,22,16,K,3);disc(24,7,5);disc(5,28,2,B)},()=>{path([23,9,28,9,28,16,14,16,14,23],K,2);bevel(2,4,23,10,T);box(12,19,6,11,R);rect(4,14,3,8,T);rect(8,14,3,4,T)});break;
+ case 1:draw(()=>{disc(15,28,8,D,2);pin()},()=>{ring(15,15,13,B);ring(15,15,7,T,13);rect(2,15,27,1);rect(15,2,1,27);for(let y of [8,22])rect(5,y,21,1)},()=>{ring(15,15,14,Y);ring(15,15,12);ticks(15,15,10);for(let j=-8;j<=8;j++)disc(15+j,15-j,Math.floor((8-Math.abs(j))/2),j>0?R:K);disc(15,15,1,W)},()=>{for(let j=0;j<27;j++){let y=5+Math.abs(j%18-9)/2|0;rect(j+2,y,1,20);rect(j+2,y+1,1,18,[T,W,Y][Math.floor(j/9)])}path([3,16,11,20,20,13,27,16],B,2);pin(19,8,5)},()=>{for(let r of [11,7,3])ring(15,15,r,r===3?R:W);rect(15,1,1,8);rect(15,22,1,8);rect(1,15,8,1);rect(22,15,8,1)},()=>{disc(10,28,8,D,2);rect(9,3,2,26);for(let j=0;j<17;j++){let y=5+Math.round(2*Math.sin(j/3));rect(11+j,y,1,12);rect(11+j,y+1,1,10,R)}disc(10,3,2)},()=>{line(4,26,26,4,K,2);for(let j of [2,20]){box(j,22-j+2,10,9,B);rect(j+4,25-j,1,7)}bevel(10,10,12,12);waves(20,23)},null,()=>{ticks(15,15,13,16);for(let j=0;j<4;j++)for(let n=0;n<12;n++)disc(...polar(15,15,n,j,4),Math.floor((12-n)/3),j?K:R);disc(15,15,2,W)},()=>{ring(15,15,10,B);line(2,22,28,8,K,3);line(2,23,28,9,Y);star(5,5);star(25,25,2)});break;
+ case 2:draw(network,antenna,()=>{for(let j=0;j<3;j++){bevel(3,3+j*9,26,9);rect(6,6+j*9,11,2);rect(23,6+j*9,3,2,[T,Y,P][j])}},()=>{box(2,7,28,19,W);path([3,8,15,18,28,8],K,2);node(15,20,P);waves(19,6)},()=>{for(let r of [11,18,25])for(let n=0;n<25;n++)rect(...polar(4,27,r,n,96),3,3,r===18?P:K);disc(5,26,4)},()=>{rect(5,4,2,19);rect(24,4,2,19);drive();waves(16,11);waves(14,11,-1);disc(15,11,2,P)},()=>{for(let j=0;j<3;j++){let y=6+9*j;rect(2,y,28,2);node(8+7*j,y,[R,Y,T][j])}},null,()=>{cloud();rect(15,20,2,8);rect(6,26,20,2);for(let x of [6,16,25])disc(x,26,3);for(let x of [6,16,25])disc(x,26,2,P)},()=>{chip(P);for(let n=0;n<14;n++)rect(...polar(10,21,10,n,52),2,2,W);disc(11,20,2,T)});break;
+ case 3:draw(()=>{screen(B);disc(21,10,3,Y);path([5,17,12,10,18,16,21,13,26,18],K,2)},()=>{screen();for(let [x,y] of [[10,10],[22,14],[16,16]]){rect(x-2,y,5,1,W);rect(x,y-2,1,5,W)}},()=>{ring(17,16,10,R,7);for(let j=0;j<7;j++)rect(1+j,10+j,1,13-2*j);rect(14,10,3,13,W);disc(22,15,1);ring(27,6,3,B);ring(21,3,1,B)},()=>{screen();path([5,8,14,17,23,8],G);ring(21,10,4,R)},()=>{screen();digits(8,12,'Z',T);digits(14,10,'Z',T);digits(20,8,'Z',T)},()=>{for(let j=0;j<3;j++)line(4,17+j*4,20-j*2,1+j*5,[K,R,Y][j],2);ring(9,21,7,Y);star(25,17);star(22,26,2)},()=>{box(2,3,28,25,K);path([4,8,4,5,26,5,26,24,6,24,6,12,20,12,20,19,12,19,12,16,16,16],T);disc(5,9,2,Y)},null,()=>{sun(15,9,5);waveSea()},()=>{disc(21,9,6,Y);hills();tree(6,27)});break;
+ case 4:draw(()=>sand(3),()=>{box(11,1,9,5,G);rect(14,5,3,4);line(22,10,26,6,K,3);ring(15,18,12,B);clock(15,18,10,W,0,2)},()=>{ring(15,17,12,R);ticks(15,17,10,20,W);box(12,8,7,18,W);rect(15,9,1,6);rect(6,28,19,2)},()=>radio('05:00'),()=>{ring(15,15,13);ticks(15,15,11);for(let n=0;n<25;n++)line(15,15,...polar(15,15,10,n,96),R);path([15,4,15,15,26,15])},()=>sand(8),()=>{for(let j=0;j<16;j++)disc(...polar(15,15,12,j,16),2,j<6?R:K);digits(12,13,'15',K)},null,()=>{for(let j=0;j<27;j++){let w=Math.round(Math.sqrt(169-(j-13)**2)*(.62+j/60));rect(15-w,2+j,2*w+1,1);if(w)rect(16-w,2+j,2*w-1,1,j<14?W:Y)}rect(5,16,21,1);ticks(15,17,5,8);rect(15,15,1,4)},()=>{sand(10);star(25,13,4);star(5,18)});break;
+ case 5:draw(()=>alarm(),()=>radio('07:00'),()=>{sun(15,16,10);rect(0,17,32,15,0);rect(1,17,29,2);digits(6,22,'07:00',K)},()=>{clock(15,17,10);waves(19,8);waves(10,8,-1)},()=>{bell();clock(22,22,8)},()=>alarm(true),()=>{bevel(7,2,18,28,P);clock(15,15,7);waves(19,16);waves(11,16,-1)},null,()=>{bevel(4,3,24,24,R);clock(15,14,9);bevel(1,25,30,5)},()=>{sun(22,9,6);clock(12,18,11,Y,7,0)});break;
+ case 6:draw(()=>{moon(14,16,13);star(23,7);star(20,14,2)},()=>{moon(14,13,11);ring(17,22,10,W,6);ring(8,24,6,W,4);rect(11,22,9,5,W)},()=>{box(2,3,28,26,K);for(let [x,y] of [[8,9],[22,12],[13,21],[25,24]]){rect(x-3,y,7,1,Y);rect(x,y-3,1,7,Y)}},()=>{rect(14,14,3,13);box(7,26,17,4,D);for(let j=0;j<14;j++){let w=6+(j>>1);rect(15-w,3+j,2*w+1,1);if(j&&j<13)rect(16-w,3+j,2*w-1,1,Y)}rect(23,17,1,6);disc(23,23,1)},()=>{moon(12,18,10);digits(19,13,'Z',K);digits(24,6,'Z',K)},()=>{ring(15,15,13,W);for(let [x,y,r] of [[10,9,3],[20,19,4],[12,21,2],[21,8,2]])disc(x,y,r,G)},()=>{moon(12,13,10);tree(23,28);rect(2,28,28,2)},null,()=>{box(2,12,4,16,G);box(5,16,25,9,P);box(6,13,9,6,W);rect(27,24,3,4);digits(17,8,'Z',K);digits(23,3,'Z',K)},()=>{bevel(3,2,25,28);box(6,5,19,22,K);disc(18,20,4,Y);disc(20,18,3);for(let y of [5,9,13])box(5,y,21,4,G,0)});break;
+ case 7:draw(()=>bell(),()=>{path([4,9,15,2,27,9]);box(2,8,28,4,Y);for(let j=0;j<5;j++){rect(5+j*5,12,1,5);box(3+j*5,15,5,14-j*2,j%2?B:Y)}},()=>{house();clock(15,15,7);rect(15,22,1,7);disc(15,28,3,Y)},()=>{rect(3,4,26,2);rect(4,5,2,24);rect(25,5,2,24);ring(15,16,10,Y);ring(15,16,4,R);line(19,19,29,29,K,2);disc(19,19,2)},()=>{bell();waves(20,12);waves(9,12,-1)},()=>{house();rect(7,15,18,14,K);disc(15,21,5,Y);rect(9,25,13,2,Y);rect(14,1,3,5)},()=>{clock(12,12,10);note(19,26)},null,()=>{ring(15,22,11,Y);rect(1,23,30,9,0);bevel(2,22,28,6);rect(14,7,3,6);box(11,5,9,4,G)},()=>{bevel(6,2,20,28,Y);rect(10,12,12,15);rect(15,14,1,10,W);disc(15,23,3,Y);clock(15,10,8)});break;
+ case 8:draw(()=>{for(let j=0;j<15;j++){let w=Math.max(5,j-2);rect(2+j,15-w,1,2*w+1,1);if(j&&j<14)rect(2+j,16-w,1,2*w-1,j<6?G:B)}waves(19,15)},cassette,()=>{ring(15,15,13,G);disc(15,15,10,0);rect(0,16,32,16,0);for(let x of [2,21])bevel(x,14,8,13,B)},()=>{box(1,3,30,26,K);bars()},music,()=>{bevel(5,1,22,30,D);ring(15,8,4,G);ring(15,20,8,G);ring(15,20,5,K);disc(15,20,2,B)},vinyl,null,()=>{bevel(1,2,30,28,D);sliders()},()=>wave());break;
+ case 9:draw(()=>{drive();arrow()},()=>{chip();rect(8,8,16,16,W);arrow(15,8,14,Y)},()=>{bevel(3,7,26,22,Y);rect(13,7,6,21,W);arrow(15,2,19,R)},()=>{cloud();arrow(15,12,17)},()=>{for(let n=0;n<18;n++){rect(...polar(14,14,11,n-7,48),3,3);rect(...polar(14,14,11,n+17,48),3,3,B)}for(let j=0;j<8;j++){rect(19+j,14-j,9-j,1);rect(3,17+j,9-j,1,B)}},rocket,()=>{arrow(15,2,15,T);progress()},null,()=>{disk(3,3,D);arrow(15,9,15,T)},()=>{paper();star(12,10,5);arrow(19,13,15,R)});break;
+ case 10:draw(()=>disk(),()=>{bevel(2,3,28,26);box(5,6,22,20,D);ring(15,15,7,G);ticks(15,15,5,8);disc(15,15,2);rect(24,10,2,11)},()=>{for(let j of [3,15]){bevel(3,j,26,13,Y);box(10,j+3,12,6,W);rect(13,j+5,6,1)}},()=>{bevel(4,2,24,28);ring(15,13,9,W);disc(15,13,3);line(22,23,17,14,K,2);rect(7,25,4,2,T)},()=>{for(let j=0;j<26;j++){let w=Math.min(12,26-j);rect(15-w,3+j,2*w+1,1);if(j>1&&w>2)rect(17-w,3+j,2*w-3,1,T)}path([8,14,13,19,22,9],K,2)},()=>{disk(6,1,R);disk(1,5,P)},()=>{box(2,2,20,23,B);box(9,8,20,22,W);for(let y of [13,17,21,25])rect(13,y,12,1,D)},null,()=>{folder();lock()},()=>{bevel(4,3,24,26,D);box(7,5,18,14,Y);for(let j=0;j<7;j++)rect(7+j*3,23,2,5,Y);rect(10,9,11,2);rect(10,13,7,1)});break;
+ case 11:draw(()=>{mac();rect(8,6,16,12,B);box(9,7,10,8,W);rect(10,9,8,1);rect(19,14,4,3,W)},()=>{disk(3,3,G);digits(10,20,'M+1',K)},()=>{folder();digits(10,18,'M+1',K)},()=>{mac();smile();box(16,16,15,15,B);box(19,16,9,6,G);box(18,24,11,7,W)},()=>{chip();digits(10,13,'M+1',Y)},()=>{mac(Y);smile()},()=>{mac();smile();rect(15,20,9,1);drive(22)},null,()=>{mac();smile();path([19,29,30,29,30,17,26,17]);bevel(23,18,8,11);rect(25,21,4,1)},()=>{mac();smile();box(10,19,10,6,B);box(10,21,21,10,B);rect(12,23,17,1,W)});break;
+ case 12:draw(face,()=>{bevel(10,1,12,30,B);bevel(5,6,22,20);clock(15,15,9)},()=>{grid();pencil()},()=>{ticks(15,15,13);path([15,4,15,15,6,20],K,2);disc(15,15,3,R);pencil()},()=>{ring(15,20,10);path([5,28,15,5,26,28],K,2);ring(15,6,4,Y);rect(8,17,16,2,D)},()=>{radio('10:05');pencil()},()=>{palette();clock(21,21,9)},null,()=>{box(2,8,21,21,B);box(6,5,21,21,Y);box(10,2,20,20,W);clock(19,11,8)},()=>{ticks(15,15,13,24);clock(15,15,10,Y);rect(24,22,6,6);rect(25,23,4,4,T)});break;
+ case 13:draw(boot,()=>{progress(13);pencil()},()=>{rect(5,3,2,26);for(let x=0;x<5;x++)for(let y=0;y<4;y++)rect(7+4*x,4+4*y,4,4,(x+y)%2?W:K);progress(23,2)},()=>{for(let j=0;j<3;j++)path([3+9*j,7,11+9*j,15,3+9*j,23],K,3)},()=>{for(let j=0;j<10;j++){let x=13-Math.floor(j*.65);rect(x,2+j,10,1);if(j)rect(x+2,2+j,6,1,Y)}for(let j=0;j<11;j++){let w=11-j;rect(12,12+j,w,1);if(w>2)rect(13,12+j,w-2,1,Y)}rect(7,11,16,1);rect(14,11,3,1,Y);progress(24,3)},()=>{bevel(2,3,28,23);rect(3,8,26,1);box(5,5,3,3,W);star(15,15,5);progress(21,3)},()=>{disk(3,2,P);progress(20)},null,()=>{box(2,3,28,24,K);disc(20,9,4,Y);hills();progress(23)},()=>{rocket();pencil()});break;
+ case 14:draw(house,()=>{mac();clock(15,12,6)},()=>{bevel(2,3,28,25);rect(3,9,26,1);box(5,5,3,3,W);box(6,12,7,12,W);box(15,12,11,6,B);rect(15,20,10,2)},()=>{screen(B);box(6,8,10,8,W);box(16,10,9,7,Y);rect(5,7,22,1,W)},()=>{house();clock(15,15,8)},()=>{house();tree(25,29)},()=>{for(let x of [3,17])for(let y of [3,17])bevel(x,y,12,12,x===y?B:Y)},null,()=>{house();rect(2,14,28,17,0);mac();clock(15,12,6);path([1,13,15,1,30,13],K,2)},()=>{line(6,24,20,10,K,5);line(7,25,20,12,Y,3);ring(21,10,8,Y);ring(23,8,3,W);line(5,26,10,30,K,2);line(9,22,14,26,K,2)});break;
+ case 15:draw(()=>{paper();note(13,23)},()=>{cassette();note(22,27,B)},()=>note(11,23),()=>{vinyl();note(14,22,W)},()=>{paper();for(let x=8;x<24;x++){let h=1+Math.round(6*Math.sin(x*1.6)**2);rect(x,17-h,1,2*h,B)}},()=>{paper();disc(11,23,3);disc(19,21,3);path([13,23,13,12,21,10,21,21],K,2)},()=>{box(2,6,28,20,G);rect(4,9,24,13);for(let x=5;x<27;x+=2){let h=1+x%5;rect(x,15-h,1,2*h,T)}},null,()=>{folder();note(13,23)},()=>{bevel(10,2,12,18,G);for(let y of [6,9,12])rect(12,y,8,1);path([6,13,6,19,10,23,21,23,25,19,25,13],K,2);rect(15,23,2,6);rect(9,28,14,2)});break;
+ case 16:draw(()=>{tray();disc(9,14,4);rect(11,2,2,13);rect(13,2,5,3);arrow(21,5,15,T)},()=>{folder();arrow(16,2,20,T)},()=>{note(8,22);arrow(23,9,18,R)},()=>{bevel(3,13,26,16,Y);rect(5,15,22,3);arrow(15,1,15);digits(14,21,'+',K)},()=>{cloud();note(12,21);arrow(22,15,14,T)},()=>{disk(3,3,T);note(14,23)},()=>{ring(15,15,14,B);ring(15,15,11);note(12,21)},null,()=>{wave();ring(23,23,7,T);digits(22,21,'+',K)},()=>{path([2,28,10,28,10,22],K,3);bevel(6,12,10,12,D);box(8,2,6,12,Y);rect(9,6,4,2);arrow(24,6,17)});break;
+ case 17:draw(()=>{ring(15,5,4);rect(13,6,5,4);ring(15,18,12,Y);clock(15,18,10)},()=>sand(5),()=>{for(let j=0;j<3;j++)ring(6+j*10,15,4,[R,Y,T][j])},()=>{for(let j=0;j<12;j++)line(...polar(14,14,7,j),...polar(14,14,12,j),j<4?D:K,3)},()=>{clock(15,15,13,W,3,0);line(15,15,8,23,R)},()=>sand(9),()=>path([15,15,19,15,19,10,11,10,11,20,24,20,24,6,6,6,6,25,28,25],K,2),null,()=>{bevel(4,3,24,6);line(15,8,21,23,K,2);ring(22,24,5,Y);path([3,18,5,23,10,27])},()=>{ring(24,17,6);ring(24,17,4,0);bevel(3,11,21,15,W);rect(5,13,17,3,D);rect(2,27,26,2);for(let x of [7,13,19])path([x,8,x+2,6,x,3],D)});break;
+ }
+ return a;
+}
+const pixels=labels.map((_,i)=>names[i].map((_,v)=>art(i,v)));
+function icon(i,v,size=64){
+ const colors=palettes[$('palette').selectedIndex],paths={},a=pixels[i][v];
+ for(let y=0;y<32;y++)for(let x=0;x<32;){
+ let c=a[y][x],u=x+1;
+ if(!c){x++;continue}
+ while(u<32&&a[y][u]===c)u++;
+ if(colors===palettes[1]&&[3,4,8,9].includes(c)){
+ for(let k=x;k<u;k++){let col=((k+y)%2===0||c===4&&y%2)?'000000':'ffffff';paths[col]=(paths[col]||'')+'M'+k+' '+y+'h1v1h-1z'}
+ }else{let col=colors[c];paths[col]=(paths[col]||'')+'M'+x+' '+y+'h'+(u-x)+'v1h-'+(u-x)+'z'}
+ x=u}
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">'+Object.entries(paths).map(([c,d])=>'<path fill="#'+c+'" d="'+d+'"/>').join('')+'</svg>'
+}
+const presets=[[],[0,3,0,5,0,0,0,1,1,1,0,5,0,1,1,0,0,0], [9,1,5,2,2,1,3,2,5,2,1,3,1,6,5,1,9,9],[6,0,4,4,4,3,0,0,4,0,4,4,3,3,0,2,2,3],Array(18).fill(7)];
+let selected=presets[1].slice(),current=0,overview=false;
+const num=n=>String(n+1).padStart(2,'0');
+$('category').innerHTML=labels.map((s,i)=>'<option>'+num(i)+' · '+s+'</option>').join('');
+function summary(){return 'Maclock — '+$('palette').value+'\n'+labels.map((s,i)=>num(i)+' '+s+' : '+num(selected[i])+' — '+names[i][selected[i]]).join('\n')}
+function render(){
+ $('list').value=summary();
+ $('desk').setAttribute('aria-pressed',!overview);$('all').setAttribute('aria-pressed',overview);
+ $('studio').hidden=overview;$('sheet').hidden=!overview;
+ if(overview){
+ $('sheet').innerHTML='<table><thead><tr><th>Fonction</th>'+names[0].map((_,v)=>'<th>'+num(v)+'</th>').join('')+'</tr></thead><tbody>'+labels.map((s,i)=>'<tr><th>'+s+'</th>'+names[i].map((n,v)=>'<td><button class="cell '+(selected[i]===v?'active':'')+'" data-row="'+i+'" data-v="'+v+'" aria-pressed="'+(selected[i]===v)+'">'+icon(i,v,64)+n+'</button></td>').join('')+'</tr>').join('')+'</tbody></table>';return}
+ $('home').innerHTML=icon(14,selected[14],24);$('home').className=current===14?'on':'';
+ $('apps').innerHTML=labels.slice(0,14).map((s,i)=>'<button data-i="'+i+'" class="app '+(current===i?'on':'')+'">'+icon(i,selected[i])+'<span>'+s+'</span></button>').join('');
+ $('extras').innerHTML=labels.slice(15).map((s,j)=>'<button data-i="'+(j+15)+'" class="'+(current===j+15?'on':'')+'">'+icon(j+15,selected[j+15],32)+s+'</button>').join('');
+ $('category').selectedIndex=current;
+ let v=selected[current];
+ $('options').innerHTML=names[current].map((s,j)=>'<button class="choice '+(j===v?'active':'')+'" data-v="'+j+'" aria-pressed="'+(j===v)+'"><span class="no">'+num(j)+'</span>'+icon(current,j,64)+s+'</button>').join('');
+ $('zoom').innerHTML=[32,64,128].map(size=>'<div>'+icon(current,v,size)+'<small>'+size+' px</small></div>').join('');
+ $('caption').textContent=num(current)+' / '+num(v)+' · '+names[current][v];
+}
+function choose(i){current=(i+18)%18;render();if(innerWidth<=960)$('panel').scrollIntoView({block:'nearest'})}
+$('category').onchange=e=>choose(e.target.selectedIndex);
+$('prev').onclick=()=>choose(current-1);$('next').onclick=()=>choose(current+1);
+$('home').onclick=()=>choose(14);
+$('desk').onclick=()=>{overview=false;render()};$('all').onclick=()=>{overview=true;render()};
+$('palette').onchange=render;$('kit').onchange=e=>{if(e.target.selectedIndex)selected=presets[e.target.selectedIndex].slice();render()};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.i!=null)choose(+b.dataset.i);
+ if(b.dataset.v!=null){current=+(b.dataset.row??current);selected[current]=+b.dataset.v;$('kit').selectedIndex=0;
+ if(overview){$('list').value=summary();for(const cell of b.closest('tr').querySelectorAll('button')){cell.classList.toggle('active',cell===b);cell.setAttribute('aria-pressed',cell===b)}}
+ else{render();$('options').children[selected[current]].focus({preventScroll:true})}}
+});
+function download(name,data,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+$('svg').onclick=()=>download('maclock-'+num(current)+'-'+num(selected[current])+'.svg',icon(current,selected[current],32),'image/svg+xml');
+$('save').onclick=()=>download('maclock-selection.txt',summary(),'text/plain');
+render();
+</script></html>

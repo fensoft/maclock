@@ -62,6 +62,25 @@ import {
 
 const volumeLevels = [10, 20, 40, 60, 80, 100];
 const volumeOptions = volumeLevels.map((volume) => `${volume}%`);
+// The desktop belongs to the browser, not the device's autosaved appearance.
+const iconSetKey = "maclock.iconSet";
+function readIconSet() {
+  try {
+    return localStorage.getItem(iconSetKey) === "mini" ? "mini" : "classic";
+  } catch {
+    return "classic";
+  }
+}
+
+const iconSet = ref(readIconSet());
+watch(iconSet, (value) => {
+  try {
+    localStorage.setItem(iconSetKey, value);
+  } catch {
+    // Storage may be disabled; keep the selection for this page.
+  }
+});
+
 const launcherApps = [
   { id: "appearance", titleKey: "appearance", icon: "appearance" },
   { id: "location", titleKey: "location", icon: "location" },
@@ -841,7 +860,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="desktop">
+  <div class="desktop" :data-icon-set="iconSet">
     <ControlPanelMenuBar :active-app="activeApp" :t="t" @home="closeActiveApp(true)" @open="openApp" />
 
     <div v-if="!unsaved && panelState?.maintenanceAllowed === false &&
@@ -855,7 +874,7 @@ onBeforeUnmount(() => {
 
     <main>
       <div v-if="loading" class="startup-screen" role="status">
-        <div class="watch-cursor" aria-hidden="true">◷</div>
+        <div class="pixel-icon watch-cursor" data-icon="wait" aria-hidden="true"></div>
         <strong>{{ t("opening") }}</strong>
       </div>
 
@@ -929,6 +948,20 @@ onBeforeUnmount(() => {
                   </option>
                 </select>
               </label>
+
+              <fieldset class="radio-box icon-sets">
+                <legend>{{ t("browserIcons") }}</legend>
+                <label class="classic-radio" data-icon-set="classic">
+                  <input v-model="iconSet" type="radio" name="iconSet" value="classic" />
+                  <span class="pixel-icon" data-icon="appearance" aria-hidden="true"></span>
+                  {{ t("classicIcons") }}
+                </label>
+                <label class="classic-radio" data-icon-set="mini">
+                  <input v-model="iconSet" type="radio" name="iconSet" value="mini" />
+                  <span class="pixel-icon" data-icon="appearance" aria-hidden="true"></span>
+                  {{ t("miniIcons") }}
+                </label>
+              </fieldset>
 
               <label class="field">
                 <span>{{ t("clockFace") }}</span>
@@ -1287,7 +1320,7 @@ onBeforeUnmount(() => {
             @close="closeActiveApp()"
           >
             <div class="upcoming-alarm-preview" role="status">
-              <span aria-hidden="true">◷</span>
+              <span class="pixel-icon" data-icon="alarm" aria-hidden="true"></span>
               <strong>{{ upcomingAlarmText }}</strong>
             </div>
 
@@ -2022,7 +2055,7 @@ onBeforeUnmount(() => {
                       :key="sound.path"
                       class="sound-file-row"
                     >
-                      <div class="sound-file-icon" aria-hidden="true">♫</div>
+                      <div class="pixel-icon" data-icon="soundFile" aria-hidden="true"></div>
                       <div class="sound-file-details">
                         <strong>{{ sound.name }}</strong>
                         <span>
@@ -2079,7 +2112,7 @@ onBeforeUnmount(() => {
                   @dragleave.prevent="soundDragActive = false"
                   @drop.prevent="dropSoundFile"
                 >
-                  <span class="sound-drop-icon" aria-hidden="true">♫</span>
+                  <span class="pixel-icon" data-icon="soundDrop" aria-hidden="true"></span>
                   <strong>{{ t("dropMp3") }}</strong>
                   <span>{{ t("orChooseFile") }}</span>
                   <small>{{ t("mp3Limit") }}</small>
