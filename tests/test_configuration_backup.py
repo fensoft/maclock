@@ -162,3 +162,7 @@ class BackupTests(unittest.TestCase):
         self.start()
         self.assertEqual(self.archive, before)
         self.assertFalse((self.live / ".maclock-restore").exists())
+
+    def test_control_panel_contract(self):
+        from scripts.check_control_panel import check
+        check(self.base.split("/api/")[0])

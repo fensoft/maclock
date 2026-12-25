@@ -1,6 +1,7 @@
 name: Validate and publish Maclock release
 
 on:
+  pull_request:
   push:
     branches:
       - "**"
@@ -49,12 +50,18 @@ jobs:
         working-directory: web/control-panel
         run: |
           npm ci
+          npm test
           npm run build
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Validate built-in assets and package contracts
+        run: |
+          node scripts/audit_littlefs_assets.mjs
+          python -m unittest discover -s tests -v
 
       - name: Install PlatformIO
         run: python -m pip install platformio==6.1.18
@@ -65,7 +72,19 @@ jobs:
       - name: Build rollback-enabled firmware
         env:
           MACLOCK_BUILD_VERSION: ${{ steps.version.outputs.version }}
-        run: pio run -e lolin_s3
+        run: |
+          pio run -e lolin_s3
+          pio run -e lolin_s3 -t buildfs
+          python - <<'PYTHON'
+          from pathlib import Path
+          import os
+          slot = int(next(row.split(",")[4] for row in Path("partitions.csv").read_text().splitlines() if row.startswith("app0,")), 0)
+          size = Path(".pio/build/lolin_s3/firmware.bin").stat().st_size
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print(f"Firmware: {size:,} bytes · OTA margin: {slot-size:,} bytes", file=summary)
+          if size > slot:
+              raise SystemExit("Firmware exceeds OTA slot")
+          PYTHON
 
       - name: Package and validate release assets
         env:

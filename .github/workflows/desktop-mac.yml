@@ -8,6 +8,9 @@ on:
       - "desktop/**"
       - "include/**"
       - "src/**"
+      - "data/**"
+      - "scripts/**"
+      - "tests/**"
       - "patches/**"
       - "prepare.sh"
       - "web/control-panel/**"
@@ -19,6 +22,9 @@ on:
       - "desktop/**"
       - "include/**"
       - "src/**"
+      - "data/**"
+      - "scripts/**"
+      - "tests/**"
       - "patches/**"
       - "prepare.sh"
       - "web/control-panel/**"
@@ -61,3 +67,8 @@ jobs:
 
       - name: Run simulator tests
         run: ctest --preset macos-debug
+
+      - name: Run isolated panel and backup tests
+        env:
+          MACLOCK_SIMULATOR: ${{ github.workspace }}/build/macos-debug/Maclock Simulator.app/Contents/MacOS/Maclock Simulator
+        run: python3 -m unittest discover -s tests -v
