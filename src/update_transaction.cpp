@@ -101,7 +101,24 @@ bool commit_batch(Preferences &prefs)
 {
     if (!set_phase(prefs, AssetPhase::Committed)) return false;
     return prefs.putString("assetVer", prefs.getString("assetTarget", "")) &&
-           clear_batch(prefs);
+           prefs.putUChar("assetSchema", MACLOCK_ASSET_SCHEMA) && clear_batch(prefs);
+}
+
+bool required_assets_present(Preferences &prefs)
+{
+    if (!LittleFS.exists(kAssetProbePath)) return false;
+    const String face = String("/clockface/") + prefs.getString("custom_face", "macintosh") + "/";
+    const String loading = String("/loading/") + prefs.getString("loading_screen", "") + "/";
+    for (const auto &asset : kBundledProjects)
+    {
+        if (!asset.path) continue;
+        if ((!strncmp(asset.path, face.c_str(), face.length()) ||
+             !strncmp(asset.path, loading.c_str(), loading.length()) ||
+             !strncmp(asset.path, "/clockface/macintosh/", 21)) &&
+            !LittleFS.exists(asset.path))
+            return false;
+    }
+    return true;
 }
 
 bool recover_batch(Preferences &prefs, bool pending)

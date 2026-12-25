@@ -52,7 +52,15 @@ void UpdateService::begin(Preferences &preferences)
     }
     copy_text(state_->snapshot.asset_version, sizeof(state_->snapshot.asset_version),
               preferences.getString("assetVer", ""));
-    state_->asset_refresh_requested = !LittleFS.exists(kAssetProbePath);
+    const bool incomplete = !required_assets_present(preferences);
+    const auto schema = preferences.getUChar("assetSchema", 0);
+    // USB filesystem images predate completion records: a missing record
+    // alone does not justify replacing an otherwise healthy offline set.
+    state_->asset_refresh_requested = state_->recovery_ok &&
+        (incomplete || (schema && schema != MACLOCK_ASSET_SCHEMA));
+    if (state_->asset_refresh_requested)
+        copy_text(state_->snapshot.message, sizeof(state_->snapshot.message),
+                  "Assets incomplete; refresh when online");
 #endif
 }
 
@@ -124,7 +132,7 @@ bool UpdateService::needsAssetRefresh(
         return false;
     portENTER_CRITICAL(&state_->mux);
     const bool needed = state_->snapshot.supported &&
-        state_->asset_refresh_requested &&
+        state_->asset_refresh_requested && state_->asset_retry.due(millis()) &&
         !state_->admission.owner && !state_->snapshot.busy &&
         !state_->snapshot.reboot_required;
     portEXIT_CRITICAL(&state_->mux);
@@ -176,9 +184,6 @@ bool UpdateService::requestAssetRefresh()
     if (!state_ || !snapshot().supported ||
         !start_worker(*state_, WorkerAction::RefreshAssets))
         return false;
-    portENTER_CRITICAL(&state_->mux);
-    state_->asset_refresh_requested = false;
-    portEXIT_CRITICAL(&state_->mux);
     return true;
 }
 

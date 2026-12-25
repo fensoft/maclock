@@ -1,6 +1,7 @@
 #ifdef MACLOCK_UPDATE_COMBINED_SOURCE
 #include "update_service.h"
 #include "update_admission.h"
+#include "asset_health.h"
 #include "update_transaction.h"
 #include "update_service_internal.h"
 
@@ -778,6 +779,7 @@ struct UpdateService::State
     bool action_pending = false;
     bool check_requested = true;
     bool recovery_ok = true;
+    AssetRetry asset_retry;
     bool asset_refresh_requested = false;
     bool first_check_complete = false;
     bool pending_verify = false;

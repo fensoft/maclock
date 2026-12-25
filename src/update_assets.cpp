@@ -23,7 +23,9 @@ bool install_assets(
     String &error, const String &payload, const char *target, bool refresh)
 {
     JsonArrayConst files = assets["files"].as<JsonArrayConst>();
-    size_t largest_temporary_file = 0;
+    AssetBudget budget;
+    budget.directory(); // /.ota
+    std::vector<String> directories;
     uint16_t changed_before_download = 0;
     for (JsonObjectConst file : files)
     {
@@ -31,18 +33,29 @@ bool install_assets(
         if (needs_asset_write(path, file["sha256"] | "", false))
         {
             ++changed_before_download;
-            const size_t size = file["size"] | 0U;
-            if (size > largest_temporary_file)
-                largest_temporary_file = size;
+            budget.add(file["size"] | 0U, sizeof(AssetRecord));
+            for (const char *slash = strchr(path + 1, '/'); slash; slash = strchr(slash + 1, '/'))
+            {
+                const String directory = String(path).substring(0, slash - path);
+                bool counted = false;
+                for (const auto &known : directories)
+                    if (directory == known) counted = true;
+                if (!counted && !LittleFS.exists(directory.c_str()))
+                {
+                    budget.directory();
+                    directories.push_back(directory);
+                }
+            }
         }
     }
-    const size_t free_bytes =
-        LittleFS.totalBytes() - LittleFS.usedBytes();
-    if (largest_temporary_file > free_bytes)
+    const size_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes();
+    const size_t free_bytes = total > used ? total - used : 0;
+    if (budget.peak() > free_bytes)
     {
-        error =
-            "Not enough LittleFS space. Remove downloaded sounds "
-            "through Sound Manager and try again.";
+        char detail[128];
+        snprintf(detail, sizeof(detail), "LittleFS requires %llu bytes; %u available",
+                 static_cast<unsigned long long>(budget.peak()), static_cast<unsigned>(free_bytes));
+        error = detail;
         return false;
     }
     portENTER_CRITICAL(&state.mux);

@@ -34,6 +34,13 @@ void update_worker(void *context)
     }
 
     portENTER_CRITICAL(&state->mux);
+    if (action == WorkerAction::RefreshAssets)
+    {
+        if (state->snapshot.reboot_required)
+            state->asset_refresh_requested = false;
+        else
+            state->asset_retry.failed(millis());
+    }
     state->admission.finish(generation);
     portEXIT_CRITICAL(&state->mux);
     vTaskDelete(nullptr);
@@ -80,6 +87,8 @@ bool start_worker(
             state,
             "Not enough internal memory to check for updates");
         portENTER_CRITICAL(&state.mux);
+        if (action == WorkerAction::RefreshAssets)
+            state.asset_retry.failed(millis());
         state.admission.finish(generation);
         portEXIT_CRITICAL(&state.mux);
     }
