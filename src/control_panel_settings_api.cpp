@@ -330,6 +330,40 @@ static void send_status()
         document["mqtt"].to<JsonObject>(), snapshot.mqtt, true);
     send_json(document);
 }
+static void catalog_projects(JsonArray items, bool loading)
+{
+    const String root = loading ? "/loading" : "/clockface";
+    File directory = LittleFS.open(root.c_str());
+    if (!directory || !directory.isDirectory()) return;
+    JsonDocument filter;
+    filter["name"] = true;
+    for (File entry = directory.openNextFile(); entry; entry = directory.openNextFile())
+    {
+        if (!entry.isDirectory()) continue;
+        const String path = entry.name();
+        const String id = path.substring(path.lastIndexOf("/") + 1);
+        if (!id.length() || (loading ? safe_loading_name(id) : safe_clockface_name(id)) != id) continue;
+        File project = LittleFS.open((root + "/" + id +
+            (loading ? "/loading.json" : "/clockface.json")).c_str(), "r");
+        if (!project || project.isDirectory()) continue;
+        JsonDocument metadata;
+        const bool valid = !deserializeJson(metadata, project, DeserializationOption::Filter(filter));
+        const char *name = valid ? metadata["name"].as<const char *>() : nullptr;
+        JsonObject option = items.add<JsonObject>();
+        option["id"] = id;
+        option["name"] = name && *name ? String(name) : id;
+    }
+}
+
+static void send_appearance_catalog()
+{
+    JsonDocument document;
+    catalog_projects(document["faces"].to<JsonArray>(), false);
+    catalog_projects(document["screens"].to<JsonArray>(), true);
+    if (document.overflowed()) return send_result(false, "Catalog too large", 503);
+    send_json(document);
+}
+
 static void apply_appearance()
 {
     uint32_t language = 0;
@@ -770,6 +804,7 @@ static void apply_system_sounds()
 
 void register_control_panel_settings_routes_impl(WebServer &server) {
     server.on("/api/state", HTTP_GET, send_state);
+    server.on("/api/appearance/catalog", HTTP_GET, send_appearance_catalog);
     server.on("/api/status", HTTP_GET, send_status);
     server.on("/api/appearance", HTTP_POST, apply_appearance);
     server.on("/api/loading/preview", HTTP_POST, preview_loading_screen);

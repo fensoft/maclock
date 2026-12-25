@@ -12,12 +12,9 @@ import {
   deleteScreensaverPhoto,
   deleteSound,
   fetchMiniVmacFiles,
-  fetchClockFaces,
-  fetchLoadingScreens,
+  fetchAppearanceCatalog,
   fetchScreensaverPhotos,
   fetchState,
-  loadClockFace,
-  loadLoadingScreen,
   importSoundUrl,
   miniVmacDownloadUrl,
   postForm,
@@ -31,7 +28,6 @@ import {
 import { useBackupTransfers } from "./useBackupTransfers";
 import { editableSnapshot } from "./editableSnapshot";
 import { useStatusPolling } from "./useStatusPolling";
-import { projectOptions } from "./face_editor/projectOptions";
 import { useAutosave } from "./useAutosave";
 import MacButton from "./components/MacButton.vue";
 import MacWindow from "./components/MacWindow.vue";
@@ -489,18 +485,6 @@ async function runAction(
   }
 }
 
-async function loadFaceOptions(signal) {
-  const { faces = [] } = await fetchClockFaces(signal);
-  const options = await projectOptions(faces, loadClockFace, signal);
-  if (!signal.aborted) faceOptions.value = options;
-}
-
-async function loadLoadingScreenOptions(signal) {
-  const { screens = [] } = await fetchLoadingScreens(signal);
-  const options = await projectOptions(screens, loadLoadingScreen, signal);
-  if (!signal.aborted) loadingScreenOptions.value = options;
-}
-
 function saveMqtt() {
   const mqtt = panelState.value.mqtt;
   runAction(
@@ -834,8 +818,10 @@ watch(activeApp, async (app, previous, onCleanup) => {
   onCleanup(() => controller.abort());
   try {
     if (app === "appearance") {
-      await loadFaceOptions(signal);
-      if (!signal.aborted) await loadLoadingScreenOptions(signal);
+      const { faces, screens } = await fetchAppearanceCatalog(signal);
+      if (signal.aborted) return;
+      faceOptions.value = faces || [];
+      loadingScreenOptions.value = screens || [];
     } else if (app === "minivmac") {
       const result = await fetchMiniVmacFiles(signal);
       if (!signal.aborted) miniVmacFiles.value = result.files || [];

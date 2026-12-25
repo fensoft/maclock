@@ -318,28 +318,23 @@ test("backup cannot race a pending autosave from another app", async (t) => {
 
 test("appearance lazily loads 13 faces without flooding the device; a brightness edit is one POST", async t => {
   const calls = [];
-  let active = 0, peak = 0;
-  const app = await mount(t, App, async path => {
+  const app = await mount(t, App, path => {
     calls.push(path);
-    if (path === "/api/clockface/list") return json({ faces: Array.from({ length: 13 }, (_, i) => "f" + i) });
-    if (path === "/api/loading/list") return json({ screens: ["boot", "boot2"] });
-    if (path.includes("/project?")) {
-      peak = Math.max(peak, ++active);
-      await flush();
-      --active;
-      return json({ name: path });
-    }
+    if (path === "/api/appearance/catalog") return json({
+      faces: Array.from({ length: 13 }, (_, i) => ({ id: "f" + i, name: "Face " + i })),
+      screens: [{ id: "boot", name: "Boot" }, { id: "boot2", name: "Second" }],
+    });
   });
   assert.deepEqual(calls, ["/api/state"]);
   app.openApp("appearance");
-  for (let i = 0; i < 20; i++) await flush();
-  assert.ok(peak > 0 && peak <= 2);
+  await flush();
   assert.equal(app.faceOptions.length, 13);
+  assert.equal(app.faceOptions[4].name, "Face 4");
   assert.equal(app.loadingScreenOptions.length, 2);
-  assert.equal(calls.length, 18);
+  assert.deepEqual(calls, ["/api/state", "/api/appearance/catalog"]);
   app.panelState.appearance.brightness = 12;
   await advance(t);
-  assert.deepEqual(calls.slice(18), ["/api/appearance"]);
+  assert.deepEqual(calls.slice(2), ["/api/appearance"]);
 });
 
 test("status polling shares one request, aborts on unmount and discards late responses", async t => {
