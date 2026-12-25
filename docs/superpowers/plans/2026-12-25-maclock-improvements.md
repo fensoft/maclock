@@ -12,15 +12,15 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 45/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 46/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**26 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**25 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
 |---|---|---|
-| [Preservation](#task-01) and [restore](#task-06) | [Seven selectable groups](../../RECOVERY.md#restore-only-what-you-need), read-only preview, capacity recheck, v2 compatibility, non-secret MQTT preferences. [Archive tests](../../../tests/test_configuration_backup.py) cover 255/256/257 entries, 64 KiB settings, 159-byte paths and one byte short. | Complete the blank-profile comparison and exhaustive recovery fault matrix. |
+| [Preservation](#task-01) and [restore](#task-06) | [Seven selectable groups](../../RECOVERY.md#restore-only-what-you-need), read-only preview, capacity recheck, v2 compatibility, non-secret MQTT preferences. [Archive tests](../../../tests/test_configuration_backup.py) cover 255/256/257 entries, 64 KiB settings, 159-byte paths and one byte short. | Complete the exhaustive recovery fault matrix. |
 | [OTA](#task-12) and [boot](#task-14) | [112 simulated cuts](../../../tests/ota_power_cut_test.cpp) include activation, rollback and retirement of obsolete stock PNGs. No general file sweep. | Validate the [bridge](../../OTA-BRIDGE.md), two actual app slots, power cuts and free-space reserve on a spare board. |
 | [Runtime](#task-21) and [emulator](#task-19) | [Runtime profiler](../../runtime-profiling.md): isolated macOS smoke test, 11/11 snapshots over 20 s, no restart. [Mocked day](../../../tests/test_profile_runtime.py): 1,441 readings, not an endurance run. | Record 24 h on hardware, input and alarm latency, power draw, [DMA](../../DMA.md) versus synchronous display, PCM and 50 emulator cycles. |
 | [LAN](#task-23) and [weather](#task-22) | Verified HTTPS for geocoding and forecast. [Individual access study](../../local-access.md#individual-access-decision) and locked-route tests. | The five-minute grant still covers the trusted LAN. No individual accounts or gateway were deployed. |
@@ -41,7 +41,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 
 | Area | Tasks |
 |---|---|
-| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **0/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **1/3**<br>[04 — Restore audio on every archive exit](#task-04) **1/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **1/3** |
+| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **0/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **1/3**<br>[04 — Restore audio on every archive exit](#task-04) **1/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **2/3** |
 | [B. Correct visible behavior](#area-b) | [08 — Fix Continuous Seconds persistence](#task-08) **1/2**<br>[09 — Repair editor duplication](#task-09) **2/2**<br>[10 — Prevent lost autosaves](#task-10) **3/3**<br>[11 — Define and enforce alarm delivery](#task-11) **0/3** |
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **1/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **2/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
@@ -179,7 +179,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 - [ ] **Partial: The panel and five manuals explain coverage, but do not yet present identical per-category tables.** — Publish a coverage table in the control panel and manuals: included, excluded, sensitive, replaced on restore. Warn that archives may contain personal disks and licensed media. Keep credentials out by default.
 - [x] After 06, add a versioned category inventory for custom faces, assets, photos and optional non-secret MQTT preferences. Preserve the current reader's supported historical formats. Do not erase categories absent from older archives. Offer a settings-only operation separate from media replacement.
-- [ ] **Partial: Limits, v2 and media round trips pass; compare every setting, sound fallback and selected ID on an entirely blank profile.** — Round-trip to a blank profile with no original custom files. Compare actual file hashes, selected IDs, alarm labels and sound resolution; verify missing optional content produces warnings. Test 255/256/257 entries, low space, empty groups and an old backup. Do not silently truncate exports.
+- [x] **A second profile reproduces all exported bytes, both project selections and labeled alarms. Missing sounds report the resolved path.** — Round-trip to a blank profile with no original custom files. Compare actual file hashes, selected IDs, alarm labels and sound resolution; verify missing optional content produces warnings. Test 255/256/257 entries, low space, empty groups and an old backup. Do not silently truncate exports.
 
 [↑ Contents](#contents)
 

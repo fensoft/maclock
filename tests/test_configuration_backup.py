@@ -210,13 +210,53 @@ class BackupTests(unittest.TestCase):
         post("loading/delete", name="renamed")
         self.assertEqual(json.loads(self.export()["configuration.json"])["settings"]["loadingScreen"], "")
 
+    def test_blank_profile_round_trip(self):
+        config = json.loads(self.archive["configuration.json"])
+        config["settings"].update(customClockFace="mine", loadingScreen="custom",
+                                  brightness=3, showSeconds=True)
+        for i, alarm in enumerate(config["alarms"]):
+            alarm.update(label=f"Réveil {i + 1}", minute=10 + i)
+        config["mqtt"].update(host="local.invalid", username="clock",
+                              sound="/downloaded/test.mp3", doNotDisturb=True)
+        self.restore({"configuration.json": json.dumps(config)})
+        self.stop()
+        self.start()
+        source = self.archive
+        self.assertEqual(json.loads(source["configuration.json"]), config)
+        self.stop()
+
+        # Keep the original profile untouched. Only stock resources and
+        # synthetic boot files are visible to the second device.
+        self.live = self.root / "target" / "littlefs"
+        self.live.mkdir(parents=True)
+        self.start()
+        for name in ("clockface/mine/clockface.json", "loading/custom/loading.json",
+                     "downloaded/test.mp3", "screensaver/photo.jpg", "floppies/disk2.dsk"):
+            self.assertNotIn(name, self.archive)
+        result = self.restore(source)
+        self.assertFalse(result["warnings"])
+        self.stop()
+        self.start()
+        self.assertEqual(self.archive, source)  # all settings and every uncompressed byte
+
+        # No built-in sounds in this fixture: the fallback must be the
+        # actual downloaded sound, not a hard-coded but absent stock path.
+        config["alarms"][0]["sound"] = "/downloaded/missing.mp3"
+        result = self.restore({"configuration.json": json.dumps(config)})
+        self.assertTrue(any("Alarm 1" in w and "/downloaded/test.mp3" in w
+                            for w in result["warnings"]), result)
+        self.stop()
+        self.start()
+        self.assertEqual(self.archive, source)
+
     def test_round_trip(self):
         for name in ["clockface/mine/image.png", "screensaver/photo.jpg",
                      "clockface/mine/clockface.json", "loading/custom/loading.json"]:
             self.assertIn(name, self.archive)
             (self.live / name).unlink()
         expected = self.archive
-        self.restore(expected)
+        result = self.restore(expected)
+        self.assertTrue(any("kept /quack.mp3" in w for w in result["warnings"]))
         # Restore reconnects Wi-Fi; restarting also verifies durable state.
         self.stop()
         self.start()

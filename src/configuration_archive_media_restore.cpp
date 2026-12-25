@@ -4,14 +4,21 @@ static void append_sound_warning(
     const char *fallback, const char *field,
     std::vector<String> &warnings)
 {
+    // Keep an explicit built-in preference when the stock assets are
+    // temporarily unavailable. A later asset refresh can restore that file.
+    if (!strcmp(path, fallback) && !LittleFS.exists(path))
+    {
+        warnings.push_back(String(field) + " is unavailable; kept " + path);
+        return;
+    }
     const char *resolved =
         SoundSelector::resolvePath(path, fallback);
     if (strcasecmp(resolved, path) == 0)
         return;
     warnings.push_back(
-        String(field) + " used a missing sound; " +
-        fallback + " was selected");
-    strlcpy(path, fallback, path_size);
+        String(field) + " was missing; " +
+        resolved + " was selected");
+    strlcpy(path, resolved, path_size);
 }
 
 static void resolve_restored_sounds(
