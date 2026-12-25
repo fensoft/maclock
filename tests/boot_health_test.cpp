@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "boot_health.h"
 #include <cassert>
 int main()

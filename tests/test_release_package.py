@@ -67,6 +67,13 @@ class ReleasePackageTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unsafe ZIP entry"):
                 package_release.inspect_assets_zip(archive_path)
 
+    def test_reserved_paths_and_partition_limits(self):
+        for name in ("vMac.ROM", "DISK9.DSK", "screensaver/photo.jpg",
+                     "downloaded/a", ".ota/index", "a/.hidden", "a" * 191):
+            self.assertFalse(package_release.safe_asset(name), name)
+        self.assertEqual(package_release.partition_limits(ROOT / "partitions.csv"),
+                         (0x300000, 0x9F0000))
+
     def test_corrupt_zip_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive_path = Path(temporary) / "corrupt.zip"

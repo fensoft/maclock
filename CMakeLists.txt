@@ -339,6 +339,23 @@ if(BUILD_TESTING)
     target_include_directories(maclock-wifi-readiness-test PRIVATE desktop/compat/include include)
     add_test(NAME maclock-wifi-readiness COMMAND maclock-wifi-readiness-test)
 
+    foreach(check update_admission update_transaction asset_health boot_health)
+        add_executable(maclock-${check}-test tests/${check}_test.cpp)
+        target_include_directories(maclock-${check}-test PRIVATE include)
+        add_test(NAME maclock-${check} COMMAND maclock-${check}-test)
+    endforeach()
+    if(APPLE)
+        find_package(Python3 COMPONENTS Interpreter)
+        if(Python3_Interpreter_FOUND)
+            add_executable(maclock-release-stream-test tests/release_stream_test.cpp)
+            target_include_directories(maclock-release-stream-test PRIVATE desktop/compat/include include)
+            target_link_libraries(maclock-release-stream-test PRIVATE ArduinoJson ZLIB::ZLIB)
+            add_test(NAME maclock-release-stream
+                COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_release_stream.py"
+                        $<TARGET_FILE:maclock-release-stream-test>)
+        endif()
+    endif()
+
     add_executable(maclock-asset-policy-test tests/asset_policy_test.cpp)
     target_include_directories(maclock-asset-policy-test PRIVATE include)
     add_test(NAME maclock-asset-policy COMMAND maclock-asset-policy-test)

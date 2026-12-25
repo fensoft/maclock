@@ -53,14 +53,7 @@ static constexpr char kLatestReleaseUrl[] =
     "https://api.github.com/repos/fensoft/maclock/releases/latest";
 static constexpr char kManifestName[] =
     "maclock-lolin-s3-update.json";
-static constexpr char kFirmwareName[] =
-    "maclock-lolin-s3-firmware.bin";
-static constexpr char kAssetsName[] =
-    "maclock-lolin-s3-assets.zip";
-static constexpr char kDownloadedPrefix[] = "/downloaded/";
-static constexpr char kScreensaverPrefix[] = "/screensaver/";
-static constexpr char kAssetTemporaryPath[] =
-    "/.maclock-asset.tmp";
+#include "update_format.h"
 static constexpr char kAssetProbePath[] =
     "/clockface/macintosh/clockface.json";
 static constexpr uint32_t kCheckIntervalMs =
@@ -155,60 +148,6 @@ String normalized_version(const char *version)
     return (*version == 'v' || *version == 'V')
                ? String(version + 1)
                : String(version);
-}
-
-bool protected_user_path(const char *path)
-{
-    if (!path)
-        return false;
-    if (strcmp(path, "/downloaded") == 0 ||
-        strncmp(
-            path, kDownloadedPrefix,
-            sizeof(kDownloadedPrefix) - 1) == 0 ||
-        strcmp(path, "/screensaver") == 0 ||
-        strncmp(
-            path, kScreensaverPrefix,
-            sizeof(kScreensaverPrefix) - 1) == 0 ||
-        strcasecmp(path, "/vMac.ROM") == 0 || path[1] == '.')
-    {
-        return true;
-    }
-
-    // Uploaded sounds, slideshow photos, and Mini vMac media are
-    // user-managed and must survive release-asset reconciliation.
-    return strlen(path) == strlen("/disk1.dsk") &&
-           strncasecmp(path, "/disk", strlen("/disk")) == 0 &&
-           path[5] >= '1' && path[5] <= '9' &&
-           strcasecmp(path + 6, ".dsk") == 0;
-}
-
-bool valid_asset_path(const char *path)
-{
-    const size_t length = path ? strlen(path) : 0;
-    if (!path || path[0] != '/' || path[1] == '\0' ||
-        protected_user_path(path) || !strncmp(path, "/.", 2) ||
-        strstr(path, "..") || strchr(path, '\\') ||
-        strstr(path, "//") ||
-        strcmp(path, kAssetTemporaryPath) == 0 ||
-        length >= 192 || path[length - 1] == '/')
-    {
-        return false;
-    }
-    return true;
-}
-
-uint16_t read_u16(const uint8_t *data)
-{
-    return static_cast<uint16_t>(data[0]) |
-           (static_cast<uint16_t>(data[1]) << 8);
-}
-
-uint32_t read_u32(const uint8_t *data)
-{
-    return static_cast<uint32_t>(data[0]) |
-           (static_cast<uint32_t>(data[1]) << 8) |
-           (static_cast<uint32_t>(data[2]) << 16) |
-           (static_cast<uint32_t>(data[3]) << 24);
 }
 
 void copy_text(char *destination, size_t size, const String &text)
@@ -492,12 +431,6 @@ bool validate_ota_partitions(size_t firmware_size, String &error)
     return true;
 }
 
-bool equals_digest(const String &left, const char *right)
-{
-    return right && left.length() == 64 &&
-           left.equalsIgnoreCase(right);
-}
-
 __attribute__((noinline))
 bool hash_file(const char *path, String &digest)
 {
@@ -542,18 +475,6 @@ bool ensure_parent_directories(const char *path)
         *cursor = '/';
     }
     return true;
-}
-
-JsonObjectConst find_manifest_file(
-    JsonArrayConst files, const char *path)
-{
-    for (JsonObjectConst item : files)
-    {
-        const char *candidate = item["path"] | "";
-        if (strcmp(candidate, path) == 0)
-            return item;
-    }
-    return {};
 }
 
 class HashedStream
@@ -670,7 +591,7 @@ __attribute__((noinline))
 bool inflate_entry(
     HashedStream &stream, fs::File &file,
     size_t compressed_size, SHA256Builder &hash,
-    size_t &written)
+    size_t &written, size_t limit)
 {
     auto allocate_ota_buffer = [](size_t size) -> void *
     {
@@ -738,7 +659,7 @@ bool inflate_entry(
 
         if (produced)
         {
-            if (file.write(
+            if (produced > limit - written || file.write(
                     dictionary + output_offset, produced) !=
                 produced)
             {

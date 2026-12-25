@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import re
 import hashlib
 import json
 import os
@@ -18,7 +20,19 @@ import zipfile
 BOARD_ID = "lolin_s3"
 PARTITION_SCHEMA = 2
 ASSET_SCHEMA = 1
-MAX_FIRMWARE_SIZE = 3 * 1024 * 1024
+def partition_limits(path: Path) -> tuple[int, int]:
+    with path.open(encoding="utf-8") as source:
+        rows = [row for row in csv.reader(source, skipinitialspace=True)
+                if row and not row[0].startswith("#")]
+    slots = [int(row[4], 0) for row in rows if row[2].startswith("ota_")]
+    if len(slots) != 2:
+        raise ValueError("Expected two application slots")
+    return min(slots), next(int(row[4], 0) for row in rows if row[2] == "spiffs")
+
+
+MAX_FIRMWARE_SIZE, MAX_ASSET_SIZE = partition_limits(
+    Path(__file__).resolve().parents[1] / "partitions.csv"
+)
 FIRMWARE_NAME = "maclock-lolin-s3-firmware.bin"
 MANIFEST_NAME = "maclock-lolin-s3-update.json"
 ASSETS_NAME = "maclock-lolin-s3-assets.zip"
@@ -38,6 +52,18 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def safe_asset(name: str) -> bool:
+    parts = name.split("/")
+    return (
+        all(part and not part.startswith(".") for part in parts)
+        and len(name.encode("utf-8")) < 191
+        and not any(ord(char) < 32 or char in ":\\" for char in name)
+        and ".." not in name
+        and parts[0].lower() not in ("downloaded", "screensaver")
+        and not re.fullmatch(r"vmac\.rom|disk[1-9]\.dsk", name, re.I)
+    )
+
+
 def tracked_data_files(root: Path) -> list[tuple[Path, str]]:
     result = subprocess.run(
         ["git", "ls-files", "-z", "--", "data"],
@@ -54,19 +80,7 @@ def tracked_data_files(root: Path) -> list[tuple[Path, str]]:
         if relative.parts[:1] != ("data",) or len(relative.parts) < 2:
             raise ValueError(f"Unexpected tracked data path: {repository_name}")
         archive_name = PurePosixPath(*relative.parts[1:]).as_posix()
-        if (
-            archive_name == "downloaded"
-            or archive_name.startswith("downloaded/")
-        ):
-            raise ValueError(
-                "Tracked release assets must never contain data/downloaded/"
-            )
-        normalized = PurePosixPath(archive_name)
-        if (
-            normalized.is_absolute()
-            or ".." in normalized.parts
-            or "\\" in archive_name
-        ):
+        if not safe_asset(archive_name):
             raise ValueError(f"Unsafe tracked asset path: {repository_name}")
         source = root / repository_name
         if source.is_symlink():
@@ -92,6 +106,8 @@ def build_assets_zip(
         allowZip64=False,
     ) as archive:
         for source, archive_name in files:
+            if not safe_asset(archive_name):
+                raise ValueError(f"Unsafe ZIP entry: {archive_name}")
             info = zipfile.ZipInfo(archive_name, ZIP_TIMESTAMP)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3
@@ -103,19 +119,13 @@ def build_assets_zip(
 def inspect_assets_zip(path: Path) -> list[dict[str, object]]:
     blob = path.read_bytes()
     manifest_files: list[dict[str, object]] = []
+    seen: set[str] = set()
     with zipfile.ZipFile(path, "r", allowZip64=False) as archive:
         for info in archive.infolist():
             name = info.filename
-            normalized = PurePosixPath(name)
-            if (
-                info.is_dir()
-                or normalized.is_absolute()
-                or ".." in normalized.parts
-                or "\\" in name
-                or name == "downloaded"
-                or name.startswith("downloaded/")
-            ):
+            if not safe_asset(name) or name in seen:
                 raise ValueError(f"Unsafe ZIP entry: {name}")
+            seen.add(name)
             if info.compress_type not in (
                 zipfile.ZIP_STORED,
                 zipfile.ZIP_DEFLATED,
@@ -209,7 +219,7 @@ def main() -> int:
 
     version = args.version.removeprefix("v")
     if (
-        len(version.split(".")) != 3
+        len(version) >= 32 or not version.isascii() or len(version.split(".")) != 3
         or not all(part.isdigit() for part in version.split("."))
     ):
         raise ValueError(f"Version must be semantic major.minor.patch: {version}")
@@ -222,6 +232,8 @@ def main() -> int:
     files = tracked_data_files(root)
     build_assets_zip(assets_path, files)
     manifest_files = inspect_assets_zip(assets_path)
+    if sum(int(item["size"]) for item in manifest_files) > MAX_ASSET_SIZE:
+        raise ValueError("Unpacked assets exceed the LittleFS partition")
     if len(manifest_files) != len(files):
         raise ValueError("ZIP contents differ from tracked release assets")
 

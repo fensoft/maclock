@@ -1,10 +1,16 @@
 #ifdef MACLOCK_UPDATE_INSTALL_FRAGMENT
+bool valid_sha256(const char *text)
+{
+    return strlen(text) == 64 && strspn(text, "0123456789abcdefABCDEF") == 64;
+}
+
 bool validate_manifest(
     JsonDocument &manifest, const char *expected_version,
     String &error)
 {
     const String version = manifest["version"] | "";
-    if (!version.equalsIgnoreCase(expected_version))
+    if ((manifest["schema"] | 0) != 1 || !version.length() || version.length() >= 32 ||
+        !version.equalsIgnoreCase(expected_version))
     {
         error = "Release and update manifest versions differ";
         return false;
@@ -25,8 +31,10 @@ bool validate_manifest(
         strcmp(assets["name"] | "", kAssetsName) != 0 ||
         (firmware["size"] | 0U) == 0 ||
         (assets["size"] | 0U) == 0 ||
-        strlen(firmware["sha256"] | "") != 64 ||
-        strlen(assets["sha256"] | "") != 64 ||
+        (firmware["size"] | 0U) > kAppSlotSize ||
+        !valid_sha256(firmware["sha256"] | "") ||
+        !valid_sha256(assets["sha256"] | "") ||
+        !assets["files"].size() || assets["files"].size() > UINT16_MAX ||
         !assets["files"].is<JsonArrayConst>())
     {
         error = "The update manifest is incomplete";
@@ -38,7 +46,11 @@ bool validate_manifest(
     {
         const char *path = file["path"] | "";
         if (!valid_asset_path(path) ||
-            strlen(file["sha256"] | "") != 64 ||
+            !valid_sha256(file["sha256"] | "") ||
+            !file["size"].is<uint32_t>() || !file["compressedSize"].is<uint32_t>() ||
+            (file["compressedSize"] | 0U) > (assets["size"] | 0U) ||
+            ((file["method"] | 99) == 0 &&
+             (file["compressedSize"] | 0U) != (file["size"] | 0U)) ||
             (file["method"] | 99) > 8 ||
             ((file["method"] | 99) != 0 &&
              (file["method"] | 99) != 8))

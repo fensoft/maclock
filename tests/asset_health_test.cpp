@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "asset_health.h"
 #include <cassert>
 int main()

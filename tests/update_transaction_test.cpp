@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "update_transaction.h"
 #include <cassert>
 int main()
