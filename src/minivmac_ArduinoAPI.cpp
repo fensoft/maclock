@@ -2,6 +2,7 @@
 #include <atomic>
 #include <new>
 #include "emulator_session.h"
+#include "emulator_regions.h"
 #include <string.h>
 
 #include <Arduino.h>
@@ -205,15 +206,6 @@ static void EmulatorProfileMaybeReport()
         (unsigned long long)stats.DiskWriteBytes);
 }
 #endif
-
-struct DirtyRegion
-{
-    int top;
-    int left;
-    int bottom;
-    int right;
-    bool valid;
-};
 
 static const uint8_t *EmScreenPtr = NULL;
 static DirtyRegion ChangedScreenRegion = {};
@@ -752,6 +744,10 @@ void RenderTask(void *Param)
 {
     (void)Param;
 
+    using Regions = EmulatorRegions<vMacScreenWidth, vMacScreenHeight>;
+    void *storage = heap_caps_malloc(sizeof(Regions), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    auto *regions = storage ? new (storage) Regions : nullptr;
+
     while (true)
     {
         TickType_t wait_ticks = portMAX_DELAY;
@@ -783,7 +779,8 @@ void RenderTask(void *Param)
 
         const bool overlay_visible =
             (int32_t)(EmulatorOverlayUntilMs - millis()) > 0;
-        if (!overlay_visible && EmulatorOverlayDrawn)
+        const bool restore_overlay = !overlay_visible && EmulatorOverlayDrawn;
+        if (restore_overlay)
         {
             MergeDirtyRegion(region, 174 - 16, 8, 174 - 16 + 58, 8 + 288);
             EmulatorOverlayDrawn = false;
@@ -794,7 +791,10 @@ void RenderTask(void *Param)
 
         runtime_metrics::Scope frame(runtime_metrics::Metric::Render);
         xSemaphoreTake(DisplayLock, portMAX_DELAY);
-        DrawScreenRegion(screen_ptr, region);
+        if (regions)
+            regions->render(screen_ptr, region, restore_overlay, DrawScreenRegion);
+        else
+            DrawScreenRegion(screen_ptr, region);
         if ((int32_t)(EmulatorOverlayUntilMs - millis()) > 0)
         {
             DrawEmulatorStartupOverlay();
@@ -803,6 +803,11 @@ void RenderTask(void *Param)
         xSemaphoreGive(DisplayLock);
     }
 
+    if (regions)
+    {
+        regions->~Regions();
+        heap_caps_free(storage);
+    }
     runtime_metrics::sampleStack(runtime_metrics::Task::Render, true);
     RenderStopped = true;
     vTaskDelete(NULL);
