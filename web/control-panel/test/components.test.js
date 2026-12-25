@@ -756,3 +756,20 @@ test("arrow keys edit native controls without moving the selected layer", async 
   assert.equal(window.dispatchEvent(down()), false);
   assert.equal(editor.object.y, y + 1);
 });
+
+test("loading labels translate once and keep clock tokens literal in pixels and selection bounds", async t => {
+  const editor = await mount(t, Editor);
+  const literal = "Time {time_min}{newline}";
+  editor.project.translations = { hello: { en: literal + "\nOK", fr: "" } };
+  editor.previewLanguage = "fr";
+  const label = { type: "text", template: "{tr.hello}", x: 1, y: 1, font_family: "test" };
+  const dot = { advance: 1, lineHeight: 1, baseLine: 0, width: 1, height: 1, offsetX: 0, offsetY: 0, pixels: "1" };
+  for (let code = 0; code < 128; code++) editor.glyphs.set("test:" + code, dot);
+  assert.deepEqual(editor.objectBounds(label), { x: 1, y: 1, w: literal.length, h: 2 });
+  document.createElement = () => ({ getContext: () => ({}) });
+  const points = [];
+  editor.pixelText({ fillRect(x, y) { points.push([x, y]); } }, label);
+  assert.equal(points.length, literal.length + 2);
+  assert.deepEqual(points.slice(-2), [[1, 2], [2, 2]]);
+  assert.equal(editor.format("plugin_{i2c}.png", { i2c: "0x38" }), "plugin_0x38.png");
+});

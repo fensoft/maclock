@@ -150,10 +150,11 @@ function translation(key) {
   const value = entry?.[previewLanguage.value];
   return (isLoading.value && !value ? entry?.en : value) ?? entry?.en ?? "";
 }
+function localizeTemplate(template) {
+  return template.replace(/\{tr\.([^}]+)\}/g, (_, key) => translation(key));
+}
 function format(template = "", context = values) {
-  // Firmware localizes a template before expanding its clock placeholders.
-  const localized = template.replace(/\{tr\.([^}]+)\}/g, (_, key) => translation(key));
-  return localized.replace(/\{([\w.]+)\}/g, (_, key) => {
+  return localizeTemplate(template).replace(/\{([\w.]+)\}/g, (_, key) => {
     const value = context[key];
     return typeof value === "object" ? JSON.stringify(value) : (value ?? `{${key}}`);
   });
@@ -178,12 +179,17 @@ function randomText(item) {
   const bucket = Math.floor(tick.value / interval);
   return item.random[bucket % item.random.length];
 }
+function previewLines(item) {
+  // Loading labels go straight to LVGL after translation, without clock tokens.
+  if (isLoading.value) return localizeTemplate(item.template || "").split("\n");
+  return format(randomText(item)).split(/\{newline\}|\n/);
+}
 function requestGlyph(font, code) {
   const key = `${font}:${code}`; if (glyphs.has(key) || pendingGlyphs.has(key)) return glyphs.get(key);
   pendingGlyphs.add(key); fetchClockFaceGlyph(font, code).then((glyph) => { if (glyph) glyphs.set(key, glyph); }).catch(() => {}).finally(() => { pendingGlyphs.delete(key); render(); }); return null;
 }
 function pixelText(ctx, item) {
-  const font = item.font_family || "lv_font_chicago_8"; const lines = format(randomText(item)).split("{newline}");
+  const font = item.font_family || "lv_font_chicago_8"; const lines = previewLines(item);
   const fallback = Number(item.font_size) || 8;
   const rgb = color(item.stroke || "#000");
   lines.forEach((line, lineIndex) => {
@@ -214,7 +220,7 @@ function objectBounds(item) {
   if (item.type !== "text") return { x, y, w, h };
 
   const font = item.font_family || "lv_font_chicago_8";
-  const lines = format(randomText(item)).split("{newline}");
+  const lines = previewLines(item);
   const fallback = Number(item.font_size) || 8;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   lines.forEach((line, lineIndex) => {
