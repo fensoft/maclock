@@ -423,3 +423,14 @@ if(BUILD_TESTING)
             "Local HAL self-test \\(verify\\) passed"
         TIMEOUT 20)
 endif()
+
+if(BUILD_TESTING)
+    add_executable(maclock-task-reaping-test
+        tests/task_reaping_test.cpp desktop/src/freertos_compat.cpp)
+    target_include_directories(maclock-task-reaping-test PRIVATE desktop/compat/include)
+    target_link_libraries(maclock-task-reaping-test PRIVATE Threads::Threads)
+    add_test(NAME maclock-task-reaping COMMAND maclock-task-reaping-test)
+    add_executable(maclock-mqtt-inbox-test tests/mqtt_inbox_test.cpp)
+    target_include_directories(maclock-mqtt-inbox-test PRIVATE desktop/compat/include include)
+    add_test(NAME maclock-mqtt-inbox COMMAND maclock-mqtt-inbox-test)
+endif()

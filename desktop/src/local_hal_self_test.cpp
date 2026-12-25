@@ -266,6 +266,20 @@ bool writePersistence()
         return false;
     }
     file.close();
+    if (!require(LittleFS.rename("/boot.png", "/renamed.png") &&
+                     !LittleFS.exists("/boot.png") && LittleFS.exists("/renamed.png") &&
+                     !LittleFS.rename("/missing", "/boot.png") && !LittleFS.exists("/boot.png"),
+                 "source-only rename or failed rename damaged a marker"))
+        return false;
+    if (!require(LittleFS.mkdir("/loading/macintosh") &&
+                     LittleFS.remove("/loading/macintosh/boot.png") &&
+                     LittleFS.exists("/loading/macintosh/loading.json") &&
+                     LittleFS.rename("/loading/macintosh", "/loading/revision") &&
+                     LittleFS.exists("/loading/revision/loading.json") &&
+                     !LittleFS.exists("/loading/revision/boot.png") &&
+                     !LittleFS.exists("/loading/macintosh/loading.json"),
+                 "mixed overlay directory rename failed"))
+        return false;
     const auto source_path =
         std::filesystem::path(
             maclock_hal().storage().dataDirectory()) /
@@ -320,7 +334,14 @@ bool verifyPersistence()
     {
         return false;
     }
-    if (!require(LittleFS.begin(), "LittleFS remount failed"))
+    if (!require(LittleFS.begin() && !LittleFS.exists("/boot.png") &&
+                     LittleFS.exists("/renamed.png") &&
+                     LittleFS.exists("/loading/revision/loading.json") &&
+                     !LittleFS.exists("/loading/macintosh/loading.json") &&
+                     LittleFS.mkdir("/loading/macintosh") &&
+                     LittleFS.exists("/loading/macintosh/loading.json") &&
+                     !LittleFS.exists("/loading/macintosh/boot.png"),
+                 "LittleFS remount or directory recreation failed"))
         return false;
     if (!require(
             !LittleFS.exists("/startup.mp3"),

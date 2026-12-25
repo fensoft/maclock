@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <EEPROM.h>
 #include <FS.h>
 #include <LittleFS.h>
@@ -415,21 +416,28 @@ std::filesystem::path deletion_marker(
 
 bool is_deleted(const std::filesystem::path &relative)
 {
-    if (relative.empty() || relative == ".")
-        return false;
-    return exact_path_exists(
-        overlay_root() / ".deleted", relative);
+    std::error_code error;
+    for (auto part = relative; !part.empty() && part != "."; part = part.parent_path())
+    {
+        const auto marker = deletion_marker(part);
+        if (std::filesystem::is_regular_file(marker, error) ||
+            std::filesystem::is_regular_file(marker / ".hidden", error))
+            return true;
+    }
+    return false;
 }
 
 void clear_deletion_markers(const std::filesystem::path &relative)
 {
+    // A marker directory may also contain tombstones for unrelated siblings.
     std::error_code error;
-    for (auto current = relative;
-         !current.empty() && current != ".";
-         current = current.parent_path())
+    for (auto part = relative; !part.empty() && part != "."; part = part.parent_path())
     {
-        std::filesystem::remove_all(deletion_marker(current), error);
-        error.clear();
+        const auto marker = deletion_marker(part);
+        if (std::filesystem::is_regular_file(marker, error))
+            std::filesystem::remove(marker, error);
+        else
+            std::filesystem::remove(marker / ".hidden", error);
     }
 }
 
@@ -791,6 +799,9 @@ size_t fs::File::write(
     if (!state_ || !state_->stream.is_open() ||
         !state_->writable || !buffer)
         return 0;
+    const char *fault = std::getenv("MACLOCK_TEST_FAIL_WRITE");
+    if (fault && state_->virtual_name == fault)
+        return 0;
     state_->stream.write(
         reinterpret_cast<const char *>(buffer), size);
     state_->stream.flush();
@@ -1028,20 +1039,70 @@ bool LittleFSFS::rename(const char *from, const char *to)
         has_case_conflict(overlay_root(), *destination))
         return false;
 
+    namespace fs = std::filesystem;
+    const auto visible = resolve_read(*source);
+    if (visible.empty() || case_key(*source) == case_key(*destination))
+        return false;
     const auto source_path = overlay_root() / *source;
     const auto destination_path = overlay_root() / *destination;
+    const auto base = source_root() / *source;
     std::error_code error;
-    if (!exact_path_exists(overlay_root(), *source))
+    const bool directory = fs::is_directory(visible, error);
+    if (error || (directory && !resolve_read(*destination).empty()))
         return false;
-    std::filesystem::remove(
-        deletion_marker(*destination), error);
-    error.clear();
-    std::filesystem::create_directories(
-        destination_path.parent_path(), error);
-    error.clear();
-    std::filesystem::rename(
-        source_path, destination_path, error);
-    return !error;
+    for (auto part = destination->parent_path(); !part.empty(); part = part.parent_path())
+        if (case_key(part) == case_key(*source))
+            return false;
+    fs::create_directories(destination_path.parent_path(), error);
+    if (error) return false;
+
+    fs::path marker;
+    if (exact_path_exists(source_root(), *source))
+    {
+        // Materialize the visible union, never moving anything out of data/.
+        // Copy each missing base file via a private temporary path.
+        auto materialize = [&](const fs::path &relative) {
+            const auto target = overlay_root() / relative;
+            const auto original = source_root() / relative;
+            if (is_deleted(relative)) return true;
+            if (fs::is_symlink(original, error) || error) return false;
+            if (fs::is_directory(original, error))
+                return fs::create_directories(target, error) || !error;
+            if (fs::exists(target, error)) return !error;
+            fs::create_directories(target.parent_path(), error);
+            if (error) return false;
+            auto temporary = target;
+            temporary += ".maclock-copy";
+            if (!fs::copy_file(original, temporary, error)) return false;
+            fs::rename(temporary, target, error);
+            return !error;
+        };
+        if (!materialize(*source)) return false;
+        if (directory)
+        {
+            fs::recursive_directory_iterator it(base, error), end;
+            for (; !error && it != end; it.increment(error))
+                if (!materialize(it->path().lexically_relative(source_root()))) return false;
+            if (error) return false;
+        }
+        marker = deletion_marker(*source);
+        if (directory) marker /= ".hidden";
+        fs::create_directories(marker.parent_path(), error);
+        if (error) return false;
+        std::ofstream hidden(marker, std::ios::binary);
+        hidden.close();
+        if (!hidden) return false;
+    }
+
+    if (directory)
+        fs::rename(source_path, destination_path, error);
+    if (error || (!directory && !maclock_replace_file(source_path, destination_path)))
+    {
+        if (!marker.empty()) fs::remove(marker, error);
+        return false;
+    }
+    clear_deletion_markers(*destination);
+    return true;
 }
 
 bool LittleFSFS::mkdir(const char *path)
@@ -1051,13 +1112,11 @@ bool LittleFSFS::mkdir(const char *path)
         has_case_conflict(source_root(), *relative) ||
         has_case_conflict(overlay_root(), *relative))
         return false;
-    clear_deletion_markers(*relative);
     std::error_code error;
-    return std::filesystem::create_directories(
-               overlay_root() / *relative, error) ||
-           (!error &&
-            std::filesystem::is_directory(
-                 overlay_root() / *relative));
+    std::filesystem::create_directories(overlay_root() / *relative, error);
+    if (error) return false;
+    clear_deletion_markers(*relative);
+    return true;
 }
 
 bool LittleFSFS::rmdir(const char *path)

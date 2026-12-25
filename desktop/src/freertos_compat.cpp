@@ -20,6 +20,7 @@ struct LocalTask
     std::condition_variable condition;
     std::atomic<bool> suspended{false};
     std::atomic<bool> finished{false};
+    bool retire_on_exit = false;
 };
 
 struct LocalSemaphore
@@ -60,6 +61,32 @@ struct TaskExit
 };
 }
 
+size_t maclock_local_reap_tasks()
+{
+    std::vector<LocalTask *> retired;
+    size_t remaining = 0;
+    {
+        std::lock_guard<std::mutex> lock(tasks_mutex);
+        for (auto it = tasks.begin(); it != tasks.end();)
+        {
+            LocalTask *task = *it;
+            if (task->finished.load() && task->retire_on_exit)
+            {
+                retired.push_back(task);
+                it = tasks.erase(it);
+            }
+            else ++it;
+        }
+        remaining = tasks.size();
+    }
+    for (LocalTask *task : retired)
+    {
+        task->thread.join();
+        delete task;
+    }
+    return remaining;
+}
+
 BaseType_t xTaskCreatePinnedToCore(
     TaskFunction_t function,
     const char *,
@@ -71,11 +98,11 @@ BaseType_t xTaskCreatePinnedToCore(
 {
     if (!function)
         return pdFAIL;
+    std::lock_guard<std::mutex> lock(tasks_mutex);
+    if (shutting_down) return pdFAIL;
     auto *task = new LocalTask();
-    {
-        std::lock_guard<std::mutex> lock(tasks_mutex);
-        tasks.push_back(task);
-    }
+    task->retire_on_exit = !created_task;
+    tasks.push_back(task);
     task->thread = std::thread(
         [task, function, parameter]()
         {
@@ -93,8 +120,7 @@ BaseType_t xTaskCreatePinnedToCore(
         });
     if (created_task)
         *created_task = task;
-    else
-        task->thread.detach();
+
     return pdPASS;
 }
 
@@ -128,19 +154,21 @@ void vTaskDelete(TaskHandle_t task)
     if (!task)
     {
         if (current_task)
+        {
+            current_task->retire_on_exit = true;
             throw TaskExit{};
+        }
         return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(tasks_mutex);
+        const auto it = std::find(tasks.begin(), tasks.end(), task);
+        if (it == tasks.end()) return;
+        tasks.erase(it);
     }
     task->suspended = false;
     task->condition.notify_all();
-    if (task->thread.joinable())
-        task->thread.join();
-    {
-        std::lock_guard<std::mutex> lock(tasks_mutex);
-        tasks.erase(
-            std::remove(tasks.begin(), tasks.end(), task),
-            tasks.end());
-    }
+    task->thread.join();
     delete task;
 }
 
@@ -164,7 +192,7 @@ void maclock_local_freertos_shutdown()
     std::vector<LocalTask *> snapshot;
     {
         std::lock_guard<std::mutex> lock(tasks_mutex);
-        snapshot = tasks;
+        snapshot.swap(tasks);
         for (LocalEventGroup *group : event_groups)
             group->condition.notify_all();
         for (LocalStreamBuffer *stream : stream_buffers)
@@ -181,10 +209,7 @@ void maclock_local_freertos_shutdown()
             task->thread.join();
         delete task;
     }
-    {
-        std::lock_guard<std::mutex> lock(tasks_mutex);
-        tasks.clear();
-    }
+
 }
 
 SemaphoreHandle_t xSemaphoreCreateMutex()

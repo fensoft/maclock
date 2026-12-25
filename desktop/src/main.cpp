@@ -229,6 +229,7 @@ int main(int argc, char **argv)
     while (!hal.shouldQuit() && !interrupted)
     {
         app.tick();
+        maclock_local_reap_tasks();
         delay(1);
     }
     if (!framebuffer_output.empty() &&

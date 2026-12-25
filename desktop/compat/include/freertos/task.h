@@ -20,3 +20,6 @@ void vTaskSuspend(TaskHandle_t task);
 void vTaskResume(TaskHandle_t task);
 
 void maclock_local_freertos_shutdown();
+
+// Called by the simulator owner, never from an emulated worker.
+size_t maclock_local_reap_tasks();

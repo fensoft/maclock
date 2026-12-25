@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <HTTPClient.h>
@@ -544,6 +545,16 @@ void WebServer::begin()
                                     offset);
                             upload_handler();
                             upload.totalSize += upload.currentSize;
+                            const char *abort_name = std::getenv("MACLOCK_TEST_ABORT_UPLOAD");
+                            if (abort_name && request->upload_filename == abort_name)
+                            {
+                                upload.status = UPLOAD_FILE_ABORTED;
+                                upload.currentSize = 0;
+                                upload.buf = nullptr;
+                                upload_handler();
+                                handler();
+                                return;
+                            }
                         }
                         upload.status = UPLOAD_FILE_END;
                         upload.currentSize = 0;

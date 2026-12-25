@@ -46,7 +46,7 @@ class BackupTests(unittest.TestCase):
                 target.write_bytes(b"original")
         self.start()
 
-    def start(self):
+    def start(self, faults=None):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -56,7 +56,7 @@ class BackupTests(unittest.TestCase):
             "--data-dir", str(self.data), "--state-dir", str(self.live.parent),
             "--http-port", str(port), "--run-for-ms", "60000",
         ], stdout=subprocess.DEVNULL, env=dict(os.environ, http_proxy="http://127.0.0.1:1",
-            https_proxy="http://127.0.0.1:1", no_proxy="127.0.0.1"))
+            https_proxy="http://127.0.0.1:1", no_proxy="127.0.0.1", **(faults or {})))
         self.addCleanup(self.stop)
         for _ in range(150):
             try:
@@ -261,3 +261,14 @@ class BackupTests(unittest.TestCase):
                         break
                     time.sleep(0.04)
                 self.assertEqual((actual["currentId"], actual["pendingId"]), ("b", ""))
+
+    def test_incomplete_uploads_are_discarded(self):
+        for fault, name in (("MACLOCK_TEST_ABORT_UPLOAD", "backup.zip"),
+                            ("MACLOCK_TEST_FAIL_WRITE", "/.maclock-restore/new0")):
+            self.stop()
+            self.start({fault: name})
+            before = self.archive
+            self.restore({"configuration.json": before["configuration.json"],
+                          "downloaded/test.mp3": b"partial"}, 400)
+            self.assertEqual(self.export(), before)
+            self.assertFalse((self.live / ".maclock-restore").exists())

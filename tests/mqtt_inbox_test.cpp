@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "mqtt_inbox.h"
 #include <cassert>
 int main()
