@@ -213,7 +213,7 @@ bool verify_asset_stream(Reader &input, JsonObjectConst assets, ManifestIndex &i
         }
         entry->archive_order = static_cast<uint16_t>(processed);
 
-        if (!consume(path, file, method, compressed_size, uncompressed_size))
+        if (!consume(path, *entry, method, compressed_size, uncompressed_size))
         {
             if (!error.length()) error = "An asset failed verification";
             break;

@@ -77,6 +77,7 @@ struct ManifestEntry
     const char *path;
     JsonObjectConst file;
     uint16_t archive_order = UINT16_MAX;
+    bool install = false;
 };
 
 using ManifestIndex = std::vector<ManifestEntry>;

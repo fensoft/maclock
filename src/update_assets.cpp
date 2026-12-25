@@ -1,6 +1,6 @@
 #ifdef MACLOCK_UPDATE_INSTALL_FRAGMENT
 #include "update_stream.h"
-static bool needs_asset_write(const char *path, const char *incoming, bool report)
+static bool needs_asset_write(const char *path, const char *incoming)
 {
     String digest;
     if (!LittleFS.exists(path))
@@ -13,7 +13,7 @@ static bool needs_asset_write(const char *path, const char *incoming, bool repor
     if (equals_digest(digest, incoming))
         return false;
     const bool install = shouldInstallAsset(path, digest.c_str(), incoming, kBundledProjects);
-    if (report && !install)
+    if (!install)
         Serial.printf("Preserving local project file: %s\n", path);
     return install;
 }
@@ -23,15 +23,18 @@ bool install_assets(
     JsonObjectConst assets, const String &assets_url,
     String &error, const String &payload, const char *target, bool refresh)
 {
-    JsonArrayConst files = assets["files"].as<JsonArrayConst>();
     AssetBudget budget;
     budget.directory(); // /.ota
     std::vector<String> directories;
     uint16_t changed_before_download = 0;
-    for (JsonObjectConst file : files)
+    // The update network guard excludes panel uploads for this operation.
+    // Reuse only the live-tree decision, never the incoming or boot digest.
+    for (auto &entry : manifest_index)
     {
-        const char *path = file["path"] | "";
-        if (needs_asset_write(path, file["sha256"] | "", false))
+        const char *path = entry.path;
+        JsonObjectConst file = entry.file;
+        entry.install = needs_asset_write(path, file["sha256"] | "");
+        if (entry.install)
         {
             ++changed_before_download;
             budget.add(file["size"] | 0U, sizeof(AssetRecord));
@@ -130,10 +133,10 @@ bool install_assets(
         },
         &state);
     uint16_t changed = 0;
-    const auto stage = [&](const String &path, JsonObjectConst file, uint16_t method,
+    const auto stage = [&](const String &path, const ManifestEntry &entry, uint16_t method,
                            uint32_t compressed_size, uint32_t uncompressed_size)
     {
-        if (!needs_asset_write(path.c_str(), file["sha256"] | "", true))
+        if (!entry.install)
         {
             if (!input.discard(compressed_size))
             {
@@ -166,7 +169,7 @@ bool install_assets(
             hash.calculate();
             const String digest = hash.toString();
             if (!copied || written != uncompressed_size ||
-                !equals_digest(digest, file["sha256"] | ""))
+                !equals_digest(digest, entry.file["sha256"] | ""))
             {
                 error =
                     "An asset failed decompression or verification";
