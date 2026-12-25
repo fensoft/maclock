@@ -781,16 +781,11 @@ static void SlotEvent(lv_event_t *event)
 static void SaveEvent(lv_event_t *event)
 {
     (void)event;
-    memcpy(g_alarms, g_edit_alarms, sizeof(g_alarms));
+    for (size_t i = 0; i < kAlarmCount; ++i)
+        active_alarm_service->updateSchedule(i, g_edit_alarms[i]);
     memcpy(
         g_alarm_sound_paths, g_edit_alarm_sound_paths,
         sizeof(g_alarm_sound_paths));
-    if (g_snooze_alarm >= 0 &&
-        !g_alarms[(size_t)g_snooze_alarm].enabled)
-    {
-        g_snooze_alarm = -1;
-        g_snooze_at = 0;
-    }
     alarm_storage_save();
     if (g_events)
         g_events->requestState(UiState::Normal);
@@ -1472,17 +1467,20 @@ void AlarmView::hide()
     alarm_ringing_hide();
 }
 
-void AlarmView::enter(const DateTime &now)
+void AlarmView::enter(const DateTime &now, bool resume)
 {
-    memcpy(g_edit_alarms, g_alarms, sizeof(g_edit_alarms));
-    memcpy(
-        g_edit_alarm_sound_paths, g_alarm_sound_paths,
-        sizeof(g_edit_alarm_sound_paths));
-    g_selected_alarm = 0;
+    if (!resume)
+    {
+        memcpy(g_edit_alarms, g_alarms, sizeof(g_edit_alarms));
+        memcpy(
+            g_edit_alarm_sound_paths, g_alarm_sound_paths,
+            sizeof(g_edit_alarm_sound_paths));
+        g_selected_alarm = 0;
+    }
     SetMatrixChecked(g_editor.slot_matrix, kAlarmCount, g_selected_alarm);
     LoadEditorAlarm(g_selected_alarm);
     UpdateUpcoming(now);
-    SetEditorPage(ALARM_PAGE_HOME);
+    SetEditorPage(resume ? g_editor_page : ALARM_PAGE_HOME);
 }
 
 void AlarmView::showEditor()

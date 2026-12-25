@@ -1,3 +1,4 @@
+#include "checked_preferences.h"
 #include "settings_store.h"
 
 #include "audio_volume.h"
@@ -8,6 +9,8 @@
 namespace
 {
 SettingsStore *g_settings_store = nullptr;
+constexpr char kContinuousSecondsKey[] = "cont_seconds";
+static_assert(sizeof(kContinuousSecondsKey) <= 16, "NVS key too long");
 
 template <typename Enum>
 Enum load_enum(Preferences &preferences,
@@ -108,7 +111,7 @@ AppSettings SettingsStore::load()
         preferences_, "colon_blink", ColonBlinkInterval::OneSecond,
         ColonBlinkInterval::Count);
     settings.face_customization.continuous_seconds =
-        preferences_.getBool("continuous_seconds", false);
+        preferences_.getBool(kContinuousSecondsKey, false);
     settings.time_format.hour_format = load_enum(
         preferences_, "hour_format",
         HourFormat::Hour24, HourFormat::Count);
@@ -173,74 +176,73 @@ Preferences &SettingsStore::preferences()
     return preferences_;
 }
 
-void SettingsStore::saveLanguage(UiLanguage value)
+bool SettingsStore::saveLanguage(UiLanguage value)
 {
-    preferences_.putUChar("language", static_cast<uint8_t>(value));
+    return preferences_.putUChar("language", static_cast<uint8_t>(value)) == 1;
 }
 
-void SettingsStore::saveDateFormat(UiDateFormat value)
+bool SettingsStore::saveDateFormat(UiDateFormat value)
 {
-    preferences_.putUChar("date_format", static_cast<uint8_t>(value));
+    return preferences_.putUChar("date_format", static_cast<uint8_t>(value)) == 1;
 }
 
-void SettingsStore::saveTemperatureUnit(UiTemperatureUnit value)
+bool SettingsStore::saveTemperatureUnit(UiTemperatureUnit value)
 {
-    preferences_.putUChar("temp_unit", static_cast<uint8_t>(value));
+    return preferences_.putUChar("temp_unit", static_cast<uint8_t>(value)) == 1;
 }
 
-void SettingsStore::saveCustomClockFace(const char *value)
+bool SettingsStore::saveCustomClockFace(const char *value)
 {
-    preferences_.putString("custom_face", value ? value : "");
+    return savePreferenceText(preferences_, "custom_face", value);
 }
 
-void SettingsStore::saveLoadingScreen(const char *value)
+bool SettingsStore::saveLoadingScreen(const char *value)
 {
-    preferences_.putString("loading_screen", value ? value : "");
+    return savePreferenceText(preferences_, "loading_screen", value);
 }
 
-void SettingsStore::saveFaceCustomization(
+bool SettingsStore::saveFaceCustomization(
     const FaceCustomizationSettings &value)
 {
-    preferences_.putUChar(
-        "animation_speed", static_cast<uint8_t>(value.flip_speed));
-    preferences_.putUChar(
-        "colon_blink", static_cast<uint8_t>(value.colon_blink));
-    preferences_.putBool(
-        "continuous_seconds", value.continuous_seconds);
+    return preferences_.putBool(
+               kContinuousSecondsKey, value.continuous_seconds) == 1 &&
+           preferences_.putUChar(
+               "animation_speed", static_cast<uint8_t>(value.flip_speed)) == 1 &&
+           preferences_.putUChar(
+               "colon_blink", static_cast<uint8_t>(value.colon_blink)) == 1;
 }
 
-void SettingsStore::saveTimeFormat(
+bool SettingsStore::saveTimeFormat(
     const TimeFormatSettings &value)
 {
-    preferences_.putUChar(
-        "hour_format", static_cast<uint8_t>(value.hour_format));
-    preferences_.putBool("show_seconds", value.show_seconds);
+    return preferences_.putUChar(
+               "hour_format", static_cast<uint8_t>(value.hour_format)) == 1 &&
+           preferences_.putBool("show_seconds", value.show_seconds) == 1;
 }
 
-void SettingsStore::saveScreensaverMode(ScreensaverMode value)
+bool SettingsStore::saveScreensaverMode(ScreensaverMode value)
 {
-    preferences_.putUChar("screen_mode", static_cast<uint8_t>(value));
+    return preferences_.putUChar("screen_mode", static_cast<uint8_t>(value)) == 1;
 }
 
-void SettingsStore::saveScreensaverDelay(uint8_t value)
+bool SettingsStore::saveScreensaverDelay(uint8_t value)
 {
-    preferences_.putUChar("screen_delay", value);
+    return preferences_.putUChar("screen_delay", value) == 1;
 }
 
-void SettingsStore::saveBootBrightness(BootBrightness value)
+bool SettingsStore::saveBootBrightness(BootBrightness value)
 {
-    preferences_.putUChar(
-        "boot_brightness", static_cast<uint8_t>(value));
+    return preferences_.putUChar("boot_brightness", static_cast<uint8_t>(value)) == 1;
 }
 
-void SettingsStore::saveBootMode(bool emulator)
+bool SettingsStore::saveBootMode(bool emulator)
 {
-    preferences_.putBool("floppy_emulator", emulator);
+    return preferences_.putBool("floppy_emulator", emulator) == 1;
 }
 
-void SettingsStore::saveBrightness(uint8_t value)
+bool SettingsStore::saveBrightness(uint8_t value)
 {
-    preferences_.putUChar("brightness", value);
+    return preferences_.putUChar("brightness", value) == 1;
 }
 
 uint8_t SettingsStore::loadBrightness() const
@@ -251,29 +253,25 @@ uint8_t SettingsStore::loadBrightness() const
     return brightness <= kBrightnessMax ? brightness : 6;
 }
 
-void SettingsStore::saveNightMode(const NightModeSettings &value)
+bool SettingsStore::saveNightMode(const NightModeSettings &value)
 {
-    preferences_.putBool("night_enabled", value.enabled);
-    preferences_.putUChar("night_start", value.start_hour);
-    preferences_.putUChar("night_end", value.end_hour);
-    preferences_.putBool("night_off", value.screen_off_enabled);
-    preferences_.putUChar("night_off_at", value.screen_off_hour);
+    return preferences_.putBool("night_enabled", value.enabled) == 1 &&
+           preferences_.putUChar("night_start", value.start_hour) == 1 &&
+           preferences_.putUChar("night_end", value.end_hour) == 1 &&
+           preferences_.putBool("night_off", value.screen_off_enabled) == 1 &&
+           preferences_.putUChar("night_off_at", value.screen_off_hour) == 1;
 }
 
-void SettingsStore::saveChime(const ChimeSettings &value,
+bool SettingsStore::saveChime(const ChimeSettings &value,
                               const char *sound_path)
 {
-    preferences_.putUChar(
-        "chime_mode", static_cast<uint8_t>(value.mode));
-    preferences_.putUChar("chime_sound", value.sound);
-    preferences_.putUChar("chime_volume", value.volume);
-    preferences_.putBool("chime_quiet", value.quiet_enabled);
-    preferences_.putUChar(
-        "quiet_start", value.quiet_start_hour);
-    preferences_.putUChar(
-        "quiet_end", value.quiet_end_hour);
-    if (sound_path)
-        preferences_.putString("chime_path", sound_path);
+    return preferences_.putUChar("chime_mode", static_cast<uint8_t>(value.mode)) == 1 &&
+           preferences_.putUChar("chime_sound", value.sound) == 1 &&
+           preferences_.putUChar("chime_volume", value.volume) == 1 &&
+           preferences_.putBool("chime_quiet", value.quiet_enabled) == 1 &&
+           preferences_.putUChar("quiet_start", value.quiet_start_hour) == 1 &&
+           preferences_.putUChar("quiet_end", value.quiet_end_hour) == 1 &&
+           (!sound_path || savePreferenceText(preferences_, "chime_path", sound_path));
 }
 
 String SettingsStore::loadChimePath(const char *fallback) const
@@ -316,16 +314,14 @@ uint8_t SettingsStore::loadFloppySoundVolume(
         value <= 100 ? value : fallback);
 }
 
-void SettingsStore::saveSystemSounds(
+bool SettingsStore::saveSystemSounds(
     const char *startup_path, uint8_t startup_volume,
     const char *floppy_path, uint8_t floppy_volume)
 {
-    if (startup_path)
-        preferences_.putString("startup_sound", startup_path);
-    preferences_.putUChar("startup_volume", startup_volume);
-    if (floppy_path)
-        preferences_.putString("floppy_sound", floppy_path);
-    preferences_.putUChar("floppy_volume", floppy_volume);
+    return (!startup_path || savePreferenceText(preferences_, "startup_sound", startup_path)) &&
+           preferences_.putUChar("startup_volume", startup_volume) == 1 &&
+           (!floppy_path || savePreferenceText(preferences_, "floppy_sound", floppy_path)) &&
+           preferences_.putUChar("floppy_volume", floppy_volume) == 1;
 }
 
 Preferences &emulator_preferences()

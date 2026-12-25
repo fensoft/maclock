@@ -106,7 +106,10 @@ void alarm_ringing_show(size_t alarm_index)
     snprintf(time, sizeof(time), "%02u:%02u", static_cast<unsigned>(alarm.hour), static_cast<unsigned>(alarm.minute));
     lv_label_set_text(g_ringing.title, title);
     lv_label_set_text(g_ringing.time, time);
-    lv_label_set_text(g_ringing.sound, SoundSelector::displayName(g_alarm_sound_paths[alarm_index]));
+    lv_label_set_text(g_ringing.sound,
+        active_alarm_service->state().overdue
+            ? tr("Overdue")
+            : SoundSelector::displayName(g_alarm_sound_paths[alarm_index]));
     lv_obj_set_style_bg_color(g_ringing.panel, lv_color_white(), 0);
     lv_obj_set_style_text_color(g_ringing.title, lv_color_black(), 0);
     lv_obj_set_style_text_color(g_ringing.time, lv_color_black(), 0);

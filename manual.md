@@ -236,8 +236,15 @@ display temporarily. Alarms and completed timers wake it automatically.
 
 ![Alarm save and cancel actions](img/manual/alarm-actions.png)
 
-The alarm page shows the next scheduled alarm. A one-time alarm turns itself
-off after it has rung.
+The alarm page shows the next scheduled alarm. Alarms due together ring
+one at a time, in slot order. A one-time alarm turns itself off only when
+its turn starts. Snoozing or dismissing it does not affect the other slots.
+
+Alarms due while Configuration is open wait until you return to the clock.
+An **Overdue** label means the scheduled minute has already passed. An
+expired timer waits for any ringing and queued alarms. Mini vMac pauses alarm
+checks; alarms whose entire scheduled minute passes there are not replayed.
+Snoozes and the pending queue do not survive a power cycle.
 
 When an alarm rings:
 

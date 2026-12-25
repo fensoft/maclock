@@ -164,6 +164,7 @@ private:
     UiState requested_state_ = UiState::None;
     UiState current_state_ = UiState::EmptyScreen;
     UiState last_state_ = UiState::None;
+    UiState alert_return_state_ = UiState::Normal;
     unsigned long state_start_ms_ = 0;
     bool startup_sound_started_ = false;
     bool floppy_sound_started_ = false;
@@ -177,6 +178,7 @@ private:
     bool screensaver_launch_pending_ = false;
     ScreensaverMode screensaver_preview_mode_ = ScreensaverMode::Off;
     bool update_network_guard_active_ = false;
+    unsigned network_transfer_depth_ = 0;
     bool touchscreen_available_ = true;
     bool rotary_menu_active_ = false;
     int rotary_last_position_ = 0;

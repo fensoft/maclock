@@ -205,14 +205,11 @@ bool MaclockApp::applyControlConfiguration(
         configuration.settings.boot_brightness;
     app_settings.boot_floppy_emulator =
         configuration.settings.boot_floppy_emulator;
-    settings_store.saveDateFormat(
-        app_settings.date_format);
-    settings_store.saveTemperatureUnit(
-        app_settings.temperature_unit);
-    settings_store.saveBootBrightness(
-        app_settings.boot_brightness);
-    settings_store.saveBootMode(
-        app_settings.boot_floppy_emulator);
+    if (!settings_store.saveDateFormat(app_settings.date_format) ||
+        !settings_store.saveTemperatureUnit(app_settings.temperature_unit) ||
+        !settings_store.saveBootBrightness(app_settings.boot_brightness) ||
+        !settings_store.saveBootMode(app_settings.boot_floppy_emulator))
+        return false;
     datetime_editor.setDateFormat(app_settings.date_format);
     set_checked_button(
         boot_options_view.brightness_options,
@@ -220,7 +217,7 @@ bool MaclockApp::applyControlConfiguration(
             app_settings.boot_brightness));
     update_regional_options_ui();
 
-    alarm_service.dismiss();
+    alarm_service.clearPending();
     for (size_t index = 0;
          index < kControlPanelAlarmCount; ++index)
     {
@@ -277,6 +274,9 @@ bool MaclockApp::applyControlAppearance(
     const bool time_format_changed =
         app_settings.time_format.hour_format != time_format.hour_format ||
         app_settings.time_format.show_seconds != time_format.show_seconds;
+    if (!settings_store.saveFaceCustomization(face_customization) ||
+        !settings_store.saveTimeFormat(time_format))
+        return false;
     app_settings.language = language;
     app_settings.face_customization = face_customization;
     app_settings.time_format = time_format;
@@ -288,16 +288,16 @@ bool MaclockApp::applyControlAppearance(
         app_settings.loading_screen,
         loading_screen ? loading_screen : "",
         sizeof(app_settings.loading_screen));
-    settings_store.saveLanguage(language);
-    settings_store.saveFaceCustomization(face_customization);
-    settings_store.saveTimeFormat(time_format);
-    settings_store.saveCustomClockFace(app_settings.custom_clock_face);
-    settings_store.saveLoadingScreen(app_settings.loading_screen);
-    settings_store.saveBrightness(brightness);
+    if (!settings_store.saveLanguage(language) ||
+        !settings_store.saveCustomClockFace(app_settings.custom_clock_face) ||
+        !settings_store.saveLoadingScreen(app_settings.loading_screen) ||
+        !settings_store.saveBrightness(brightness))
+        return false;
     input_service.setEncoderPosition(brightness);
     g_last_saved_encoder = brightness;
     last_encoder_save_ms_ = millis();
     update_clock_face_selection(false);
+    update_face_customization_options_ui();
     update_regional_options_ui();
     if (language_changed)
     {
@@ -346,8 +346,9 @@ bool MaclockApp::applyControlScreensaver(
     {
         app_settings.screensaver_mode = mode;
         app_settings.screensaver_delay_index = delay_index;
-        settings_store.saveScreensaverMode(mode);
-        settings_store.saveScreensaverDelay(delay_index);
+        if (!settings_store.saveScreensaverMode(mode) ||
+            !settings_store.saveScreensaverDelay(delay_index))
+            return false;
         update_screensaver_mode_button();
         update_screensaver_delay_selection(false);
     }
@@ -420,7 +421,8 @@ bool MaclockApp::applyControlNightMode(
         return false;
     }
     app_settings.night_mode = night_mode;
-    settings_store.saveNightMode(night_mode);
+    if (!settings_store.saveNightMode(night_mode))
+        return false;
     update_night_options_ui();
     last_night_check_ms_ = 0;
     return true;
@@ -446,8 +448,8 @@ bool MaclockApp::applyControlChime(
         SoundSelector::resolvePath(
             sound_path, "/quack.mp3"),
         sizeof(g_chime_sound_path));
-    settings_store.saveChime(
-        app_settings.chime, g_chime_sound_path);
+    if (!settings_store.saveChime(app_settings.chime, g_chime_sound_path))
+        return false;
     update_chime_options_ui();
     return true;
 }
@@ -475,10 +477,9 @@ bool MaclockApp::applyControlSystemSounds(
         sizeof(g_floppy_sound_path));
     g_startup_sound_volume = startup_volume;
     g_floppy_sound_volume = floppy_volume;
-    settings_store.saveSystemSounds(
+    return settings_store.saveSystemSounds(
         g_startup_sound_path, g_startup_sound_volume,
         g_floppy_sound_path, g_floppy_sound_volume);
-    return true;
 }
 
 bool MaclockApp::applyControlLocation(
@@ -490,7 +491,9 @@ bool MaclockApp::applyControlLocation(
 bool MaclockApp::previewControlSound(
     const char *sound_path, uint8_t volume)
 {
-    if (!sound_path || !sound_path[0] ||
+    if (current_state_ == UiState::AlarmRinging ||
+        current_state_ == UiState::TimerFinished ||
+        !sound_path || !sound_path[0] ||
         !audio_volume_is_level(volume))
         return false;
 
@@ -515,7 +518,7 @@ bool MaclockApp::previewControlLoadingScreen(const char *screen)
 
 void MaclockApp::beginControlPanelNetworkTransfer()
 {
-    if (hal_.isLocal())
+    if (hal_.isLocal() || network_transfer_depth_++ != 0)
         return;
     audio_service.stop();
     audio_service.suspendTask();
@@ -524,10 +527,16 @@ void MaclockApp::beginControlPanelNetworkTransfer()
 
 void MaclockApp::endControlPanelNetworkTransfer()
 {
-    if (hal_.isLocal())
+    if (hal_.isLocal() || !network_transfer_depth_ || --network_transfer_depth_ != 0)
         return;
     display_service.startAudioOutput();
     audio_service.resumeTask();
+    // stop() clears the decoder's completion edge, so an interrupted
+    // alert will not loop again by itself.
+    if (current_state_ == UiState::AlarmRinging && active_alarm_index_ >= 0)
+        audio_service.play(alarm_service.soundPath(active_alarm_index_), active_alarm_volume_);
+    else if (current_state_ == UiState::TimerFinished)
+        audio_service.play(timer_service.soundPath(), timer_service.volume());
 }
 
 void MaclockApp::showControlPanelDownload(

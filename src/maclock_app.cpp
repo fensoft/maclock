@@ -877,7 +877,7 @@ void MaclockApp::snoozeActiveAlarm()
     audio_service.stop();
     alarm_service.snooze((size_t)active_alarm_index_, rtc_now());
     active_alarm_index_ = -1;
-    requestState(UiState::Normal);
+    requestState(alert_return_state_);
 }
 
 void MaclockApp::dismissActiveAlarm()
@@ -886,15 +886,14 @@ void MaclockApp::dismissActiveAlarm()
         return;
 
     audio_service.stop();
-    alarm_service.dismiss();
     active_alarm_index_ = -1;
-    requestState(UiState::Normal);
+    requestState(alert_return_state_);
 }
 
 void MaclockApp::dismissTimer()
 {
     audio_service.stop();
-    requestState(UiState::Normal);
+    requestState(alert_return_state_);
 }
 
 static bool format_rtc_health(char *text, size_t text_size)

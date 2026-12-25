@@ -95,29 +95,31 @@ bool alarm_config_is_valid(const AlarmSettings &alarm)
            memchr(alarm.label, '\0', sizeof(alarm.label)) != nullptr;
 }
 
-void alarm_storage_save()
+bool alarm_storage_save()
 {
     if (!g_preferences)
-        return;
+        return false;
     AlarmStorage storage = {};
     storage.magic = kAlarmStorageMagic;
     storage.version = kAlarmStorageVersion;
     memcpy(storage.alarms, g_alarms, sizeof(g_alarms));
-    g_preferences->putBytes("alarms_v1", &storage, sizeof(storage));
+    if (g_preferences->putBytes("alarms_v1", &storage, sizeof(storage)) != sizeof(storage))
+        return false;
     for (size_t i = 0; i < kAlarmCount; ++i)
     {
         char key[20];
         snprintf(key, sizeof(key), "alarm_sound_%u", static_cast<unsigned>(i));
-        g_preferences->putString(key, g_alarm_sound_paths[i]);
+        if (g_preferences->putString(key, g_alarm_sound_paths[i]) != strlen(g_alarm_sound_paths[i]))
+            return false;
     }
+    return true;
 }
 
 void alarm_storage_begin(AlarmService &service, Preferences &preferences)
 {
     g_preferences = &preferences;
     set_defaults();
-    g_snooze_alarm = -1;
-    g_snooze_at = 0;
+    service.clearPending();
     bool storage_valid = false;
     bool migrated = false;
     const size_t storage_length = preferences.getBytesLength("alarms_v1");
@@ -150,5 +152,4 @@ void alarm_storage_begin(AlarmService &service, Preferences &preferences)
     load_sound_paths(preferences);
     if (storage_valid && migrated)
         alarm_storage_save();
-    (void)service;
 }

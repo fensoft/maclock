@@ -315,7 +315,11 @@ static void language_event(lv_event_t *event)
 
 static void apply_time_format_change()
 {
-    settings_store.saveTimeFormat(g_time_format);
+    if (!settings_store.saveTimeFormat(g_time_format))
+    {
+        Serial.println("Failed to save time format");
+        g_time_format = settings_store.load().time_format;
+    }
     clock_view.last_second = -1;
     clock_view.last_update_ms = 0;
     update_regional_options_ui();
@@ -379,8 +383,11 @@ static void clock_face_event(lv_event_t *event)
 
 static void apply_face_customization_change()
 {
-    settings_store.saveFaceCustomization(
-        g_face_customization);
+    if (!settings_store.saveFaceCustomization(g_face_customization))
+    {
+        Serial.println("Failed to save clock face customization");
+        g_face_customization = settings_store.load().face_customization;
+    }
     clock_view.last_second = -1;
     clock_view.last_update_ms = 0;
     update_face_customization_options_ui();

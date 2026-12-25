@@ -150,7 +150,9 @@ static void refresh_language_ui()
     lv_label_set_text(boot_options_view.quiet_end_label, tr("Quiet ends"));
     lv_label_set_text(boot_options_view.wifi_setup_label, tr("Setup Wi-Fi"));
     lv_label_set_text(boot_options_view.clock_button_label, tr("Clock"));
-    lv_label_set_text(boot_options_view.emulator_button_label, tr("Emulator"));
+    lv_label_set_text(boot_options_view.emulator_button_label,
+        active_app->touchscreenAvailable()
+            ? tr("Emulator\nNo alarms") : tr("Touchscreen required"));
     update_boot_mode_button();
     lv_label_set_text(boot_options_view.diagnostics_button_label, tr("Diagnostics"));
     lv_label_set_text(

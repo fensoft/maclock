@@ -48,9 +48,11 @@ public:
     struct State;
 
     void begin(Preferences &preferences);
-    int due(const DateTime &now);
+    void poll(const DateTime &now);
+    int takeDue();
     void snooze(size_t alarm_index, const DateTime &now);
-    void dismiss();
+    void clearPending();
+    void updateSchedule(size_t alarm_index, const AlarmSettings &settings);
     bool hasActiveIndicator() const;
     bool upcoming(
         const DateTime &now, UpcomingAlarm &upcoming_alarm) const;
@@ -75,7 +77,7 @@ class AlarmView
 public:
     void begin(lv_obj_t *screen, AppEventSink &events);
     void hide();
-    void enter(const DateTime &now);
+    void enter(const DateTime &now, bool resume = false);
     void showEditor();
     void showRinging(size_t alarm_index);
     void updateRinging(

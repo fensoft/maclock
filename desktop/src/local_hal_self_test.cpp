@@ -14,6 +14,8 @@
 
 #include "maclock_hal.h"
 #include "local_maclock_hal.h"
+#include "alarm_ui.h"
+#include "settings_store.h"
 
 #include <httplib.h>
 
@@ -78,6 +80,112 @@ bool testDevices()
                "BMP5xx temperature mismatch");
 }
 
+bool testAlarmDelivery(Preferences &preferences)
+{
+    AlarmService alarms;
+    alarms.begin(preferences);
+    AlarmSettings once;
+    once.enabled = 1;
+    once.one_time = 1;
+    once.hour = 0;
+    const DateTime midnight(2026, 12, 28); // Monday
+    if (!require(alarms.configure(0, once, "/quack.mp3") &&
+                     alarms.configure(1, once, "/quack.mp3"),
+                 "cannot configure simultaneous alarms"))
+        return false;
+    alarms.poll(midnight);
+    if (!require(alarms.takeDue() == 0 &&
+                     !alarms.settings(0).enabled && alarms.settings(1).enabled,
+                 "first delivery consumed a second one-time alarm"))
+        return false;
+
+    alarms.snooze(0, midnight);
+    const DateTime later(midnight.unixtime() + 61);
+    alarms.poll(later);
+    if (!require(alarms.takeDue() == 1 && !alarms.settings(1).enabled &&
+                     alarms.takeDue() == -1,
+                 "queued alarm lost across minute boundary or repeated"))
+        return false;
+
+    alarms.snooze(1, later);
+    AlarmSettings weekly;
+    weekly.enabled = 1;
+    weekly.weekdays = 1;
+    weekly.hour = 0;
+    weekly.minute = 9;
+    const DateTime nine(midnight.unixtime() + 540);
+    UpcomingAlarm next;
+    if (!require(alarms.configure(2, weekly, "/quack.mp3") &&
+                     alarms.upcoming(later, next) && next.snoozed &&
+                     next.index == 0,
+                 "a second snooze replaced the first"))
+        return false;
+    alarms.poll(nine);
+    alarms.poll(nine);
+    if (!require(alarms.takeDue() == 0 && alarms.takeDue() == 2 &&
+                     alarms.takeDue() == -1,
+                 "weekly alarm lost or duplicated alongside snooze"))
+        return false;
+    weekly.volume = 0;
+    alarms.configure(2, weekly, "/quack.mp3");
+    alarms.poll(nine);
+    if (!require(alarms.takeDue() == -1, "editing repeated a fired alarm"))
+        return false;
+    alarms.poll(DateTime(nine.unixtime() + 61));
+    if (!require(alarms.takeDue() == 1, "second snooze lost"))
+        return false;
+    alarms.poll(DateTime(2026, 12, 29, 0, 9));
+    if (!require(alarms.takeDue() == -1, "weekly alarm fired on Tuesday"))
+        return false;
+    alarms.poll(DateTime(2027, 1, 4, 0, 9));
+    alarms.poll(DateTime(2027, 1, 4, 0, 10, 1));
+    if (!require(alarms.takeDue() == 2 && alarms.takeDue() == -1,
+                 "alarm lost during a settings visit"))
+        return false;
+
+    alarms.configure(0, once, "/quack.mp3");
+    alarms.configure(1, once, "/quack.mp3");
+    const DateTime next_midnight(2027, 1, 5);
+    alarms.poll(next_midnight);
+    if (!require(alarms.takeDue() == 0, "missing first alarm before restart"))
+        return false;
+    alarms.begin(preferences);
+    alarms.poll(next_midnight);
+    return require(alarms.takeDue() == 1 && alarms.takeDue() == -1,
+                   "restart lost unpresented alarm or repeated delivered one");
+}
+
+bool testSecondsPersistence(bool write)
+{
+    SettingsStore store;
+    if (!require(store.begin(), "cannot open clock settings"))
+        return false;
+    FaceCustomizationSettings face;
+    TimeFormatSettings format;
+    face.continuous_seconds = write;
+    format.show_seconds = !write;
+    if (!write)
+    {
+        const AppSettings rebooted = store.load();
+        if (!require(rebooted.face_customization.continuous_seconds &&
+                         !rebooted.time_format.show_seconds,
+                     "seconds settings did not survive reboot independently"))
+            return false;
+    }
+    if (!require(store.saveFaceCustomization(face) && store.saveTimeFormat(format),
+                 "saving seconds settings failed"))
+        return false;
+    const AppSettings saved = store.load();
+    store.preferences().end();
+    store.preferences().begin("maclock", true);
+    return require(!store.saveFaceCustomization(face) && !store.saveTimeFormat(format) &&
+                       !store.saveBrightness(4) && !store.saveCustomClockFace("alternate"),
+                   "read-only store acknowledged a durable save") &&
+           require(saved.face_customization.continuous_seconds == write &&
+                       saved.time_format.show_seconds == !write,
+                   "continuous and visible seconds disagree with saved values");
+}
+
 bool writePersistence()
 {
     Preferences preferences;
@@ -87,6 +195,12 @@ bool writePersistence()
     {
         return false;
     }
+    if (!require(preferences.putBool("123456789012345", true) == 1 &&
+                     preferences.putBool("1234567890123456", true) == 0 &&
+                     !preferences.isKey("1234567890123456"),
+                 "Preferences did not enforce 15-byte NVS keys") ||
+        !testSecondsPersistence(true))
+        return false;
     const bool preferences_ok =
         preferences.putBool("bool", true) == sizeof(bool) &&
         preferences.putUChar("uchar", 42) == sizeof(uint8_t) &&
@@ -110,6 +224,8 @@ bool writePersistence()
         return false;
 
     if (!require(LittleFS.begin(), "LittleFS mount failed") ||
+        !preferences.begin("hal-test", false) ||
+        !testAlarmDelivery(preferences) ||
         !require(
             LittleFS.exists("/startup.mp3"),
             "LittleFS base layer is unavailable") ||
@@ -167,6 +283,8 @@ bool writePersistence()
 
 bool verifyPersistence()
 {
+    if (!testSecondsPersistence(false))
+        return false;
     Preferences preferences;
     uint8_t bytes[sizeof(kBytes)]{};
     if (!require(

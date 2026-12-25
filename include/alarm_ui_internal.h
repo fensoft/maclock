@@ -65,8 +65,10 @@ struct AlarmService::State
     char alarm_sound_paths[kAlarmCount][SOUND_SELECTOR_PATH_MAX] = {};
     char edit_alarm_sound_paths[kAlarmCount][SOUND_SELECTOR_PATH_MAX] = {};
     uint32_t last_trigger_minute[kAlarmCount] = {};
-    int snooze_alarm = -1;
-    uint32_t snooze_at = 0;
+    uint32_t snooze_at[kAlarmCount] = {};
+    uint32_t pending_at[kAlarmCount] = {};
+    uint32_t observed_minute = 0;
+    bool overdue = false;
     size_t selected_alarm = 0;
     AlarmEditorPage editor_page = ALARM_PAGE_HOME;
     AlarmEditorUi editor = {};
@@ -84,7 +86,7 @@ struct AlarmService::State
 extern AlarmService *active_alarm_service;
 
 void alarm_storage_begin(AlarmService &service, Preferences &preferences);
-void alarm_storage_save();
+bool alarm_storage_save();
 bool alarm_config_is_valid(const AlarmSettings &alarm);
 void alarm_editor_begin(lv_obj_t *screen, AppEventSink &events);
 void alarm_editor_hide();
@@ -103,8 +105,6 @@ void alarm_ringing_refresh_language();
 #define g_alarm_sound_paths (active_alarm_service->state().alarm_sound_paths)
 #define g_edit_alarm_sound_paths (active_alarm_service->state().edit_alarm_sound_paths)
 #define g_last_trigger_minute (active_alarm_service->state().last_trigger_minute)
-#define g_snooze_alarm (active_alarm_service->state().snooze_alarm)
-#define g_snooze_at (active_alarm_service->state().snooze_at)
 #define g_selected_alarm (active_alarm_service->state().selected_alarm)
 #define g_editor_page (active_alarm_service->state().editor_page)
 #define g_editor (active_alarm_service->state().editor)

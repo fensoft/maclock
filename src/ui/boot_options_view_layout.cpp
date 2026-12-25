@@ -811,10 +811,12 @@ void BootOptionsView::init(lv_obj_t *screen)
     lv_obj_align(clock_button, LV_ALIGN_TOP_LEFT, 8, 0);
 
     lv_obj_t *emulator_button =
-        create_action_button(start_page, tr("Emulator"),
+        create_action_button(start_page, tr("Emulator\nNo alarms"),
                              boot_start_emulator_event);
     boot_options_view.emulator_button_label =
         lv_obj_get_child(emulator_button, 0);
+    lv_obj_set_style_text_align(
+        boot_options_view.emulator_button_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_size(emulator_button, 122, 82);
     lv_obj_align(emulator_button, LV_ALIGN_TOP_RIGHT, -8, 0);
 

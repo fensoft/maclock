@@ -231,8 +231,6 @@ void MaclockApp::tick()
     if (mqtt_service.displayActive())
         full_brightness_until_ms_ = now + 2000;
 
-    syncUpdatePrompt(update_prompt_allowed);
-
     if (control_preview_pending_ &&
         static_cast<int32_t>(
             now - control_preview_due_ms_) >= 0)
@@ -255,29 +253,42 @@ void MaclockApp::tick()
             synchronized.second());
     }
 
-    if ((current_state_ == UI_STATE_NORMAL ||
-         current_state_ == UI_STATE_SET_DATETIME ||
-         current_state_ == UI_STATE_ALARM_EDITOR ||
-         current_state_ == UI_STATE_TIMER_EDITOR) &&
+    if (current_state_ != UI_STATE_EMULATOR &&
         (!last_alarm_check_ms_ || now - last_alarm_check_ms_ >= 250))
     {
         last_alarm_check_ms_ = now;
-        const int due_alarm = alarm_service.due(rtc_now());
-        if (due_alarm >= 0)
-        {
-            active_alarm_index_ = due_alarm;
-            current_state_ = UI_STATE_ALARM_RINGING;
-            state_start_ms_ = now;
-        }
+        alarm_service.poll(rtc_now());
     }
 
-    if (current_state_ != UI_STATE_ALARM_RINGING &&
-        current_state_ != UI_STATE_TIMER_FINISHED &&
-        timer_service.takeFinished())
+    // Let newly opened editors initialize once, then suspend rather than
+    // discard their drafts. Non-interruptible views defer presentation only.
+    const bool resuming_alert =
+        (last_state_ == UI_STATE_ALARM_RINGING || last_state_ == UI_STATE_TIMER_FINISHED) &&
+        current_state_ == alert_return_state_;
+    const bool in_editor = current_state_ == UI_STATE_SET_DATETIME ||
+                           current_state_ == UI_STATE_ALARM_EDITOR ||
+                           current_state_ == UI_STATE_TIMER_EDITOR;
+    const bool can_interrupt = requested_state_ == UiState::None &&
+        !network_transfer_depth_ && current_state_ != UI_STATE_ALARM_RINGING &&
+        current_state_ != UI_STATE_TIMER_FINISHED && current_state_ != UI_STATE_EMULATOR;
+    const bool can_present = can_interrupt &&
+        (current_state_ == UI_STATE_NORMAL ||
+         (in_editor && (current_state_ == last_state_ || resuming_alert)));
+    const int due_alarm = can_present ? alarm_service.takeDue() : -1;
+    // Keep countdowns audible in Configuration, but don't consume a pending
+    // expiry while an alarm is being presented or the decoder is suspended.
+    if (due_alarm >= 0 ||
+        (can_interrupt && (!in_editor || can_present) && timer_service.takeFinished()))
     {
-        current_state_ = UI_STATE_TIMER_FINISHED;
+        alert_return_state_ = in_editor ? current_state_ : UiState::Normal;
+        active_alarm_index_ = due_alarm;
+        control_preview_pending_ = false;
+        current_state_ = due_alarm >= 0 ? UI_STATE_ALARM_RINGING : UI_STATE_TIMER_FINISHED;
         state_start_ms_ = now;
     }
+    // A just-consumed update prompt must not navigate away from an alert
+    // on its first frame.
+    syncUpdatePrompt(update_prompt_allowed && current_state_ == UI_STATE_NORMAL);
 
     if (!last_night_check_ms_ || now - last_night_check_ms_ >= 1000)
     {
@@ -684,7 +695,7 @@ void MaclockApp::tick()
         break;
     }
     case UI_STATE_SET_DATETIME: // change date/time
-        if (current_state_ != last_state_)
+        if (current_state_ != last_state_ && !resuming_alert)
         {
             DateTime current = rtc_now();
             datetime_editor.enter(current);
@@ -702,7 +713,7 @@ void MaclockApp::tick()
         break;
     case UI_STATE_ALARM_EDITOR:
         if (current_state_ != last_state_)
-            alarm_view.enter(rtc_now());
+            alarm_view.enter(rtc_now(), resuming_alert);
         ui_shell.hideAll();
         lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(ui_shell.white_bar, LV_OBJ_FLAG_HIDDEN);
@@ -712,7 +723,8 @@ void MaclockApp::tick()
         lv_timer_handler();
         break;
     case UI_STATE_ALARM_RINGING:
-        if (current_state_ != last_state_)
+        // Consecutive slots may ring without an intervening clock frame.
+        if (due_alarm >= 0)
         {
             ui_shell.hideAll();
             lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);

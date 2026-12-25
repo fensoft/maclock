@@ -102,6 +102,14 @@ void load_preferences()
         if (input)
             preferences.emplace(std::move(key), std::move(value));
     }
+    // Older simulator profiles used a key that never fit ESP32 NVS.
+    // Prefer the new value if both exist, and upgrade on the next save.
+    auto old_seconds = preferences.extract("maclock/continuous_seconds");
+    if (old_seconds)
+    {
+        old_seconds.key() = "maclock/cont_seconds";
+        preferences.insert(std::move(old_seconds));
+    }
 }
 
 bool save_preferences()
@@ -179,7 +187,10 @@ size_t put_value(
     const char *key, PreferenceType type,
     const void *value, size_t length)
 {
-    if (read_only || (!value && length))
+    // Keep old simulator profiles readable, but reject writes the ESP32
+    // cannot persist (the 16-byte NVS key field includes its terminator).
+    if (read_only || !key || !*key || std::strlen(key) > 15 ||
+        (!value && length))
         return 0;
     std::lock_guard<std::mutex> lock(storage_mutex);
     load_preferences();
@@ -188,9 +199,15 @@ size_t put_value(
     entry.bytes.resize(length);
     if (length)
         std::memcpy(entry.bytes.data(), value, length);
-    preferences[preference_key(name_space, key)] =
-        std::move(entry);
-    return save_preferences() ? length : 0;
+    const auto full_key = preference_key(name_space, key);
+    auto previous = preferences.extract(full_key);
+    preferences.emplace(full_key, std::move(entry));
+    if (save_preferences())
+        return length;
+    preferences.erase(full_key);
+    if (previous)
+        preferences.insert(std::move(previous));
+    return 0;
 }
 
 template <typename T>
