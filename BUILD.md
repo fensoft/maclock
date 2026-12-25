@@ -290,6 +290,19 @@ pio run -e lolin_s3 -t buildfs
 
 Without the simulator variable, discovery skips live panel and framebuffer tests.
 
+The visual fixture injects one failed PSRAM allocation at a time into the
+clock view (three storage arrays and ten departure-board variant tables),
+then compares the recovered frame with the reference. The desktop HAL also
+tests capability filtering and retry. These tests do not model fragmentation.
+
+For **disposable profiles only**, setting `MACLOCK_TEST_FREE_BYTES=512` at
+simulator startup caps logical file growth to 512 bytes above the initial
+merged volume. A write crossing the limit returns a short count. Deleting a
+file releases space, and overwriting existing bytes is allowed. Unset the
+variable for normal operation. This models payload size, not flash blocks,
+wear or LittleFS metadata. Run the disk preservation and retry test with
+`python3 -B -m unittest discover -s tests -k virtual_flash -v`.
+
 For the longer restore-interruption matrix, keep the same simulator variable
 and run `python3 -B tests/restore_power_cuts.py --jobs 4`. Use `--trace-only`
 for a reference pass without interruptions. The script starts only disposable

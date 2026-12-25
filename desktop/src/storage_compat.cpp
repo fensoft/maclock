@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <charconv>
+#include <cstring>
 #include <cwctype>
 #include <filesystem>
 #include <fstream>
@@ -26,6 +28,10 @@ LittleFSFS LittleFS;
 namespace
 {
 std::mutex storage_mutex;
+// Only enabled by isolated fixtures. Count logical file bytes in the merged
+// volume, not host free space or LittleFS block/metadata overhead.
+std::optional<size_t> test_capacity;
+std::mutex quota_mutex;
 enum class PreferenceType : uint8_t
 {
     Raw,
@@ -763,6 +769,7 @@ struct fs::File::State
     bool readable = false;
     bool writable = false;
     bool fail_writes = false;
+    bool append = false;
     std::filesystem::path real_path;
     std::string virtual_name;
     std::fstream stream;
@@ -843,6 +850,22 @@ size_t fs::File::write(
         return 0;
     if (state_->fail_writes)
         return 0;
+    std::unique_lock<std::mutex> lock(quota_mutex, std::defer_lock);
+    if (test_capacity)
+    {
+        lock.lock();
+        const size_t used = LittleFS.usedBytes();
+        const size_t free = used < *test_capacity ? *test_capacity - used : 0;
+        const size_t length = this->size();
+        const size_t offset = state_->append ? length : position();
+        // Overwriting existing bytes costs no space. Seeking beyond EOF
+        // consumes the gap before any payload can be written.
+        if (offset > length && offset - length >= free) return 0;
+        const size_t writable = offset > length ? free - (offset - length)
+                                                : length - offset + free;
+        size = std::min(size, writable);
+        if (!size) return 0;
+    }
     state_->stream.write(
         reinterpret_cast<const char *>(buffer), size);
     state_->stream.flush();
@@ -900,13 +923,24 @@ size_t fs::File::size() const
 bool LittleFSFS::begin(bool)
 {
     std::filesystem::create_directories(overlay_root());
+    if (const char *limit = std::getenv("MACLOCK_TEST_FREE_BYTES"); limit && !test_capacity)
+    {
+        size_t bytes = 0;
+        const auto *end = limit + std::strlen(limit);
+        const auto result = std::from_chars(limit, end, bytes);
+        const size_t used = usedBytes();
+        if (result.ec != std::errc{} || result.ptr != end || used > totalBytes() ||
+            bytes > totalBytes() - used)
+            return false;
+        test_capacity = used + bytes;
+    }
     return std::filesystem::exists(source_root()) ||
            std::filesystem::exists(overlay_root());
 }
 
 size_t LittleFSFS::totalBytes() const
 {
-    return 0x9F0000U;
+    return test_capacity.value_or(0x9F0000U);
 }
 
 size_t LittleFSFS::usedBytes() const
@@ -987,6 +1021,7 @@ fs::File LittleFSFS::open(
         mode_text.find('r') != std::string::npos ||
         mode_text.find('+') != std::string::npos;
     state->writable = writing;
+    state->append = mode_text.find('a') != std::string::npos;
     if (writing)
     {
         // Consecutive revision images reuse the same staging path. Count

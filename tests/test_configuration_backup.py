@@ -739,6 +739,29 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(neighbor.read_bytes(), b"keep")
         self.assertFalse(list(self.live.glob(".maclock-upload-*")))
 
+    def test_virtual_flash_short_write_preserves_old_disk_and_allows_retry(self):
+        self.stop()
+        self.start({"MACLOCK_TEST_FREE_BYTES": "512"})
+        route = "minivmac/upload?slot=disk2"
+        before = self.export()
+        plan = self.restore(before, preview=True)
+        self.assertEqual(plan["available"], 512)
+        self.assertFalse(plan["fits"])
+        self.restore(before, 400)
+        self.assertEqual(self.export(), before)
+        result = self.upload_file(route, "too-big.dsk", bytes(1024), 400)
+        self.assertIn("Could not write upload", result["message"])
+        self.assertFalse(list(self.live.glob(".maclock-upload-*")))
+        self.assertEqual(self.export(), before)
+        self.upload_file(route, "fits.dsk", b"v" * 512)
+        self.assertEqual((self.live / "disk2.dsk").read_bytes(), b"v" * 512)
+        # Replacing the eight original bytes releases exactly that much space.
+        self.assertEqual(self.restore(before, preview=True)["available"], len(b"original"))
+        self.stop()
+        self.start({"MACLOCK_TEST_FREE_BYTES": "0"})
+        self.upload_file(route, "full.dsk", bytes(512), 400)
+        self.assertEqual((self.live / "disk2.dsk").read_bytes(), b"v" * 512)
+
     def test_competing_multipart_upload_during_provisioning(self):
         self.stop()
         before = self.archive
