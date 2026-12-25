@@ -1625,6 +1625,21 @@ hr {
   animation: tick 1.2s steps(4) infinite;
 }
 
+.save-status {
+  position: fixed;
+  z-index: 35;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border: 2px solid #000;
+  background: #fff;
+  box-shadow: 3px 3px 0 #000;
+}
+
 .classic-alert {
   position: fixed;
   z-index: 40;

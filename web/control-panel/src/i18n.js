@@ -29,6 +29,7 @@ const translations = [
     openApp: "Open {title}",
     closeWindow: "Close {title}",
     unsavedTitle: "Unsaved Changes",
+    retrySave: "Retry",
     unsavedMessage:
       "The changes in “{title}” have not been saved.",
     keepEditing: "Keep Editing",
@@ -266,6 +267,7 @@ const translations = [
     openApp: "Ouvrir {title}",
     closeWindow: "Fermer {title}",
     unsavedTitle: "Modifications non enregistrées",
+    retrySave: "Réessayer",
     unsavedMessage:
       "Les modifications de « {title} » n’ont pas été enregistrées.",
     keepEditing: "Continuer la modification",
@@ -496,6 +498,7 @@ const translations = [
     openApp: "Abrir {title}",
     closeWindow: "Cerrar {title}",
     unsavedTitle: "Cambios sin guardar",
+    retrySave: "Reintentar",
     unsavedMessage:
       "Los cambios de «{title}» no se han guardado.",
     keepEditing: "Seguir editando",
@@ -726,6 +729,7 @@ const translations = [
     openApp: "{title} öffnen",
     closeWindow: "{title} schließen",
     unsavedTitle: "Ungespeicherte Änderungen",
+    retrySave: "Erneut versuchen",
     unsavedMessage:
       "Die Änderungen in „{title}“ wurden nicht gespeichert.",
     keepEditing: "Weiter bearbeiten",
@@ -956,6 +960,7 @@ const translations = [
     openApp: "Apri {title}",
     closeWindow: "Chiudi {title}",
     unsavedTitle: "Modifiche non salvate",
+    retrySave: "Riprova",
     unsavedMessage:
       "Le modifiche in «{title}» non sono state salvate.",
     keepEditing: "Continua a modificare",
@@ -1359,9 +1364,10 @@ const backupTranslations = [
       "Create one ZIP archive that can rebuild this Maclock configuration.",
     backupIncludesSettings: "All alarms and persistent settings",
     backupIncludesSounds: "Every file in the downloaded sounds folder",
+    backupIncludesProjects: "Clock faces, loading screens and slideshow photos",
     backupIncludesFloppies: "All disk1.dsk–disk9.dsk floppy images",
     backupIncludesRom: "The installed vMac.ROM Macintosh ROM",
-    backupExcludesPassword: "The Wi-Fi password is excluded",
+    backupExcludesPassword: "Passwords are excluded",
     exportBackup: "Export",
     exportBackupHelp:
       "The ZIP is streamed directly to your browser without creating an archive on Maclock.",
@@ -1376,7 +1382,7 @@ const backupTranslations = [
     backupZipOnly: "Choose a Maclock ZIP backup",
     restoreConfirmTitle: "Replace this Maclock configuration?",
     restoreConfirmMessage:
-      "Restoring “{name}” replaces settings, downloaded sounds, floppy disks, and the Macintosh ROM.",
+      "Restoring “{name}” replaces settings and merges media files. Files with matching paths are overwritten. Other files are kept.",
     restoreConfirmNetwork:
       "If Wi-Fi settings change, this page may disconnect after the restore response.",
     restoringBackup: "Restoring…",
@@ -1392,9 +1398,10 @@ const backupTranslations = [
       "Créez une archive ZIP unique capable de reconstruire la configuration de ce Maclock.",
     backupIncludesSettings: "Toutes les alarmes et préférences persistantes",
     backupIncludesSounds: "Tous les fichiers du dossier des sons téléchargés",
+    backupIncludesProjects: "Cadrans, écrans de chargement et photos du diaporama",
     backupIncludesFloppies: "Toutes les disquettes disk1.dsk–disk9.dsk",
     backupIncludesRom: "La ROM Macintosh vMac.ROM installée",
-    backupExcludesPassword: "Le mot de passe Wi-Fi est exclu",
+    backupExcludesPassword: "Les mots de passe sont exclus",
     exportBackup: "Exporter",
     exportBackupHelp:
       "Le ZIP est envoyé directement au navigateur sans créer d’archive sur Maclock.",
@@ -1409,7 +1416,7 @@ const backupTranslations = [
     backupZipOnly: "Choisissez une sauvegarde ZIP Maclock",
     restoreConfirmTitle: "Remplacer la configuration de ce Maclock ?",
     restoreConfirmMessage:
-      "La restauration de « {name} » remplace les réglages, les sons téléchargés, les disquettes et la ROM Macintosh.",
+      "La restauration de « {name} » remplace les réglages et fusionne les fichiers multimédias. Les fichiers de même chemin sont remplacés. Les autres sont conservés.",
     restoreConfirmNetwork:
       "Si le Wi-Fi change, cette page peut se déconnecter après la réponse.",
     restoringBackup: "Restauration…",
@@ -1425,9 +1432,10 @@ const backupTranslations = [
       "Crea un único ZIP capaz de reconstruir la configuración de este Maclock.",
     backupIncludesSettings: "Todas las alarmas y preferencias persistentes",
     backupIncludesSounds: "Todos los archivos de sonidos descargados",
+    backupIncludesProjects: "Esferas, pantallas de carga y fotos de la presentación",
     backupIncludesFloppies: "Todos los disquetes disk1.dsk–disk9.dsk",
     backupIncludesRom: "La ROM Macintosh vMac.ROM instalada",
-    backupExcludesPassword: "Se excluye la contraseña Wi-Fi",
+    backupExcludesPassword: "Se excluyen las contraseñas",
     exportBackup: "Exportar",
     exportBackupHelp:
       "El ZIP se transmite al navegador sin crear un archivo en Maclock.",
@@ -1442,7 +1450,7 @@ const backupTranslations = [
     backupZipOnly: "Elige una copia ZIP de Maclock",
     restoreConfirmTitle: "¿Reemplazar la configuración de este Maclock?",
     restoreConfirmMessage:
-      "Restaurar «{name}» reemplaza ajustes, sonidos descargados, disquetes y la ROM Macintosh.",
+      "Restaurar «{name}» reemplaza los ajustes y combina los archivos multimedia. Se sobrescriben los archivos con la misma ruta y se conservan los demás.",
     restoreConfirmNetwork:
       "Si cambia el Wi-Fi, esta página puede desconectarse tras la respuesta.",
     restoringBackup: "Restaurando…",
@@ -1458,9 +1466,10 @@ const backupTranslations = [
       "Eine ZIP-Datei erstellen, die die Konfiguration dieses Maclock wiederherstellen kann.",
     backupIncludesSettings: "Alle Alarme und dauerhaften Einstellungen",
     backupIncludesSounds: "Alle Dateien im Ordner für geladene Töne",
+    backupIncludesProjects: "Zifferblätter, Ladebildschirme und Diashow-Fotos",
     backupIncludesFloppies: "Alle disk1.dsk–disk9.dsk-Disketten",
     backupIncludesRom: "Das installierte Macintosh-ROM vMac.ROM",
-    backupExcludesPassword: "Das WLAN-Passwort ist ausgeschlossen",
+    backupExcludesPassword: "Passwörter sind ausgeschlossen",
     exportBackup: "Exportieren",
     exportBackupHelp:
       "Das ZIP wird direkt zum Browser gestreamt, ohne ein Archiv auf Maclock anzulegen.",
@@ -1475,7 +1484,7 @@ const backupTranslations = [
     backupZipOnly: "Eine Maclock-ZIP-Sicherung auswählen",
     restoreConfirmTitle: "Diese Maclock-Konfiguration ersetzen?",
     restoreConfirmMessage:
-      "„{name}“ ersetzt Einstellungen, geladene Töne, Disketten und das Macintosh-ROM.",
+      "„{name}“ ersetzt die Einstellungen und führt die Mediendateien zusammen. Dateien mit demselben Pfad werden überschrieben. Andere Dateien bleiben erhalten.",
     restoreConfirmNetwork:
       "Bei geänderten WLAN-Daten kann diese Seite nach der Antwort getrennt werden.",
     restoringBackup: "Wiederherstellung…",
@@ -1491,9 +1500,10 @@ const backupTranslations = [
       "Crea un unico ZIP capace di ricostruire la configurazione di questo Maclock.",
     backupIncludesSettings: "Tutte le sveglie e le impostazioni persistenti",
     backupIncludesSounds: "Tutti i file nella cartella dei suoni scaricati",
+    backupIncludesProjects: "Quadranti, schermate di caricamento e foto della presentazione",
     backupIncludesFloppies: "Tutti i floppy disk1.dsk–disk9.dsk",
     backupIncludesRom: "La ROM Macintosh vMac.ROM installata",
-    backupExcludesPassword: "La password Wi-Fi è esclusa",
+    backupExcludesPassword: "Le password sono escluse",
     exportBackup: "Esporta",
     exportBackupHelp:
       "Lo ZIP viene trasmesso direttamente al browser senza creare un archivio su Maclock.",
@@ -1508,7 +1518,7 @@ const backupTranslations = [
     backupZipOnly: "Scegli un backup ZIP Maclock",
     restoreConfirmTitle: "Sostituire la configurazione di questo Maclock?",
     restoreConfirmMessage:
-      "Il ripristino di «{name}» sostituisce impostazioni, suoni scaricati, floppy e la ROM Macintosh.",
+      "Il ripristino di «{name}» sostituisce le impostazioni e unisce i file multimediali. I file con lo stesso percorso vengono sovrascritti. Gli altri vengono conservati.",
     restoreConfirmNetwork:
       "Se il Wi-Fi cambia, questa pagina può disconnettersi dopo la risposta.",
     restoringBackup: "Ripristino…",

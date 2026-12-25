@@ -1,0 +1,287 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { setImmediate as flush } from "node:timers/promises";
+import { createRenderer, nextTick } from "vue";
+import { parse, compileScript } from "vue/compiler-sfc";
+
+// Run the actual Vue setup scripts and HTTP client without a browser or device.
+registerHooks({
+  resolve(specifier, context, next) {
+    if (/^\.{1,2}\/[^.]+$/.test(specifier)) specifier += ".js";
+    return next(specifier, context);
+  },
+  load(url, context, next) {
+    if (url.endsWith(".vue")) {
+      const { descriptor } = parse(readFileSync(new URL(url), "utf8"), { filename: url });
+      return { shortCircuit: true, format: "module", source: descriptor.scriptSetup ? compileScript(descriptor, { id: url }).content : "export default {}" };
+    }
+    if (url.endsWith("/src/api.js")) {
+      return { shortCircuit: true, format: "module", source: "import.meta.env = { DEV: false };\n" + readFileSync(new URL(url), "utf8") };
+    }
+    return next(url, context);
+  },
+});
+
+const { default: App } = await import("../src/App.vue");
+const { default: Editor } = await import("../src/face_editor/FaceEditor.vue");
+const renderer = createRenderer({ createComment: () => ({}), insert() {}, remove() {}, parentNode() {}, nextSibling() {} });
+const json = (body) => Response.json(body);
+const alarm = { enabled: true, hour: 7, minute: 0, weekdays: 1, sound: "/alarm.mp3", volume: 4, oneTime: false, gradualVolume: false, sunrise: true, label: "" };
+const state = {
+  appearance: { brightness: 5, language: 0, continuousSeconds: true, showSeconds: false },
+  night: { enabled: false, start: 22, end: 7, screenOff: false, offHour: 0 },
+  alarms: [alarm, { ...alarm, hour: 8 }], timer: {}, screensaver: {}, mqtt: {},
+};
+
+async function mount(t, component, handle = () => {}) {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  globalThis.window = Object.assign(new EventTarget(), {
+    location: { hash: "" }, setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {},
+    prompt: () => "my_copy", innerHeight: 900, innerWidth: 1200,
+  });
+  globalThis.document = { documentElement: {} };
+  globalThis.history = { replaceState() {} };
+  globalThis.localStorage = { getItem() {}, setItem() {} };
+  globalThis.ResizeObserver = class { disconnect() {} };
+  globalThis.fetch = async (path, options) => await handle(path, options) ??
+    json(path === "/api/state" ? state : options?.method === "POST" ? { ok: true } : {});
+  const app = renderer.createApp({ ...component, render: () => null }, component === Editor ? { mode: "loading" } : {});
+  const vm = app.mount({});
+  t.after(() => app.unmount());
+  await flush();
+  return vm.$.setupState;
+}
+
+test("duplicating the same reactive layer twice keeps unique IDs, nested edits and local image mappings", async (t) => {
+  const editor = await mount(t, Editor);
+  const image = {};
+  editor.project.objects = [
+    { type: "text", id: "title", x: 1, y: 2, template: "{tr.hello}", random: ["{tr.hi}"], editor: { locked: true } },
+    { type: "image", id: "icon", x: 0, y: 0, template: "icon.png" },
+  ];
+  editor.selected = 0;
+  editor.duplicateObject();
+  editor.selected = 0;
+  editor.duplicateObject();
+  editor.object.random[0] = "changed";
+  editor.object.editor.locked = false;
+  assert.equal(editor.project.objects[0].editor.locked, true);
+  editor.selected = 3;
+  editor.images.set("icon", image);
+  editor.imageUrls.set("icon", "data:image/png;base64,abc");
+  editor.localImageTemplates.set("icon", "icon.png");
+  editor.duplicateObject();
+  assert.equal(editor.images.get(editor.object.id), image);
+  assert.equal(editor.imageUrls.get(editor.object.id), "data:image/png;base64,abc");
+  assert.equal(editor.localImageTemplates.get(editor.object.id), "icon.png");
+  const saved = JSON.parse(editor.projectJson());
+  assert.equal(new Set(saved.objects.map(item => item.id)).size, 5);
+  assert.deepEqual(saved.objects.slice(0, 3).map(item => item.random), [["{tr.hi}"], ["changed"], ["{tr.hi}"]]);
+  assert.equal(saved.objects[4].template, "icon.png");
+});
+
+test("loading duplicate only publishes editable JSON after every asset succeeds", async (t) => {
+  const requests = [];
+  let fail = true;
+  let saved;
+  const editor = await mount(t, Editor, (path, options) => {
+    if (path.startsWith("/api/loading/assets?")) return json({ assets: ["boot.png"] });
+    if (path.startsWith("/api/loading/asset?")) return new Response("png");
+    if (path.startsWith("/api/loading/asset/upload?")) {
+      requests.push("asset");
+      if (fail === "truncated") return new Response('{"ok":');
+      return json({ ok: !fail });
+    }
+    if (path === "/api/loading/project") {
+      requests.push("json");
+      saved = JSON.parse(options.body.get("json"));
+      return json({ ok: true });
+    }
+    if (path === "/api/loading/list") return json({ screens: saved ? ["my_copy"] : [] });
+    if (path.startsWith("/api/loading/project?")) return json(saved);
+  });
+  editor.selectedFace = "original";
+  const original = editor.project;
+  original.protected = true;
+  original.translations = { hello: { fr: "Bonjour" } };
+  original.objects = [{ id: "boot", type: "image", template: "boot.png", x: 1, y: 2, width: 3, height: 4, ratio: 0.75 }];
+  await editor.duplicateLoadingProject();
+  assert.deepEqual(requests, ["asset"]);
+  assert.equal(editor.selectedFace, "original");
+  fail = "truncated";
+  await editor.duplicateLoadingProject();
+  assert.deepEqual(requests, ["asset", "asset"]);
+  assert.equal(editor.selectedFace, "original");
+  fail = false;
+  await editor.duplicateLoadingProject();
+  assert.deepEqual(requests, ["asset", "asset", "asset", "json"]);
+  assert.equal(saved.protected, false);
+  assert.equal(saved.objects[0].ratio, undefined);
+  assert.equal(editor.selectedFace, "my_copy");
+  assert.equal(editor.project.protected, false);
+  editor.project.translations.hello.fr = "Salut";
+  assert.equal(original.translations.hello.fr, "Bonjour");
+  assert.equal(original.protected, true);
+});
+
+async function advance(t, ms = 500) {
+  await nextTick();
+  t.mock.timers.tick(ms);
+  await flush();
+}
+
+test("switching and closing panels during debounce keeps both saves and warns only while dirty", async (t) => {
+  const posts = [];
+  const app = await mount(t, App, (path, options) => {
+    if (options?.method === "POST") posts.push([path, Object.fromEntries(options.body)]);
+  });
+  app.openApp("appearance");
+  app.panelState.appearance.brightness = 11;
+  await advance(t, 100);
+  app.openApp("night");
+  app.panelState.night.enabled = true;
+  await advance(t, 100);
+  app.closeActiveApp();
+  const leaving = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  assert.equal(leaving(), false);
+  await advance(t);
+  assert.deepEqual(posts.map(([path]) => path), ["/api/appearance", "/api/night"]);
+  assert.equal(posts[0][1].brightness, "11");
+  assert.equal(posts[1][1].enabled, "1");
+  assert.equal(leaving(), true);
+});
+
+test("two alarm edits post one frozen batch with one refresh even if the device returns old values", async (t) => {
+  let reads = 0;
+  const posts = [];
+  const app = await mount(t, App, (path, options) => {
+    if (path === "/api/state") reads++;
+    if (path === "/api/alarm") posts.push([options.body.get("index"), options.body.get("hour")]);
+  });
+  app.openApp("alarms");
+  await nextTick();
+  app.panelState.alarms[0].hour = 10;
+  app.panelState.alarms[1].hour = 11;
+  await advance(t);
+  assert.deepEqual(posts, [["0", "10"], ["1", "11"]]);
+  assert.equal(reads, 2);
+  assert.deepEqual(app.panelState.alarms.map(item => item.hour), [10, 11]);
+});
+
+test("a slow save cannot overwrite a newer revision; a disconnected edit remains retryable after reopen", async (t) => {
+  const slow = Promise.withResolvers();
+  const posts = [];
+  const app = await mount(t, App, (path, options) => {
+    if (path !== "/api/appearance") return;
+    posts.push(options.body.get("brightness"));
+    if (posts.length === 1) return slow.promise;
+    if (posts.length === 2) throw new Error("offline");
+  });
+  app.openApp("appearance");
+  app.panelState.appearance.brightness = 11;
+  await advance(t);
+  app.panelState.appearance.brightness = 5;
+  await advance(t);
+  assert.deepEqual(posts, ["11"]);
+  slow.resolve(json({ ok: true }));
+  await flush();
+  await advance(t);
+  assert.deepEqual(posts, ["11", "5"]);
+  app.closeActiveApp();
+  await nextTick();
+  app.openApp("appearance");
+  await nextTick();
+  assert.equal(app.panelState.appearance.brightness, 5);
+  assert.equal(app.saveFailed, true);
+  app.retrySaves();
+  await advance(t);
+  assert.deepEqual(posts, ["11", "5", "5"]);
+  assert.equal(app.unsaved, false);
+});
+
+test("late state and status responses cannot undo saved settings or replace a newer alarm summary", async (t) => {
+  const reading = Promise.withResolvers();
+  const polling = Promise.withResolvers();
+  let reads = 0;
+  const app = await mount(t, App, path => {
+    if (path === "/api/state" && ++reads === 2) return reading.promise;
+    if (path === "/api/status") return polling.promise;
+  });
+  const reload = app.loadState({ quiet: true });
+  const poll = app.pollStatus();
+  app.openApp("appearance");
+  app.panelState.appearance.brightness = 11;
+  await advance(t);
+  app.panelState.upcomingAlarm = { label: "New" };
+  reading.resolve(json(state));
+  polling.resolve(json({ timer: {}, screensaver: {}, upcomingAlarm: { label: "Old" } }));
+  await Promise.all([reload, poll]);
+  assert.equal(app.panelState.appearance.brightness, 11);
+  assert.equal(app.panelState.upcomingAlarm.label, "New");
+});
+
+test("a partial alarm batch keeps only the failed revision dirty across a refresh and retry", async (t) => {
+  const posts = [];
+  const app = await mount(t, App, (path, options) => {
+    if (path !== "/api/alarm") return;
+    posts.push(options.body.get("label"));
+    return json({ ok: posts.length !== 2 });
+  });
+  app.openApp("alarms");
+  app.panelState.alarms[0].label = "Early";
+  app.panelState.alarms[1].label = "Late";
+  await advance(t);
+  await app.loadState({ quiet: true });
+  assert.equal(app.saveFailed, true);
+  assert.equal(app.panelState.alarms[1].label, "Late");
+  app.retrySaves();
+  await advance(t);
+  assert.deepEqual(posts, ["Early", "Late", "Late"]);
+  assert.equal(app.unsaved, false);
+});
+
+test("loading duplicate never writes to the original or another saved project", async (t) => {
+  const posts = [];
+  const editor = await mount(t, Editor, (path, options) => {
+    if (options?.method === "POST") posts.push(path);
+    if (path === "/api/loading/list") return json({ screens: ["original", "other"] });
+    if (path.startsWith("/api/loading/project?")) return json({ objects: [] });
+    if (path.startsWith("/api/loading/assets?")) return json({ assets: [] });
+  });
+  editor.selectedFace = "original";
+  Object.assign(editor.project, { format: "maclock-loading-screen", width: 304, height: 224, version: 1 });
+  for (const name of ["Original", "other"]) {
+    window.prompt = () => name;
+    await editor.duplicateLoadingProject();
+    assert.equal(editor.selectedFace, "original");
+  }
+  assert.deepEqual(posts, []);
+});
+
+test("a truncated success response is not a save acknowledgement", async (t) => {
+  const app = await mount(t, App, path => {
+    if (path === "/api/night") return new Response('{"ok":');
+  });
+  app.openApp("night");
+  app.panelState.night.enabled = true;
+  await advance(t);
+  assert.equal(app.unsaved, true);
+  assert.equal(app.saveFailed, true);
+});
+
+test("backup cannot race a pending autosave from another app", async (t) => {
+  const transfers = [];
+  const app = await mount(t, App, path => {
+    if (path.startsWith("/api/configuration/")) transfers.push(path);
+  });
+  app.openApp("night");
+  app.panelState.night.enabled = true;
+  app.openApp("backup");
+  assert.equal(app.unsaved, true);
+  await app.downloadConfigurationBackup();
+  app.chooseConfigurationBackup({ target: { files: [{ name: "backup.zip" }] } });
+  assert.equal(app.restoreConfirmation, false);
+  assert.deepEqual(transfers, []);
+});

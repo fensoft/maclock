@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "test": "node --test",
     "dev": "vite",
     "i18n:check": "node scripts/check-i18n.mjs",
     "build": "npm run i18n:check && vite build && node scripts/html-to-header.mjs",

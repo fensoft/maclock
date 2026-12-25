@@ -31,6 +31,7 @@ import {
   uploadScreensaverPhoto,
   screensaverPhotoUrl,
 } from "./api";
+import { useAutosave } from "./useAutosave";
 import MacButton from "./components/MacButton.vue";
 import MacWindow from "./components/MacWindow.vue";
 import ControlPanelMenuBar from "./components/ControlPanelMenuBar.vue";
@@ -85,7 +86,6 @@ const notice = ref(null);
 const timerRemaining = ref(0);
 const selectedApp = ref(null);
 const activeApp = ref(null);
-const activeAppBaseline = ref(null);
 const launcherRef = ref(null);
 const activeWindowRef = ref(null);
 const soundFileInput = ref(null);
@@ -113,7 +113,8 @@ const colonBlinkEnabled = computed({
 });
 let statusPoll = 0;
 let noticeTimeout = 0;
-let autoSaveTimeout = 0;
+let stateRevision = 0;
+let statusRevision = 0;
 let myInstantsAudio = null;
 
 const sounds = computed(() => panelState.value?.sounds || []);
@@ -221,10 +222,6 @@ const upcomingAlarmText = computed(() => {
   return `${t("nextAlarm")}: ${label} — ${schedule}, ${time}`;
 });
 
-function cloneValue(value) {
-  return JSON.parse(JSON.stringify(value));
-}
-
 function copyFields(source, fields) {
   return fields.reduce((result, field) => {
     result[field] = source[field];
@@ -313,12 +310,6 @@ function editableSnapshot(appId) {
   }
 }
 
-function captureActiveAppBaseline() {
-  activeAppBaseline.value = activeApp.value
-    ? cloneValue(editableSnapshot(activeApp.value))
-    : null;
-}
-
 function appUrlId(appId) {
   return String(appId || "").replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();
 }
@@ -357,7 +348,6 @@ function commitAppTransition({
   activeApp.value = target;
   selectedApp.value = selection;
   updateAppUrl(target);
-  captureActiveAppBaseline();
   if (target) {
     focusActiveWindow();
   } else if (focusHome) {
@@ -366,7 +356,7 @@ function commitAppTransition({
 }
 
 function requestAppTransition(transition) {
-  if (busy.value) return;
+  if (busy.value && busy.value !== "autosave") return;
   if (transition.target === activeApp.value) {
     selectedApp.value = transition.selection;
     if (transition.target) {
@@ -432,7 +422,7 @@ function handleGlobalPointerDown(event) {
   }
   if (!(event.target instanceof Element)) return;
   if (event.target.closest(".active-window-slot > .mac-window")) return;
-  if (event.target.closest(".menu-bar")) return;
+  if (event.target.closest(".menu-bar, .save-status")) return;
   closeActiveApp();
 }
 
@@ -447,7 +437,12 @@ function showNotice(message, kind = "success") {
 async function loadState({ quiet = false } = {}) {
   if (!quiet) loading.value = true;
   try {
-    panelState.value = await fetchState();
+    const revision = ++stateRevision;
+    const state = await fetchState();
+    if (revision !== stateRevision) return;
+    ++statusRevision;
+    protectDrafts(state);
+    panelState.value = state;
     const miniVmac = await fetchMiniVmacFiles();
     miniVmacFiles.value = miniVmac.files || [];
     const photos = await fetchScreensaverPhotos();
@@ -457,7 +452,6 @@ async function loadState({ quiet = false } = {}) {
       panelState.value.mqtt.clearPassword = false;
     }
     timerRemaining.value = panelState.value.timer.remaining || 0;
-    captureActiveAppBaseline();
   } catch (error) {
     showNotice(t("contactError"), "error");
   } finally {
@@ -570,21 +564,6 @@ async function runAction(
   }
 }
 
-function saveAppearance() {
-  const appearance = panelState.value.appearance;
-  runAction(
-    "appearance",
-    "/api/appearance",
-    {
-      ...appearance,
-      continuousSeconds: appearance.continuousSeconds ? 1 : 0,
-      showSeconds: appearance.showSeconds ? 1 : 0,
-    },
-    t("appearanceSaved"),
-  );
-}
-
-
 async function loadFaceOptions() {
   try {
     const faces = (await fetchClockFaces()).faces || [];
@@ -607,22 +586,6 @@ async function loadLoadingScreenOptions() {
   } catch {
     loadingScreenOptions.value = [];
   }
-}
-
-function saveLocation() {
-  const location = panelState.value.location;
-  location.country = String(location.country || "")
-    .trim()
-    .toUpperCase();
-  runAction(
-    "location",
-    "/api/location",
-    {
-      city: location.city,
-      country: location.country,
-    },
-    t("locationSaved"),
-  );
 }
 
 function saveMqtt() {
@@ -669,28 +632,6 @@ function toggleAlarmWeekday(alarm, index) {
   alarm.weekdays ^= 1 << index;
 }
 
-function saveAlarm(index) {
-  const alarm = panelState.value.alarms[index];
-  return runAction(
-    `alarm-${index}`,
-    "/api/alarm",
-    {
-      index,
-      enabled: alarm.enabled ? 1 : 0,
-      hour: alarm.hour,
-      minute: alarm.minute,
-      weekdays: alarm.weekdays,
-      sound: alarm.sound,
-      volume: alarm.volume,
-      oneTime: alarm.oneTime ? 1 : 0,
-      gradualVolume: alarm.gradualVolume ? 1 : 0,
-      sunrise: alarm.sunrise ? 1 : 0,
-      label: alarm.label || "",
-    },
-    t("alarmSaved", { number: index + 1 }),
-  );
-}
-
 function timerAction(action) {
   const timer = panelState.value.timer;
   runAction(
@@ -706,122 +647,37 @@ function timerAction(action) {
   );
 }
 
-function saveNightMode() {
-  const night = panelState.value.night;
-  runAction(
-    "night",
-    "/api/night",
-    {
-      enabled: night.enabled ? 1 : 0,
-      start: night.start,
-      end: night.end,
-      screenOff: night.screenOff ? 1 : 0,
-      offHour: night.offHour,
-    },
-    t("nightSaved"),
-  );
-}
-
-function saveChime() {
-  const chime = panelState.value.chime;
-  runAction(
-    "chime",
-    "/api/chime",
-    {
-      mode: chime.mode,
-      sound: chime.sound,
-      volume: chime.volume,
-      quiet: chime.quiet ? 1 : 0,
-      quietStart: chime.quietStart,
-      quietEnd: chime.quietEnd,
-    },
-    t("chimeSaved"),
-  );
-}
-
-function saveSystemSounds() {
-  const system = panelState.value.systemSounds;
-  runAction(
-    "sounds",
-    "/api/sounds",
-    system,
-    t("soundsSaved"),
-  );
-}
-
-async function autoSaveApp(appId, baseline) {
-  if (!appId || !panelState.value) return;
-  if (busy.value) {
-    scheduleAutoSave(appId, baseline);
-    return;
-  }
-  const snapshot = editableSnapshot(appId);
-  if (
-    !snapshot ||
-    JSON.stringify(snapshot) === JSON.stringify(baseline)
-  ) {
-    return;
-  }
-  switch (appId) {
-    case "appearance":
-      saveAppearance();
-      break;
-    case "location":
-      saveLocation();
-      break;
-    case "screensaver":
-      screensaverAction("save");
-      break;
-    case "timer":
-      timerAction("save");
-      break;
-    case "alarms":
-      for (const [index, alarm] of panelState.value.alarms.entries()) {
-        if (
-          JSON.stringify(alarm) !==
-          JSON.stringify(baseline?.[index])
-        ) {
-          await saveAlarm(index);
+const { unsaved, saveFailed, retrySaves, protectDrafts } = useAutosave({
+  activeApp, panelState, editableSnapshot, busy,
+  onError: () => showNotice(t("saveError"), "error"),
+  async onSaved(section, batch) {
+    ++stateRevision;
+    ++statusRevision;
+    // The device acknowledges individual posts. Refresh only derived data,
+    // never replace an editable form with a potentially older state response.
+    if (["alarms", "location", "sounds", "chime", "timer"].includes(section)) {
+      try {
+        const state = await fetchState();
+        if (state.upcomingAlarm) panelState.value.upcomingAlarm = state.upcomingAlarm;
+        if (state.sounds) panelState.value.sounds = state.sounds;
+        if (section === "location" && state.location) {
+          const { resolved, timezone } = state.location;
+          Object.assign(panelState.value.location, { resolved, timezone });
         }
+      } catch {
+        // An unavailable refresh does not undo a successful device write.
       }
-      break;
-    case "night":
-      saveNightMode();
-      break;
-    case "chime":
-      saveChime();
-      break;
-    case "sounds":
-      saveSystemSounds();
-      break;
-  }
-}
-
-function scheduleAutoSave(
-  appId = activeApp.value,
-  baseline = cloneValue(activeAppBaseline.value),
-) {
-  window.clearTimeout(autoSaveTimeout);
-  autoSaveTimeout = window.setTimeout(
-    () => autoSaveApp(appId, baseline),
-    500,
-  );
-}
-
-watch(
-  () => (activeApp.value ? editableSnapshot(activeApp.value) : null),
-  (snapshot) => {
-    if (
-      !snapshot ||
-      !activeAppBaseline.value ||
-      JSON.stringify(snapshot) === JSON.stringify(activeAppBaseline.value)
-    ) {
-      return;
     }
-    scheduleAutoSave();
+    if (unsaved.value) return;
+    const messages = {
+      appearance: t("appearanceSaved"), location: t("locationSaved"),
+      screensaver: t("screensaverSaved"), timer: t("timerSaved"),
+      alarms: t("alarmSaved", { number: batch.map(entry => entry.values.index + 1).join(", ") }),
+      night: t("nightSaved"), chime: t("chimeSaved"), sounds: t("soundsSaved"),
+    };
+    showNotice(messages[section]);
   },
-  { deep: true },
-);
+});
 
 function previewSound(sound, volume, levelScale = false) {
   const previewVolume = levelScale
@@ -843,11 +699,8 @@ function formatSoundSize(bytes) {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-async function refreshSoundLibrary(successMessage, draft) {
+async function refreshSoundLibrary(successMessage) {
   await loadState({ quiet: true });
-  if (draft && panelState.value?.systemSounds) {
-    Object.assign(panelState.value.systemSounds, draft);
-  }
   showNotice(successMessage);
 }
 
@@ -861,11 +714,10 @@ async function addSoundFile(file) {
     showNotice(t("mp3TooLarge"), "error");
     return;
   }
-  const draft = cloneValue(panelState.value.systemSounds);
   busy.value = "sound-upload";
   try {
     await uploadSound(file);
-    await refreshSoundLibrary(t("soundUploaded"), draft);
+    await refreshSoundLibrary(t("soundUploaded"));
   } catch {
     showNotice(t("soundOperationError"), "error");
   } finally {
@@ -887,12 +739,11 @@ function dropSoundFile(event) {
 async function importSound() {
   const url = soundImportUrl.value.trim();
   if (!url || busy.value) return;
-  const draft = cloneValue(panelState.value.systemSounds);
   busy.value = "sound-import";
   try {
     await importSoundUrl(url);
     soundImportUrl.value = "";
-    await refreshSoundLibrary(t("soundImported"), draft);
+    await refreshSoundLibrary(t("soundImported"));
   } catch {
     showNotice(t("soundOperationError"), "error");
   } finally {
@@ -944,11 +795,10 @@ async function searchMyInstants() {
 
 async function importMyInstantsResult(result) {
   if (!result || busy.value) return;
-  const draft = cloneValue(panelState.value.systemSounds);
   busy.value = `myinstants-import-${result.mp3Url}`;
   try {
     await importSoundUrl(result.mp3Url, result.name);
-    await refreshSoundLibrary(t("soundImported"), draft);
+    await refreshSoundLibrary(t("soundImported"));
   } catch {
     showNotice(t("soundOperationError"), "error");
   } finally {
@@ -980,7 +830,9 @@ async function confirmSoundDeletion() {
 async function pollStatus() {
   if (!panelState.value) return;
   try {
+    const revision = ++statusRevision;
     const status = await fetchStatus();
+    if (revision !== statusRevision) return;
     panelState.value.timer.active = status.timer.active;
     panelState.value.timer.remaining = status.timer.remaining;
     timerRemaining.value = status.timer.remaining || 0;
@@ -1076,7 +928,7 @@ async function rebootForUpdate() {
 }
 
 async function downloadConfigurationBackup() {
-  if (busy.value) return;
+  if (busy.value || unsaved.value) return;
   busy.value = "configuration-export";
   try {
     const blob = await exportConfiguration();
@@ -1115,7 +967,7 @@ async function downloadConfigurationBackup() {
 
 function chooseConfigurationBackup(event) {
   const file = event.target.files?.[0];
-  if (!file || busy.value) return;
+  if (!file || busy.value || unsaved.value) return;
   if (!/\.zip$/i.test(file.name || "")) {
     showNotice(t("backupZipOnly"), "error");
     event.target.value = "";
@@ -1135,7 +987,7 @@ function cancelConfigurationRestore() {
 
 async function confirmConfigurationRestore() {
   const file = pendingBackupFile.value;
-  if (!file || busy.value) return;
+  if (!file || busy.value || unsaved.value) return;
   busy.value = "configuration-import";
   try {
     const result = await restoreConfiguration(file);
@@ -1195,7 +1047,6 @@ onBeforeUnmount(() => {
   stopMyInstantsPreview();
   window.clearInterval(statusPoll);
   window.clearTimeout(noticeTimeout);
-  window.clearTimeout(autoSaveTimeout);
   window.removeEventListener("keydown", handleGlobalKeydown);
   window.removeEventListener("pointerdown", handleGlobalPointerDown, true);
   window.removeEventListener("hashchange", handleHashChange);
@@ -1205,6 +1056,11 @@ onBeforeUnmount(() => {
 <template>
   <div class="desktop">
     <ControlPanelMenuBar :active-app="activeApp" :t="t" @home="closeActiveApp(true)" @open="openApp" />
+
+    <div v-if="unsaved" class="save-status" role="status">
+      {{ t("unsavedTitle") }}
+      <MacButton v-if="saveFailed" :disabled="!!busy" @click="retrySaves">{{ t("retrySave") }}</MacButton>
+    </div>
 
     <main>
       <div v-if="loading" class="startup-screen" role="status">
@@ -2110,6 +1966,7 @@ onBeforeUnmount(() => {
                 <ul class="backup-contents">
                   <li>{{ t("backupIncludesSettings") }}</li>
                   <li>{{ t("backupIncludesSounds") }}</li>
+                  <li>{{ t("backupIncludesProjects") }}</li>
                   <li>{{ t("backupIncludesFloppies") }}</li>
                   <li>{{ t("backupIncludesRom") }}</li>
                   <li>{{ t("backupExcludesPassword") }}</li>
@@ -2121,7 +1978,7 @@ onBeforeUnmount(() => {
                 <p class="help-text">{{ t("exportBackupHelp") }}</p>
                 <MacButton
                   default-action
-                  :disabled="!!busy"
+                  :disabled="!!busy || unsaved"
                   @click="downloadConfigurationBackup"
                 >
                   {{
@@ -2137,7 +1994,7 @@ onBeforeUnmount(() => {
                 <p class="help-text">{{ t("restoreBackupHelp") }}</p>
                 <MacButton
                   secondary
-                  :disabled="!!busy"
+                  :disabled="!!busy || unsaved"
                   @click="backupFileInput?.click()"
                 >
                   {{ t("chooseBackup") }}

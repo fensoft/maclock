@@ -108,7 +108,26 @@ function addSelectedObject() {
   else makeObject(newObjectType.value);
 }
 function removeObject() { if (object.value) { project.value.objects.splice(selected.value, 1); selected.value = Math.min(selected.value, project.value.objects.length - 1); render(); } }
-function duplicateObject() { if (!object.value) return; const copy = structuredClone(object.value); copy.id += "_copy"; copy.x += 6; copy.y += 6; project.value.objects.splice(selected.value + 1, 0, copy); selected.value++; render(); }
+function duplicateObject() {
+  const original = object.value;
+  if (!original) return;
+  // Only JSON layer data is editable. Decoded images live outside Vue's proxies.
+  const copy = JSON.parse(JSON.stringify(original));
+  const ids = new Set(project.value.objects.map(item => item.id));
+  const base = `${original.id || original.type}_copy`;
+  copy.id = base;
+  for (let n = 2; ids.has(copy.id); ++n) copy.id = `${base}_${n}`;
+  copy.x = Number(copy.x || 0) + 6;
+  copy.y = Number(copy.y || 0) + 6;
+  if (copy.type === "image") {
+    for (const cache of [images, imageUrls, localImageTemplates]) {
+      if (cache.has(original.id)) cache.set(copy.id, cache.get(original.id));
+    }
+  }
+  project.value.objects.splice(selected.value + 1, 0, copy);
+  selected.value++;
+  render();
+}
 function moveObject(direction) { if (!object.value) return; const next = selected.value + direction; if (next < 0 || next >= project.value.objects.length) return; const [item] = project.value.objects.splice(selected.value, 1); project.value.objects.splice(next, 0, item); selected.value = next; render(); }
 function toggleObjectFlag(key) { if (!object.value) return; object.value.editor ||= {}; object.value.editor[key] = !object.value.editor[key]; render(); }
 function translation(key) { const entry = project.value.translations?.[key]; return entry?.[previewLanguage.value] ?? entry?.en ?? Object.values(entry || {}).find(Boolean) ?? `{tr.${key}}`; }
@@ -305,11 +324,22 @@ function newProject() {
   status.value = t("faceEditorNewProject", { project: projectLabel.value });
   render();
 }
+async function imagePng(image) {
+  const out = document.createElement("canvas");
+  out.width = image.naturalWidth;
+  out.height = image.naturalHeight;
+  out.getContext("2d").drawImage(image, 0, 0);
+  const blob = await new Promise(resolve => out.toBlob(resolve, "image/png"));
+  if (!blob?.size) throw new Error();
+  return blob;
+}
 async function saveToMaclock(name) {
   const face = safeFaceName(typeof name === "string" ? name : (selectedFace.value || project.value.name));
   try {
     for (const item of project.value.objects.filter((entry) => entry.type === "image")) {
-      const image = images.get(item.id); if (!image) continue; const out = document.createElement("canvas"); out.width = image.naturalWidth; out.height = image.naturalHeight; out.getContext("2d").drawImage(image, 0, 0); const blob = await new Promise((resolve) => out.toBlob(resolve, "image/png")); await uploadAsset(face, item.assetName || `${item.id}.png`, blob);
+      const image = images.get(item.id);
+      if (!image) continue;
+      await uploadAsset(face, item.assetName || item.template || `${item.id}.png`, await imagePng(image));
     }
     localImageTemplates.clear(); await saveProject(face, projectJson()); await refreshSavedFaces(); selectedFace.value = face; localStorage.setItem(lastProjectKey.value, face); if (isLoading.value) emit("project-changed"); status.value = t("faceEditorSaved", { path: `/${isLoading.value ? "loading" : "clockface"}/${face}/${projectFilename.value}` }); render();
   } catch { status.value = t("faceEditorSaveFailed", { project: projectLabel.value }); }
@@ -344,14 +374,51 @@ async function duplicateLoadingProject() {
   const next = window.prompt(t("faceEditorDuplicateLoadingScreen"), `${selectedFace.value}_copy`);
   if (!next) return;
   const name = safeFaceName(next);
+  const source = selectedFace.value;
   try {
-    const copy = structuredClone(project.value); copy.name = `${project.value.name} Copy`; copy.protected = false;
-    await saveLoadingScreen(name, JSON.stringify(copy));
-    for (const asset of (await listLoadingScreenAssets(selectedFace.value)).assets || []) {
-      const response = await fetch(loadingScreenAssetUrl(selectedFace.value, asset));
-      await uploadLoadingScreenAsset(name, asset, await response.blob());
+    const copy = JSON.parse(projectJson());
+    if (copy.format !== projectFormat.value || copy.version !== 1 || copy.width !== W || copy.height !== H ||
+        name === source || name.length > 48 || !next.trim()) throw new Error();
+    copy.name = `${copy.name} Copy`;
+    copy.protected = false;
+    const local = new Map();
+    for (const item of copy.objects) {
+      if (item.type === "image" && localImageTemplates.get(item.id) === item.template)
+        local.set(item.template, images.get(item.id));
     }
-    selectedFace.value = name; await refreshSavedFaces(); emit("project-changed"); status.value = t("faceEditorLoadingDuplicated");
+    const { screens } = await fetchLoadingScreens();
+    if (!Array.isArray(screens) || screens.includes(name)) throw new Error();
+    const { assets } = await listLoadingScreenAssets(source);
+    for (const item of copy.objects) {
+      if (item.type !== "image" || local.has(item.template)) continue;
+      const found = item.id === "module"
+        ? assets.some(asset => /^plugin_0x[\da-f]+\.png$/i.test(asset))
+        : assets.includes(item.template);
+      if (!found) throw new Error();
+    }
+    // A project is visible only once its JSON exists. Publish it last.
+    async function copyAsset(asset, blob) {
+      if (!blob.size) throw new Error();
+      const result = await uploadLoadingScreenAsset(name, asset, blob);
+      if (result.ok !== true) throw new Error();
+    }
+    for (const asset of assets) {
+      if (local.has(asset)) continue;
+      const response = await fetch(loadingScreenAssetUrl(source, asset));
+      if (!response.ok) throw new Error();
+      await copyAsset(asset, await response.blob());
+    }
+    for (const [asset, image] of local)
+      await copyAsset(asset, await imagePng(image));
+    const saved = await saveLoadingScreen(name, JSON.stringify(copy));
+    if (saved.ok !== true) throw new Error();
+    project.value = copy;
+    selectedFace.value = name;
+    localImageTemplates.clear();
+    localStorage.setItem(lastProjectKey.value, name);
+    await refreshSavedFaces();
+    emit("project-changed");
+    status.value = t("faceEditorLoadingDuplicated");
   } catch { status.value = t("faceEditorLoadingDuplicateFailed"); }
 }
 async function previewProject() {
