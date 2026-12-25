@@ -7,7 +7,7 @@ static bool load_stock(Preferences &prefs, StockInventory &stock)
         // A lost receipt is not a legacy installation. In that case adopt
         // identical bytes and repair missing assets without guessing ownership.
         if (prefs.getString("stockHash", "").length()) return true;
-        for (const auto &asset : kBundledProjects)
+        for (const auto &asset : kBundledAssets)
             if (asset.path) stock.entries.push_back(asset);
         return true;
     }
@@ -51,7 +51,7 @@ static AssetAction plan_asset(const char *path, const char *incoming,
         return AssetAction::Keep;
     const auto action = assetAction(path, digest.c_str(), incoming, previous);
     if (action == AssetAction::Conflict)
-        Serial.printf("Preserving local project file: %s\n", path);
+        Serial.printf("Preserving local asset: %s\n", path);
     return action;
 }
 

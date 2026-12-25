@@ -27,7 +27,7 @@ static const char *running;
 #define MACLOCK_ASSET_SCHEMA 1
 #define MACLOCK_UPDATE_INSTALL_FRAGMENT
 constexpr auto kAssetProbePath = "/base";
-static const struct { const char *path; } kBundledProjects[] = {{nullptr}};
+static const struct { const char *path; } kBundledAssets[] = {{nullptr}};
 struct Log { void println(const char *) {} } logger;
 #define Serial logger
 struct SHA256Builder {

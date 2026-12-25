@@ -2,6 +2,7 @@
 import hashlib
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -12,6 +13,10 @@ class AssetBaseline(unittest.TestCase):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
+        repo = Path(__file__).resolve().parents[1]
+        (self.root / "scripts").mkdir()
+        for name in ("scripts/package_release.py", "partitions.csv"):
+            shutil.copyfile(repo / name, self.root / name)
 
     def git(self, *args):
         subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
@@ -35,13 +40,22 @@ class AssetBaseline(unittest.TestCase):
         manifest = self.root / "data/loading/stock/loading.json"
         manifest.parent.mkdir(parents=True)
         manifest.write_bytes(b"packaged manifest")
-        (self.root / "data/other.png").write_bytes(b"not a project")
+        (self.root / "data/other.png").write_bytes(b"shared image")
+        excluded = ["vMac.ROM", "disk9.dsk", "screensaver/photo.jpg",
+                    "downloaded/my.mp3", ".maclock-stock-v1"]
+        for name in excluded:
+            path = self.root / "data" / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"synthetic private data")
         self.git("add", "data")
         self.git("commit", "-m", "Synthetic stock files")
         stock = self.generate()
         self.assertIn(hashlib.sha256(image.read_bytes()).hexdigest(), stock)
         self.assertIn(hashlib.sha256(manifest.read_bytes()).hexdigest(), stock)
-        self.assertNotIn("other.png", stock)
+        self.assertIn("/other.png", stock)
+        for name in excluded:
+            self.assertNotIn(name, stock)
+        self.assertNotIn(hashlib.sha256(b"synthetic private data").hexdigest(), stock)
 
         image.write_bytes(b"staged local artwork")
         image.with_name("personal.png").write_bytes(b"new local file")

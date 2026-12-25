@@ -13,7 +13,7 @@ reboot. Verify power cuts at each rename and bootloader rollback on a spare
 board before deployment; host decision tests do not exercise flash durability.
 
 Install an inventory-aware bridge before relying on installed fingerprints.
-The first legacy upgrade uses committed project baselines. Both refresh and
+The first legacy upgrade uses committed release baselines. Both refresh and
 paired updates stage a new ownership list and keep the previous list through
 rollback. Never edit or remove `/.maclock-stock-v1` or its NVS digest by hand.
 An inventory verification failure calls for preserving the volume and checking

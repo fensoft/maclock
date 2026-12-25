@@ -275,8 +275,11 @@ method, and SHA-256 of every release-owned file.
 The firmware reader accepts stored and raw-DEFLATE entries and operates
 forward-only. A 32 KiB dictionary is the largest decompression allocation.
 Unchanged files are consumed without inflation. The installer budgets all
-changed entries, metadata, directories and a reserve. On the first upgrade the build supplies project fingerprints from committed
-Git blobs, not staged or local edits. After successful activation the next
+changed entries, metadata, directories and a reserve. On the first upgrade the build supplies release fingerprints from committed
+Git blobs, not staged or local edits. These cover shared images, sounds and
+fonts as well as projects, with the same exclusions as release packaging.
+Without an established baseline, matching files can be adopted and missing
+files added, but differing files cannot be overwritten. After successful activation the next
 preflight uses the installed inventory instead. The versioned list is staged
 in `/.ota/owners`, read back and checked against its SHA-256 digest. It lists
 only installed files and byte-identical matches, never withheld replacements

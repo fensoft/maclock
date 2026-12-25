@@ -159,7 +159,7 @@ bool required_assets_present(Preferences &prefs)
     if (!LittleFS.exists(kAssetProbePath)) return false;
     const String face = String("/clockface/") + prefs.getString("custom_face", "macintosh") + "/";
     const String loading = String("/loading/") + prefs.getString("loading_screen", "") + "/";
-    for (const auto &asset : kBundledProjects)
+    for (const auto &asset : kBundledAssets)
     {
         if (!asset.path) continue;
         if ((!strncmp(asset.path, face.c_str(), face.length()) ||

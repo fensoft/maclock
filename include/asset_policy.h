@@ -31,8 +31,6 @@ AssetAction assetAction(const char *path, const char *installed, const char *inc
     if (!installed) return AssetAction::Add;
     if (!*installed) return AssetAction::Conflict;
     if (!strcmp(installed, incoming)) return AssetAction::Keep;
-    if (strncmp(path, "/clockface/", 11) && strncmp(path, "/loading/", 9))
-        return AssetAction::Replace;
     for (const auto &asset : bundled)
         if (asset.path && !strcmp(asset.path, path) && asset.digest && !strcmp(asset.digest, installed))
             return AssetAction::Replace;

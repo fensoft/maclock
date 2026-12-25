@@ -67,5 +67,13 @@ int main()
         }, obsolete);
         assert(obsolete.empty());
     }
-    assert(writesAsset(assetAction("/startup.mp3", "old", "new", bundled)));
+    for (const char *name : {"/startup.mp3", "/fonts/Chicago.ttf", "/background.png"})
+    {
+        const ProjectAsset stock[] = {{name, "old"}};
+        assert(assetAction(name, "old", "new", stock) == AssetAction::Replace);
+        assert(assetAction(name, "edited", "new", stock) == AssetAction::Conflict);
+        assert(assetAction(name, "unknown", "new", bundled) == AssetAction::Conflict);
+        assert(assetAction(name, "new", "new", bundled) == AssetAction::Keep);
+        assert(assetAction(name, nullptr, "new", bundled) == AssetAction::Add);
+    }
 }
