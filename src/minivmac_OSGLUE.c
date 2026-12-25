@@ -2165,16 +2165,20 @@ LOCALPROC UnInitOSGLU(void)
 
 int minivmac_main(int argc, char **argv)
 {
+	blnr initialized;
 	my_argc = argc;
 	my_argv = argv;
 	ForceMacOff = falseblnr;
 
 	ZapOSGLUVars();
 
-	if (InitOSGLU()) {
+	initialized = InitOSGLU();
+	if (initialized) {
 		ProgramMain();
 	}
+	/* The render task can still be reading the emulated framebuffer. */
+	ArduinoAPI_StopRender();
 	UnInitOSGLU();
 
-	return 0;
+	return initialized ? 0 : 1;
 }

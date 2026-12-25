@@ -35,6 +35,7 @@
 #include "wifi_mode.h"
 #include "i2c_bus.h"
 #include "rtc_service.h"
+#include "emulator_session.h"
 #include "weather_service.h"
 #include "input_service.h"
 #include "audio_service.h"
@@ -751,7 +752,7 @@ static const char *g_chime_volume_map[] = {
 static const char *g_chime_quiet_map[3] = {};
 static const char *g_wifi_enabled_map[3] = {};
 
-void minivmac();
+static EmulatorResult emulator_result = EmulatorResult::Returned;
 static void run_emulator();
 static void update_wifi_options_ui();
 static void refresh_language_ui();

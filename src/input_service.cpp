@@ -54,6 +54,8 @@ void InputService::resumeTask()
 
 InputSnapshot InputService::read()
 {
+    if (!task_handle_)
+        sample();
     portENTER_CRITICAL(&state_mux_);
     const InputSnapshot snapshot = state_;
     state_.alarm = false;
@@ -101,31 +103,31 @@ void InputService::taskEntry(void *context)
 
 void InputService::runTask()
 {
-    bool previous_alarm = false;
-    bool previous_clock = false;
-    bool previous_touch = false;
     for (;;)
     {
-        const bool floppy = digitalRead(GPIO_FLOPPY) == LOW;
-        const bool alarm = digitalRead(GPIO_ALARM) == LOW;
-        const bool clock = digitalRead(GPIO_CLOCK) == LOW;
-        const bool touched = touch_.update();
-
-        portENTER_CRITICAL(&state_mux_);
-        state_.floppy = floppy;
-        if (alarm && !previous_alarm)
-            state_.alarm = true;
-        if (clock && !previous_clock)
-            state_.clock = true;
-        if (touched && !previous_touch)
-            state_.touch = true;
-        portEXIT_CRITICAL(&state_mux_);
-
-        previous_alarm = alarm;
-        previous_clock = clock;
-        previous_touch = touched;
+        sample();
         vTaskDelay(pdMS_TO_TICKS(20));
     }
+}
+
+void InputService::sample()
+{
+    const bool floppy = digitalRead(GPIO_FLOPPY) == LOW;
+    const bool alarm = digitalRead(GPIO_ALARM) == LOW;
+    const bool clock = digitalRead(GPIO_CLOCK) == LOW;
+    const bool touched = touch_.update();
+    portENTER_CRITICAL(&state_mux_);
+    state_.floppy = floppy;
+    if (alarm && !previous_alarm)
+        state_.alarm = true;
+    if (clock && !previous_clock)
+        state_.clock = true;
+    if (touched && !previous_touch)
+        state_.touch = true;
+    portEXIT_CRITICAL(&state_mux_);
+    previous_alarm = alarm;
+    previous_clock = clock;
+    previous_touch = touched;
 }
 
 void bind_emulator_input(InputService &input)

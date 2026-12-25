@@ -1,4 +1,5 @@
 #include "audio_service.h"
+#include <new>
 
 #include "audio_volume.h"
 #include "display_service.h"
@@ -29,6 +30,8 @@ void AudioService::begin()
 
 bool AudioService::startTask()
 {
+    if (!lock_)
+        return false;
     if (task_handle_)
         return true;
     return xTaskCreatePinnedToCore(
@@ -95,7 +98,7 @@ bool AudioService::play(
     bool preload_to_memory)
 {
     AudioOutputI2S *audio_output = display_.audioOutput();
-    if (!path || !audio_output)
+    if (!path || !audio_output || !task_handle_ || !lock_)
         return false;
 
     if (lock_)
@@ -120,7 +123,7 @@ bool AudioService::play(
             if (preloaded_data_ &&
                 source.read(preloaded_data_, size) == size)
             {
-                file_ = new AudioFileSourcePROGMEM(
+                file_ = new (std::nothrow) AudioFileSourcePROGMEM(
                     preloaded_data_, size);
             }
             else if (preloaded_data_)
@@ -135,8 +138,8 @@ bool AudioService::play(
     (void)preload_to_memory;
 #endif
     if (!file_)
-        file_ = new AudioFileSourceLittleFS(path);
-    decoder_ = new AudioGeneratorMP3();
+        file_ = new (std::nothrow) AudioFileSourceLittleFS(path);
+    decoder_ = new (std::nothrow) AudioGeneratorMP3();
     const bool started =
         file_ && decoder_ &&
         decoder_->begin(file_, audio_output);

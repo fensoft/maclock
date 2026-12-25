@@ -137,7 +137,9 @@ static void run_emulator()
     wifi_service.pause();
     audio_service.suspendTask();
     input_service.suspendTask();
-    minivmac();
+    emulator_result = minivmac();
+    if (emulator_result != EmulatorResult::Returned)
+        Serial.printf("Emulator launch failed: %d\n", static_cast<int>(emulator_result));
 
     maclock_hal().emulatorModeChanged(false);
 

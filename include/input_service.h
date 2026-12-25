@@ -35,6 +35,10 @@ public:
 private:
     static void taskEntry(void *context);
     void runTask();
+    void sample();
+    bool previous_alarm = false;
+    bool previous_clock = false;
+    bool previous_touch = false;
 
     TouchSensor touch_;
     ESP32Encoder encoder_;

@@ -61,6 +61,7 @@ uint8_t ArduinoAPI_Sound_Start( void );
 void ArduinoAPI_Sound_Stop( void );
 void ArduinoAPI_Sound_UnInit( void );
 void ArduinoAPI_Sound_Write( const uint8_t* Samples, size_t Count );
+void ArduinoAPI_StopRender(void);
 int minivmac_main( int Argc, char** Argv );
 
 #ifdef __cplusplus

@@ -1,3 +1,6 @@
+#include <atomic>
+#include <new>
+#include "emulator_session.h"
 #include <string.h>
 
 #include <Arduino.h>
@@ -46,18 +49,6 @@ EventGroupHandle_t RenderTaskEventHandle = NULL;
 SemaphoreHandle_t DisplayLock = NULL;
 SemaphoreHandle_t FileSystemLock = NULL;
 TaskHandle_t RenderTaskHandle = NULL;
-
-static constexpr size_t kDiskCacheSize = 4096;
-
-struct ArduinoFileState
-{
-    fs::File File;
-    uint32_t Position;
-    uint32_t CacheStart;
-    size_t CacheLength;
-    bool CacheValid;
-    uint8_t Cache[kDiskCacheSize];
-};
 
 #ifdef MINIVMAC_PROFILE
 struct EmulatorProfileStats
@@ -226,7 +217,8 @@ struct DirtyRegion
 static const uint8_t *EmScreenPtr = NULL;
 static DirtyRegion ChangedScreenRegion = {};
 static DirtyRegion PendingRenderRegion = {};
-static volatile bool RenderTaskShouldStop = false;
+static std::atomic<bool> RenderTaskShouldStop{false};
+static std::atomic<bool> RenderStopped{true};
 static volatile uint32_t EmulatorOverlayUntilMs = 0;
 static bool EmulatorOverlayDrawn = false;
 
@@ -261,7 +253,8 @@ static uint8_t
 static StaticStreamBuffer_t EmulatorAudioQueueState;
 static StreamBufferHandle_t EmulatorAudioQueue = NULL;
 static TaskHandle_t EmulatorAudioTaskHandle = NULL;
-static volatile bool EmulatorAudioTaskShouldStop = false;
+static std::atomic<bool> EmulatorAudioTaskShouldStop{false};
+static std::atomic<bool> EmulatorAudioStopped{true};
 static int16_t
     EmulatorAudioStereoFrames[kEmulatorAudioBlockFrames * 2];
 
@@ -330,7 +323,7 @@ static void EmulatorAudioTask(void *param)
 #endif
     }
 
-    EmulatorAudioTaskHandle = NULL;
+    EmulatorAudioStopped = true;
     vTaskDelete(NULL);
 }
 
@@ -383,6 +376,7 @@ uint8_t ArduinoAPI_Sound_Init(uint32_t sample_rate)
             kCodecNominalRate * kCodecMclkMultiplier,
             kCodecNominalRate) != ESP_OK)
     {
+        ArduinoAPI_Sound_UnInit();
         return 0;
     }
 
@@ -396,6 +390,7 @@ uint8_t ArduinoAPI_Sound_Init(uint32_t sample_rate)
     EmulatorSoundSampleRate = sample_rate;
     EmulatorSoundInitialized = true;
     EmulatorSoundStarted = false;
+    EmulatorAudioStopped = false;
     EmulatorAudioTaskShouldStop = false;
     if (!EmulatorAudioQueue)
     {
@@ -410,6 +405,7 @@ uint8_t ArduinoAPI_Sound_Init(uint32_t sample_rate)
     {
         EmulatorSoundInitialized = false;
         EmulatorSoundSampleRate = 0;
+        ArduinoAPI_Sound_UnInit();
         return 0;
     }
     return 1;
@@ -434,6 +430,7 @@ uint8_t ArduinoAPI_Sound_Start()
         return 0;
     }
 
+    EmulatorAudioStopped = false;
     EmulatorAudioTaskShouldStop = false;
     if (xTaskCreatePinnedToCore(
             EmulatorAudioTask,
@@ -460,13 +457,9 @@ void ArduinoAPI_Sound_Stop()
 
     EmulatorSoundStarted = false;
     EmulatorAudioTaskShouldStop = true;
-    for (int i = 0; EmulatorAudioTaskHandle && i < 50; ++i)
-        vTaskDelay(pdMS_TO_TICKS(10));
-    if (EmulatorAudioTaskHandle)
-    {
-        vTaskDelete(EmulatorAudioTaskHandle);
-        EmulatorAudioTaskHandle = NULL;
-    }
+    while (EmulatorAudioTaskHandle && !EmulatorAudioStopped)
+        vTaskDelay(1);
+    EmulatorAudioTaskHandle = nullptr;
 
     if (audio_out)
         EmulatorHardwareBridge::stopAudioOutput();
@@ -807,68 +800,32 @@ void RenderTask(void *Param)
         xSemaphoreGive(DisplayLock);
     }
 
-    RenderTaskHandle = NULL;
+    RenderStopped = true;
     vTaskDelete(NULL);
 }
 
-void minivmac(void)
+static void reset_render_state()
+{
+    portENTER_CRITICAL(&Crit);
+    EmScreenPtr = NULL;
+    ChangedScreenRegion.valid = false;
+    PendingRenderRegion.valid = false;
+    portEXIT_CRITICAL(&Crit);
+    EmulatorOverlayUntilMs = millis() + 4000;
+    EmulatorOverlayDrawn = false;
+}
+
+static void prepare_emulator()
 {
 #ifdef MINIVMAC_PROFILE
     EmulatorProfileReset();
 #endif
     my_lcd.fillScreen(TFT_BLACK);
-
-    RenderTaskEventHandle = xEventGroupCreate();
-    DisplayLock = xSemaphoreCreateMutex();
-    FileSystemLock = xSemaphoreCreateMutex();
-    portENTER_CRITICAL(&Crit);
-    EmScreenPtr = NULL;
-    ChangedScreenRegion.valid = false;
-    PendingRenderRegion.valid = false;
-    portEXIT_CRITICAL(&Crit);
-    RenderTaskShouldStop = false;
-    EmulatorOverlayUntilMs = millis() + 4000;
-    EmulatorOverlayDrawn = false;
-
-    xTaskCreatePinnedToCore(RenderTask, "RenderTask", 4096, NULL, 0, &RenderTaskHandle, 0);
-
     Mouse.Init();
     EmulatorInputsBegin();
-
-    minivmac_main(0, NULL);
-
-    RenderTaskShouldStop = true;
-    if (RenderTaskEventHandle)
-        xEventGroupSetBits(RenderTaskEventHandle, DrawScreenEvent);
-    for (int i = 0; RenderTaskHandle && i < 50; ++i)
-        vTaskDelay(pdMS_TO_TICKS(10));
-    if (RenderTaskHandle)
-    {
-        vTaskDelete(RenderTaskHandle);
-        RenderTaskHandle = NULL;
-    }
-
-    portENTER_CRITICAL(&Crit);
-    EmScreenPtr = NULL;
-    ChangedScreenRegion.valid = false;
-    PendingRenderRegion.valid = false;
-    portEXIT_CRITICAL(&Crit);
-    if (DisplayLock)
-    {
-        vSemaphoreDelete(DisplayLock);
-        DisplayLock = NULL;
-    }
-    if (FileSystemLock)
-    {
-        vSemaphoreDelete(FileSystemLock);
-        FileSystemLock = NULL;
-    }
-    if (RenderTaskEventHandle)
-    {
-        vEventGroupDelete(RenderTaskEventHandle);
-        RenderTaskEventHandle = NULL;
-    }
 }
+
+#include "minivmac_session.inc"
 
 void ArduinoAPI_GetDisplayDimensions(int *OutWidthPtr, int *OutHeightPtr)
 {
@@ -955,6 +912,8 @@ void ArduinoAPI_Delay(uint32_t MSToDelay)
     delay(MSToDelay);
 }
 
+#include "minivmac_disk.inc"
+
 ArduinoFile ArduinoAPI_open(const char *Path, const char *Mode)
 {
     ArduinoFile Handle = NULL;
@@ -976,7 +935,7 @@ ArduinoFile ArduinoAPI_open(const char *Path, const char *Mode)
     fs::File File = LittleFS.open(NormalizedPath, Mode);
     if (File)
     {
-        ArduinoFileState *State = new ArduinoFileState;
+        ArduinoFileState *State = new (std::nothrow) ArduinoFileState;
         if (State)
         {
             State->File = File;
@@ -1006,131 +965,6 @@ void ArduinoAPI_close(ArduinoFile Handle)
         xSemaphoreGive(FileSystemLock);
         delete State;
     }
-}
-
-size_t ArduinoAPI_read(void *Buffer, size_t Size, size_t Nmemb, ArduinoFile Handle)
-{
-    if (!Handle || !Buffer || Size == 0 || Nmemb == 0 ||
-        Nmemb > (SIZE_MAX / Size))
-    {
-        return 0;
-    }
-
-    ArduinoFileState *State = (ArduinoFileState *)Handle;
-    uint8_t *Destination = (uint8_t *)Buffer;
-    const size_t BytesRequested = Size * Nmemb;
-    size_t BytesRead = 0;
-#ifdef MINIVMAC_PROFILE
-    uint64_t ProfileCacheHitBytes = 0;
-    uint64_t ProfileFilesystemReadBytes = 0;
-    uint32_t ProfileCacheMisses = 0;
-    bool ProfileCacheJustFilled = false;
-#endif
-
-    xSemaphoreTake(FileSystemLock, portMAX_DELAY);
-    while (BytesRead < BytesRequested)
-    {
-        if (State->CacheValid &&
-            State->Position >= State->CacheStart &&
-            State->Position < State->CacheStart + State->CacheLength)
-        {
-            const size_t CacheOffset = State->Position - State->CacheStart;
-            const size_t CacheAvailable = State->CacheLength - CacheOffset;
-            const size_t Remaining = BytesRequested - BytesRead;
-            const size_t CopyLength =
-                (CacheAvailable < Remaining) ? CacheAvailable : Remaining;
-
-            memcpy(Destination + BytesRead, State->Cache + CacheOffset, CopyLength);
-#ifdef MINIVMAC_PROFILE
-            if (!ProfileCacheJustFilled)
-                ProfileCacheHitBytes += CopyLength;
-            ProfileCacheJustFilled = false;
-#endif
-            State->Position += CopyLength;
-            BytesRead += CopyLength;
-            continue;
-        }
-
-        const size_t Remaining = BytesRequested - BytesRead;
-        if (Remaining >= kDiskCacheSize)
-        {
-            State->CacheValid = false;
-            if (!State->File.seek(State->Position, fs::SeekSet))
-                break;
-
-            const size_t DirectRead =
-                State->File.read(Destination + BytesRead, Remaining);
-#ifdef MINIVMAC_PROFILE
-            ProfileFilesystemReadBytes += DirectRead;
-            ProfileCacheJustFilled = false;
-#endif
-            State->Position += DirectRead;
-            BytesRead += DirectRead;
-            if (DirectRead == 0)
-                break;
-            continue;
-        }
-
-        const uint32_t CacheStart =
-            State->Position - (State->Position % kDiskCacheSize);
-        if (!State->File.seek(CacheStart, fs::SeekSet))
-            break;
-
-        State->CacheStart = CacheStart;
-        State->CacheLength = State->File.read(State->Cache, kDiskCacheSize);
-#ifdef MINIVMAC_PROFILE
-        ProfileFilesystemReadBytes += State->CacheLength;
-        ++ProfileCacheMisses;
-        ProfileCacheJustFilled = true;
-#endif
-        State->CacheValid =
-            (State->Position - CacheStart) < State->CacheLength;
-        if (!State->CacheValid)
-            break;
-    }
-    xSemaphoreGive(FileSystemLock);
-#ifdef MINIVMAC_PROFILE
-    EmulatorProfileAddDiskRead(
-        ProfileCacheHitBytes,
-        ProfileFilesystemReadBytes,
-        ProfileCacheMisses);
-#endif
-
-    return BytesRead / Size;
-}
-
-size_t ArduinoAPI_write(const void *Buffer, size_t Size, size_t Nmemb, ArduinoFile Handle)
-{
-    size_t ElementsWritten = 0;
-#ifdef MINIVMAC_PROFILE
-    size_t ProfileBytesWritten = 0;
-#endif
-
-    if (Handle && Buffer && Size > 0 && Nmemb > 0 &&
-        Nmemb <= (SIZE_MAX / Size))
-    {
-        ArduinoFileState *State = (ArduinoFileState *)Handle;
-        const size_t BytesRequested = Size * Nmemb;
-        xSemaphoreTake(FileSystemLock, portMAX_DELAY);
-        State->CacheValid = false;
-        if (State->File.seek(State->Position, fs::SeekSet))
-        {
-            const size_t BytesWritten =
-                State->File.write((const uint8_t *)Buffer, BytesRequested);
-#ifdef MINIVMAC_PROFILE
-            ProfileBytesWritten = BytesWritten;
-#endif
-            State->Position += BytesWritten;
-            ElementsWritten = BytesWritten / Size;
-        }
-        xSemaphoreGive(FileSystemLock);
-    }
-#ifdef MINIVMAC_PROFILE
-    if (ProfileBytesWritten > 0)
-        EmulatorProfileAddDiskWrite(ProfileBytesWritten);
-#endif
-
-    return ElementsWritten;
 }
 
 long ArduinoAPI_tell(ArduinoFile Handle)

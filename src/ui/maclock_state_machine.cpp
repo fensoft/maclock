@@ -149,7 +149,14 @@ void MaclockApp::begin()
     weather_service.begin();
     const bool display_ready = display_service.tft().width() == 320 &&
         display_service.tft().height() == 240 && lv_display_get_default();
-    if (!update_service.confirmBoot(display_ready, input_ready, audio_ready))
+    if (!input_ready)
+        Serial.println("Input task unavailable; using loop polling");
+    if (!audio_ready)
+        Serial.println("Audio unavailable; visual alerts only");
+    // A pending OTA must pass strict health checks. An already validated
+    // image can fall back to loop polling and visible alerts.
+    const bool strict = update_service.pendingValidation();
+    if (!update_service.confirmBoot(display_ready, input_ready || !strict, audio_ready || !strict))
     {
         show_recovery("Boot validation failed");
         return;
@@ -841,6 +848,9 @@ void MaclockApp::tick()
             lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
             lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
             boot_options_view.show();
+            if (emulator_result != EmulatorResult::Returned)
+                lv_label_set_text(boot_options_view.emulator_button_label,
+                                  tr("Launch failed\nRetry"));
         }
         boot_options_view.tick(now);
         lv_timer_handler();

@@ -186,6 +186,7 @@ static const Translation g_translations[] = {
     {"Hardware Diagnostics", "Diagnostic matériel", "Diagnóstico hardware", "Hardwarediagnose", "Diagnostica hardware"},
     {"Checking hardware...", "Vérification du matériel...", "Comprobando hardware...", "Hardwareprüfung...", "Verifica hardware..."},
     {"Software clock: %lus", "Horloge logicielle : %lus", "Reloj por software: %lus", "Softwareuhr: %lus", "Orologio software: %lus"},
+    {"Launch failed\nRetry", "Échec\nRéessayer", "Error\nReintentar", "Fehler\nErneut", "Errore\nRiprova"},
     {"RTC: not detected", "RTC : non détectée", "RTC: no detectado", "RTC: nicht erkannt", "RTC: non rilevato"},
     {"RTC: DS1307 stopped - check battery", "RTC : DS1307 arrêtée - vérifiez la pile", "RTC: DS1307 detenido - revise la pila", "RTC: DS1307 gestoppt - Batterie prüfen", "RTC: DS1307 fermo - controlla la batteria"},
     {"RTC: DS3231 lost power - check battery", "RTC : alimentation DS3231 perdue - vérifiez la pile", "RTC: DS3231 sin energía - revise la pila", "RTC: DS3231 Stromausfall - Batterie prüfen", "RTC: DS3231 senza alimentazione - controlla la batteria"},
