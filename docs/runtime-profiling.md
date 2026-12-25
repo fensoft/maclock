@@ -1,5 +1,18 @@
 # Runtime profile
 
+### Weather and OTA memory check (hardware only)
+
+On the same ESP32-S3 build, collect an idle baseline and separate runs for
+a cold geocoding/forecast handshake, an OTA release check, and a release
+check while weather retries are due. Use fresh boots and the same network
+and display settings. Record free and largest internal/PSRAM blocks, stack
+low-water marks, connection outcomes, and recovery after each request.
+Use serial instrumentation during the handshake: the control panel may
+stop serving while OTA owns the network, so before/after HTTP samples
+alone cannot establish the peak. Do not start a firmware install or use
+the simulator heap as evidence of device memory headroom.
+
+
 On a connected station or isolated simulator, GET `/api/diagnostics/runtime`
 returns a read-only JSON snapshot. It contains no paths, credentials, or
 payloads. For example, with the control panel's origin in `MACLOCK_URL`:

@@ -242,9 +242,9 @@ void MaclockApp::tick()
         current_state_ == UI_STATE_BOOT_OPTIONS &&
         ui_.boot.page == BOOT_OPTIONS_UPDATE &&
         !this->audio().running();
+    const bool provisioning = this->controlPanel().backgroundNetworkActive();
     const bool update_network_check_allowed =
-        (update_prompt_allowed || update_page_active) &&
-        !this->controlPanel().backgroundNetworkActive();
+        (update_prompt_allowed || update_page_active) && !provisioning;
     if (update_network_check_allowed &&
         this->updates().needsAssetRefresh(service_wifi))
         requestAssetRefresh();
@@ -257,9 +257,11 @@ void MaclockApp::tick()
         endControlPanelNetworkTransfer();
         update_network_guard_active_ = false;
     }
+    // A due check is deferred while provisioning owns the network. Keep
+    // serving status and cancellation until the worker has released it.
     const bool update_network_active =
         this->updates().networkOperationActive() ||
-        ((current_state_ != UI_STATE_BOOT_OPTIONS || update_page_active) &&
+        (!provisioning && (current_state_ != UI_STATE_BOOT_OPTIONS || update_page_active) &&
          this->updates().needsNetworkCheck(service_wifi));
 
     if (current_state_ == UI_STATE_WIFI_SETUP)

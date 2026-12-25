@@ -60,7 +60,10 @@ class BackupTests(unittest.TestCase):
         self.addCleanup(self.stop)
         for _ in range(150):
             try:
-                if faults and faults.get("MACLOCK_TEST_LOCK_PANEL"):
+                if faults and faults.get("MACLOCK_TEST_PROVISIONING"):
+                    with urlopen(self.base.split("configuration/")[0] + "minivmac/files", timeout=5) as response:
+                        self.assertTrue(json.load(response)["provisioning"])
+                elif faults and faults.get("MACLOCK_TEST_LOCK_PANEL"):
                     with urlopen(self.base.split("configuration/")[0] + "state", timeout=5) as response:
                         self.assertFalse(json.load(response)["maintenanceAllowed"])
                 else:
@@ -642,6 +645,24 @@ class BackupTests(unittest.TestCase):
         self.assertEqual((folder / "test.mp3").read_bytes(), b"original")
         self.assertEqual(neighbor.read_bytes(), b"keep")
         self.assertFalse(list(self.live.glob(".maclock-upload-*")))
+
+    def test_competing_multipart_upload_during_provisioning(self):
+        self.stop()
+        before = self.archive
+        self.start({"MACLOCK_TEST_PROVISIONING": "1"})
+        for slot, length in (("disk2", 512), ("rom", 128 * 1024)):
+            with self.subTest(slot=slot):
+                result = self.upload_file("minivmac/upload?slot=" + slot, "incoming.bin",
+                                          bytes(length), 400)
+                self.assertIn("Provisioning in progress", result["message"])
+        self.assertFalse(list(self.live.glob(".maclock-upload-*")))
+        self.assertEqual((self.live / "disk2.dsk").read_bytes(), b"original")
+        self.assertFalse((self.live / "vMac.ROM").exists())
+        self.stop()
+        self.start()
+        self.assertEqual(self.archive, before)
+        self.upload_file("minivmac/upload?slot=disk2", "retry.dsk", bytes(512))
+        self.assertEqual((self.live / "disk2.dsk").read_bytes(), bytes(512))
 
     def test_simulator_never_provisions_emulator_media(self):
         api = self.base.split("configuration/")[0] + "minivmac/"

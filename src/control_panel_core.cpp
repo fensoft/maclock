@@ -153,6 +153,12 @@ void ControlPanelService::begin(ControlPanelEventSink &events)
         state_->progress_lock = xSemaphoreCreateMutex();
     g_events = &events;
     g_configuration_archive.begin(events);
+#ifdef MACLOCK_LOCAL
+    // Exercise normal route admission with the real reservation held,
+    // without enabling a network provisioner or accessing any live media.
+    if (std::getenv("MACLOCK_TEST_PROVISIONING"))
+        state_->provisioning.start();
+#endif
     register_control_panel_routes();
 }
 
