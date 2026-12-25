@@ -27,6 +27,16 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     };
     if (manual)
     {
+        // The RTC is frozen independently of LVGL. Step the animation clock
+        // explicitly so disabled buttons never get captured mid-transition.
+        struct TickScope
+        {
+            lv_tick_get_cb_t previous = lv_tick_get_cb();
+            ~TickScope() { lv_tick_set_cb(previous); }
+        } ticks;
+        static uint32_t manual_tick;
+        manual_tick = lv_tick_get();
+        lv_tick_set_cb([] { return manual_tick; });
         for (int language = 0; language < UI_LANGUAGE_COUNT; ++language)
         {
             if (!appearance("macintosh", static_cast<UiLanguage>(language)))
@@ -36,6 +46,8 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
                 if (!app.showLocalManualPage(page))
                     return false;
                 app.tick();
+                manual_tick += 1000;
+                lv_anim_refr_now();
                 if (!save(std::to_string(language) + "-" + std::to_string(page)))
                     return false;
                 if (page == BOOT_OPTIONS_FACE_SETTINGS)

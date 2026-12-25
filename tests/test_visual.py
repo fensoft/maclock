@@ -46,6 +46,12 @@ class Visual(unittest.TestCase):
             directory = Path(tmp)
             capture(SIMULATOR, directory, "manual")
             self.assertEqual(len(list(directory.glob("*.ppm"))), 5 * 19)
+            repeated = directory / "repeat"
+            capture(SIMULATOR, repeated, "manual")
+            for path in directory.glob("*.ppm"):
+                self.assertEqual(hashlib.sha256(path.read_bytes()).digest(),
+                                 hashlib.sha256((repeated / path.name).read_bytes()).digest(),
+                                 f"Unstable manual frame: {path.name}")
             for page in range(19):
                 frames = {self.read_frame(directory / f"{language}-{page}.ppm")
                           for language in range(5)}
