@@ -180,8 +180,7 @@ void MaclockApp::tick()
     // Association and DHCP complete before the first forecast/NTP pass.
     // Keep other TCP/TLS clients idle until that pass has released the
     // Wi-Fi worker's network resources.
-    service_wifi.connected =
-        wifi.connected && strncmp(wifi.status, "Online", 6) == 0;
+    service_wifi.connected = wifi.canUseServices();
 
     const bool update_prompt_allowed =
         current_state_ == UiState::Normal &&

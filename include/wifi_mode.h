@@ -9,6 +9,12 @@ struct WifiModeSnapshot
     bool configured;
     bool connected;
     bool portal_active;
+    bool services_ready;
+
+    bool canUseServices() const
+    {
+        return enabled && connected && services_ready && !portal_active;
+    }
     bool forecast_valid;
     char ssid[33];
     char city[49];

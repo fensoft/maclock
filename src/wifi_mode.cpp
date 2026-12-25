@@ -67,6 +67,7 @@ void apply_backup_settings(
         backup.ssid[0] != '\0' &&
         backup.city[0] != '\0';
     g_snapshot.connected = false;
+    g_snapshot.services_ready = false;
     g_snapshot.forecast_valid = false;
     copy_text(g_snapshot.ssid, backup.ssid);
     copy_text(g_snapshot.city, backup.city);
@@ -94,6 +95,7 @@ void disconnect_wifi()
     }
     lock_state();
     g_snapshot.connected = false;
+    g_snapshot.services_ready = false;
     copy_text(g_snapshot.ip_address, "");
     g_snapshot.rssi = 0;
     unlock_state();
@@ -584,6 +586,13 @@ static void wifi_task(void *parameter)
         if (WiFi.status() != WL_CONNECTED)
         {
             const uint32_t now = millis();
+            if (station_was_connected)
+            {
+                lock_state();
+                g_snapshot.connected = false;
+                g_snapshot.services_ready = false;
+                unlock_state();
+            }
             station_was_connected = false;
             if (connection_pending)
             {
@@ -627,6 +636,11 @@ static void wifi_task(void *parameter)
         if (!settings.coordinates_valid &&
             !geocode_city(settings))
         {
+            // The first outbound attempt has released its resources. A
+            // location outage must not keep the local control panel offline.
+            lock_state();
+            g_snapshot.services_ready = !g_pause_requested && !g_portal_active;
+            unlock_state();
             responsive_delay(kConnectRetryMs);
             continue;
         }
@@ -658,6 +672,7 @@ static void wifi_task(void *parameter)
 
         lock_state();
         g_snapshot.connected = true;
+        g_snapshot.services_ready = !g_pause_requested && !g_portal_active;
         if (time_synchronized && forecast_updated)
             copy_text(g_snapshot.status, "Online - forecast updated");
         else if (time_synchronized && g_snapshot.forecast_valid)
@@ -1042,6 +1057,8 @@ void WifiService::setEnabled(bool enabled)
     lock_state();
     g_settings.enabled = enabled;
     g_snapshot.enabled = enabled;
+    if (!enabled)
+        g_snapshot.services_ready = false;
     copy_text(g_snapshot.status,
               enabled
                   ? (g_snapshot.configured
@@ -1230,6 +1247,7 @@ void WifiService::startPortal()
     lock_state();
     g_snapshot.portal_active = true;
     g_snapshot.connected = false;
+    g_snapshot.services_ready = false;
     copy_text(g_snapshot.status,
               access_point_started
                   ? "Connect to Maclock Setup"
