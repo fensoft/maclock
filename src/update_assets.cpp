@@ -20,7 +20,7 @@ static bool needs_asset_write(const char *path, const char *incoming, bool repor
 bool install_assets(
     UpdateService::State &state,
     JsonObjectConst assets, const String &assets_url,
-    String &error)
+    String &error, const String &payload, const char *target, bool refresh)
 {
     JsonArrayConst files = assets["files"].as<JsonArrayConst>();
     size_t largest_temporary_file = 0;
@@ -49,6 +49,14 @@ bool install_assets(
     state.snapshot.changed_assets = changed_before_download;
     portEXIT_CRITICAL(&state.mux);
 
+    if (!begin_batch(*state.preferences, refresh, target, payload, error))
+        return false;
+    fs::File index = LittleFS.open(kBatchIndex, "w");
+    if (!index)
+    {
+        error = "Cannot create asset index";
+        return false;
+    }
     String download_url;
     if (!resolve_download_url(
             assets_url, download_url, error))
@@ -111,7 +119,7 @@ bool install_assets(
     uint16_t changed = 0;
     bool central_directory = false;
     std::vector<String> archive_paths;
-    LittleFS.remove(kAssetTemporaryPath);
+
 
     while (input.remaining() >= 4)
     {
@@ -318,15 +326,8 @@ bool install_assets(
         }
         else
         {
-            ++changed;
-            if (!ensure_parent_directories(path.c_str()))
-            {
-                error = "Could not create an asset directory";
-                break;
-            }
-            LittleFS.remove(kAssetTemporaryPath);
-            fs::File output =
-                LittleFS.open(kAssetTemporaryPath, "w");
+            const String staged = batch_path(changed++);
+            fs::File output = LittleFS.open(staged.c_str(), "w");
             if (!output)
             {
                 error =
@@ -350,16 +351,18 @@ bool install_assets(
             if (!copied || written != uncompressed_size ||
                 !equals_digest(digest, file["sha256"] | ""))
             {
-                LittleFS.remove(kAssetTemporaryPath);
+
                 error =
                     "An asset failed decompression or verification";
                 break;
             }
-            if (!LittleFS.rename(
-                    kAssetTemporaryPath, path.c_str()))
+            AssetRecord record = {};
+            strlcpy(record.path, path.c_str(), sizeof(record.path));
+            strlcpy(record.digest, digest.c_str(), sizeof(record.digest));
+            record.existed = LittleFS.exists(record.path);
+            if (index.write(reinterpret_cast<const uint8_t *>(&record), sizeof(record)) != sizeof(record))
             {
-                LittleFS.remove(kAssetTemporaryPath);
-                error = "Could not install a verified asset";
+                error = "Cannot write asset index";
                 break;
             }
         }
@@ -369,7 +372,7 @@ bool install_assets(
 
     const String zip_digest = input.finish();
     http.end();
-    LittleFS.remove(kAssetTemporaryPath);
+
     if (error.length())
         return false;
     if (!central_directory || processed != files.size() ||
@@ -379,11 +382,20 @@ bool install_assets(
         return false;
     }
 
+    index.close();
+    fs::File check = LittleFS.open(kBatchIndex);
+    if (!check || check.size() != changed * sizeof(AssetRecord) ||
+        !state.preferences->putUInt("otaBytes", check.size()) ||
+        !set_phase(*state.preferences, AssetPhase::Staged))
+    {
+        error = "Cannot seal the asset index";
+        return false;
+    }
     // A release describes files to install, not ownership of everything
     // else on the shared volume. Never sweep user projects or media.
     set_progress(
         state, UpdateStage::InstallingAssets, 100,
-        "LittleFS assets installed");
+        "LittleFS assets staged");
 
     portENTER_CRITICAL(&state.mux);
     state.snapshot.changed_assets = changed;

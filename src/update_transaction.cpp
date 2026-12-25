@@ -1,0 +1,125 @@
+#ifdef MACLOCK_UPDATE_INSTALL_FRAGMENT
+// Nothing in the live tree changes until the matching image actually boots.
+// Each old file is moved, not copied. The index is durable before PendingBoot.
+constexpr char kBatchDir[] = "/.ota";
+constexpr char kBatchIndex[] = "/.ota/index";
+struct AssetRecord
+{
+    char path[192];
+    char digest[65];
+    uint8_t existed;
+};
+
+String batch_path(size_t index, bool old = false)
+{
+    return String(old ? "/.ota/o" : "/.ota/n") + String(index);
+}
+
+bool set_phase(Preferences &prefs, AssetPhase phase)
+{
+    return prefs.putUChar("otaPhase", static_cast<uint8_t>(phase)) == 1;
+}
+
+bool clear_batch(Preferences &prefs)
+{
+    if (LittleFS.exists(kBatchDir))
+    {
+        fs::File dir = LittleFS.open(kBatchDir);
+        if (!dir || !dir.isDirectory()) return false;
+        while (fs::File entry = dir.openNextFile())
+        {
+            const String path = entry.path();
+            entry.close();
+            if (!LittleFS.remove(path.c_str())) return false;
+        }
+        dir.close();
+        if (!LittleFS.rmdir(kBatchDir)) return false;
+    }
+    return set_phase(prefs, AssetPhase::Idle);
+}
+
+bool begin_batch(Preferences &prefs, bool refresh, const char *target,
+                 const String &payload, String &error)
+{
+    SHA256Builder hash;
+    hash.begin();
+    hash.add(reinterpret_cast<const uint8_t *>(payload.c_str()), payload.length());
+    hash.calculate();
+    if (prefs.getUChar("otaPhase", 0) || LittleFS.exists(kBatchDir) ||
+        !prefs.putString("otaSource", MACLOCK_VERSION) ||
+        !prefs.putString("assetTarget", target) ||
+        !prefs.putString("otaManifest", hash.toString()) ||
+        !prefs.putBool("otaRefresh", refresh) ||
+        !set_phase(prefs, AssetPhase::Preparing) ||
+        !LittleFS.mkdir(kBatchDir))
+    {
+        error = "Cannot start asset journal; restart to recover";
+        return false;
+    }
+    return true;
+}
+
+bool replay_batch(Preferences &prefs, bool undo)
+{
+    fs::File index = LittleFS.open(kBatchIndex);
+    if (!index || index.size() != prefs.getUInt("otaBytes", UINT32_MAX) ||
+        index.size() % sizeof(AssetRecord)) return false;
+    const size_t count = index.size() / sizeof(AssetRecord);
+    for (size_t i = 0; i < count; ++i)
+    {
+        AssetRecord record = {};
+        if (index.read(reinterpret_cast<uint8_t *>(&record), sizeof(record)) != sizeof(record) ||
+            record.path[191] || record.digest[64] || !valid_asset_path(record.path))
+            return false;
+        const String staged = batch_path(i), backup = batch_path(i, true);
+        const char *path = record.path;
+        if (undo)
+        {
+            if (LittleFS.exists(backup.c_str()))
+            {
+                if (!LittleFS.rename(backup.c_str(), path)) return false;
+            }
+            else if (!record.existed && !LittleFS.exists(staged.c_str()) &&
+                     LittleFS.exists(path) && !LittleFS.remove(path)) return false;
+            continue;
+        }
+        if (LittleFS.exists(staged.c_str()))
+        {
+            if (!ensure_parent_directories(path)) return false;
+            if (record.existed && !LittleFS.exists(backup.c_str()) &&
+                !LittleFS.rename(path, backup.c_str())) return false;
+            if (LittleFS.exists(path) || !LittleFS.rename(staged.c_str(), path))
+                return false;
+        }
+        String digest;
+        if (!hash_file(path, digest) || !equals_digest(digest, record.digest)) return false;
+    }
+    return true;
+}
+
+bool commit_batch(Preferences &prefs)
+{
+    if (!set_phase(prefs, AssetPhase::Committed)) return false;
+    return prefs.putString("assetVer", prefs.getString("assetTarget", "")) &&
+           clear_batch(prefs);
+}
+
+bool recover_batch(Preferences &prefs, bool pending)
+{
+    const auto phase = static_cast<AssetPhase>(prefs.getUChar("otaPhase", 0));
+    const auto action = assetBootAction(phase, prefs.getBool("otaRefresh", false),
+        prefs.getString("assetTarget", "") == MACLOCK_VERSION);
+    switch (action)
+    {
+    case BootAction::None: return phase == AssetPhase::Idle;
+    case BootAction::Discard: return clear_batch(prefs);
+    case BootAction::Restore:
+        return replay_batch(prefs, true) && set_phase(prefs, AssetPhase::RolledBack) &&
+               clear_batch(prefs);
+    case BootAction::Activate:
+        return replay_batch(prefs, false) && (pending || commit_batch(prefs));
+    case BootAction::Finalize: return commit_batch(prefs);
+    }
+    return false;
+}
+#endif

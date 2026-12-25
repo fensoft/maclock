@@ -27,18 +27,6 @@ void UpdateService::begin(Preferences &preferences)
               preferences.getString("otaIgnored", ""));
     state_->release_etag =
         preferences.getString("otaEtag", "");
-    state_->install_requested =
-        preferences.getBool("assetWork", false);
-    state_->asset_refresh_requested =
-        !LittleFS.exists(kAssetProbePath);
-    if (state_->install_requested)
-    {
-        state_->snapshot.stage = UpdateStage::InstallingAssets;
-        copy_text(
-            state_->snapshot.message,
-            sizeof(state_->snapshot.message),
-            "Interrupted update will resume after Wi-Fi connects");
-    }
 #ifdef MACLOCK_LOCAL
     state_->snapshot.supported = false;
     state_->snapshot.stage = UpdateStage::Idle;
@@ -54,6 +42,17 @@ void UpdateService::begin(Preferences &preferences)
         state_->pending_verify = true;
         state_->validation_started_ms = millis();
     }
+    state_->recovery_ok = recover_batch(preferences, state_->pending_verify);
+    if (!state_->recovery_ok)
+    {
+        state_->snapshot.supported = false;
+        set_error(*state_, "Asset recovery incomplete; restart to retry");
+        if (state_->pending_verify)
+            esp_ota_mark_app_invalid_rollback_and_reboot();
+    }
+    copy_text(state_->snapshot.asset_version, sizeof(state_->snapshot.asset_version),
+              preferences.getString("assetVer", ""));
+    state_->asset_refresh_requested = !LittleFS.exists(kAssetProbePath);
 #endif
 }
 
@@ -65,16 +64,15 @@ void UpdateService::tick(
     if (!state_)
         return;
 #ifndef MACLOCK_LOCAL
-    if (state_->pending_verify &&
+    if (state_->recovery_ok && state_->pending_verify &&
         millis() - state_->validation_started_ms >=
             kFirstBootValidationMs)
     {
         if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK)
         {
             state_->pending_verify = false;
-            if (state_->preferences)
-                state_->preferences->putBool(
-                    "otaPending", false);
+            if (state_->preferences->getUChar("otaPhase", 0) == static_cast<uint8_t>(AssetPhase::PendingBoot))
+                commit_batch(*state_->preferences);
         }
     }
 #endif
@@ -82,10 +80,6 @@ void UpdateService::tick(
     const uint32_t now = millis();
     if (allow_network_check && needsNetworkCheck(wifi))
         start_worker(*state_, WorkerAction::Check);
-    if (state_->install_requested &&
-        start_worker(*state_, WorkerAction::Install))
-        state_->install_requested = false;
-
     portENTER_CRITICAL(&state_->mux);
     if (state_->admission.owner || state_->snapshot.reboot_required || !allow_device_prompt ||
         static_cast<int32_t>(

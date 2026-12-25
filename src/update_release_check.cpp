@@ -1,6 +1,7 @@
 #ifdef MACLOCK_UPDATE_COMBINED_SOURCE
 #include "update_service.h"
 #include "update_admission.h"
+#include "update_transaction.h"
 #include "update_service_internal.h"
 
 #include <Arduino.h>
@@ -184,7 +185,7 @@ bool valid_asset_path(const char *path)
 {
     const size_t length = path ? strlen(path) : 0;
     if (!path || path[0] != '/' || path[1] == '\0' ||
-        protected_user_path(path) ||
+        protected_user_path(path) || !strncmp(path, "/.", 2) ||
         strstr(path, "..") || strchr(path, '\\') ||
         strstr(path, "//") ||
         strcmp(path, kAssetTemporaryPath) == 0 ||
@@ -776,7 +777,7 @@ struct UpdateService::State
     WorkerAction requested_action = WorkerAction::None;
     bool action_pending = false;
     bool check_requested = true;
-    bool install_requested = false;
+    bool recovery_ok = true;
     bool asset_refresh_requested = false;
     bool first_check_complete = false;
     bool pending_verify = false;

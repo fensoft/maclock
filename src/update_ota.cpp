@@ -135,6 +135,12 @@ bool install_firmware(
         error = "The firmware SHA-256 does not match";
         return false;
     }
+    if (!set_phase(*state.preferences, AssetPhase::PendingBoot))
+    {
+        Update.abort();
+        error = "Cannot persist the pending boot";
+        return false;
+    }
     if (!Update.end(false))
     {
         error = String("Firmware validation failed: ") +
@@ -173,23 +179,13 @@ bool perform_install(UpdateService::State &state)
         set_error(state, error);
         return false;
     }
-    if (state.preferences)
+    if (!install_assets(state, manifest["assets"].as<JsonObjectConst>(),
+                        state.assets_url, error, payload, target_version, false))
     {
-        state.preferences->putBool("assetWork", true);
-        state.preferences->putString(
-            "assetTarget", target_version);
-    }
-    if (!install_assets(
-            state, manifest["assets"].as<JsonObjectConst>(),
-            state.assets_url, error))
-    {
+        if (state.preferences->getUChar("otaPhase", 0) == static_cast<uint8_t>(AssetPhase::Preparing))
+            clear_batch(*state.preferences);
         set_error(state, error);
         return false;
-    }
-    if (state.preferences)
-    {
-        state.preferences->putBool("assetWork", false);
-        state.preferences->remove("assetTarget");
     }
     set_progress(
         state, UpdateStage::DownloadingFirmware, 0,
@@ -198,19 +194,12 @@ bool perform_install(UpdateService::State &state)
             state, manifest["firmware"].as<JsonObjectConst>(),
             error))
     {
+        clear_batch(*state.preferences);
         set_error(state, error);
         return false;
     }
 
-    if (state.preferences)
-    {
-        state.preferences->putString("assetVer", target_version);
-        state.preferences->putBool("otaPending", true);
-    }
     portENTER_CRITICAL(&state.mux);
-    copy_text(
-        state.snapshot.asset_version,
-        sizeof(state.snapshot.asset_version), target_version);
     state.snapshot.stage = UpdateStage::ReadyToReboot;
     state.snapshot.busy = false;
     state.snapshot.progress = 100;
@@ -269,17 +258,17 @@ bool perform_asset_refresh(UpdateService::State &state)
     }
     if (!install_assets(state,
             manifest["assets"].as<JsonObjectConst>(),
-            assets_url, error))
+            assets_url, error, payload, target_version, true) ||
+        !set_phase(*state.preferences, AssetPhase::PendingBoot))
     {
-        set_error(state, error);
+        const auto phase = static_cast<AssetPhase>(state.preferences->getUChar("otaPhase", 0));
+        if (phase == AssetPhase::Preparing || phase == AssetPhase::Staged)
+            clear_batch(*state.preferences);
+        set_error(state, error.length() ? error : String("Cannot persist pending refresh"));
         return false;
     }
 
-    if (state.preferences)
-        state.preferences->putString("assetVer", target_version);
     portENTER_CRITICAL(&state.mux);
-    copy_text(state.snapshot.asset_version,
-        sizeof(state.snapshot.asset_version), target_version);
     state.snapshot.stage = UpdateStage::ReadyToReboot;
     state.snapshot.busy = false;
     state.snapshot.progress = 100;

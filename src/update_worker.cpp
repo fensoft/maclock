@@ -47,7 +47,7 @@ bool start_worker(
 
     portENTER_CRITICAL(&state.mux);
     const auto generation = state.admission.reserve(
-        state.snapshot.busy || (action == WorkerAction::Install &&
+        !state.recovery_ok || state.pending_verify || state.snapshot.busy || (action == WorkerAction::Install &&
                                 !state.snapshot.update_available),
         state.snapshot.reboot_required);
     if (!generation)
