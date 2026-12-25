@@ -4,6 +4,15 @@
 
 namespace face_render
 {
+template <typename T>
+bool changed(T &previous, T next)
+{
+    if (previous == next)
+        return false;
+    previous = next;
+    return true;
+}
+
 constexpr unsigned frameMs(bool secondsHand, bool continuous)
 {
     return secondsHand && continuous ? 20 : 100;

@@ -20,4 +20,8 @@ int main()
     assert(face_render::frameMs(false, true) == 100);
     assert(face_render::frameMs(true, false) == 100);
     assert(face_render::frameMs(true, true) == 20);
+    int rotation = -1;
+    assert(face_render::changed(rotation, 0));
+    assert(!face_render::changed(rotation, 0));
+    assert(face_render::changed(rotation, 1));
 }

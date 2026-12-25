@@ -137,6 +137,23 @@ static bool custom_face_localize_template(
     return !*value;
 }
 
+static void set_face_visibility(lv_obj_t *object, bool visible)
+{
+    if (lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN) == visible)
+    {
+        if (visible)
+            lv_obj_clear_flag(object, LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void set_face_opacity(lv_obj_t *object, lv_opa_t opacity)
+{
+    if (lv_obj_get_style_opa(object, LV_PART_MAIN) != opacity)
+        lv_obj_set_style_opa(object, opacity, 0);
+}
+
 static bool render_custom_text(
     lv_obj_t *parent, CustomFaceDynamicText &state,
     const char *text, const ClockRenderSnapshot &snapshot)
@@ -205,8 +222,8 @@ static bool render_custom_text(
         lv_obj_set_pos(colon, state.x + cursor_x, state.y);
         lv_obj_set_width(colon, colon_width);
         lv_obj_set_style_text_align(colon, LV_TEXT_ALIGN_LEFT, 0);
-        lv_obj_set_style_opa(colon,
-            custom_colon_visible(snapshot) ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        set_face_opacity(colon,
+            custom_colon_visible(snapshot) ? LV_OPA_COVER : LV_OPA_TRANSP);
         cursor_x += colon_width;
         segment_start = cursor + 1;
     }
@@ -784,15 +801,19 @@ static void update_custom_line(
         value = now.minute() + precise_second / 60.0f;
     else if (!strcmp(line.angle_template, "{second}"))
         value = precise_second;
-    line.points[0] = {line.length, line.length};
-    line.points[1] = {line.length, 0};
-    lv_line_set_points(line.object, line.points, 2);
-    lv_obj_set_size(line.object, line.length * 2, line.length * 2);
-    lv_obj_set_pos(line.object, line.x - line.length, line.y - line.length);
-    lv_obj_set_style_transform_pivot_x(line.object, line.length, 0);
-    lv_obj_set_style_transform_pivot_y(line.object, line.length, 0);
-    lv_obj_set_style_transform_rotation(line.object,
-        static_cast<int32_t>(lroundf(value / line.maximum * 3600.0f)), 0);
+    if (line.rotation == INT32_MIN)
+    {
+        line.points[0] = {line.length, line.length};
+        line.points[1] = {line.length, 0};
+        lv_line_set_points(line.object, line.points, 2);
+        lv_obj_set_size(line.object, line.length * 2, line.length * 2);
+        lv_obj_set_pos(line.object, line.x - line.length, line.y - line.length);
+        lv_obj_set_style_transform_pivot_x(line.object, line.length, 0);
+        lv_obj_set_style_transform_pivot_y(line.object, line.length, 0);
+    }
+    const int32_t rotation = static_cast<int32_t>(lroundf(value / line.maximum * 3600.0f));
+    if (face_render::changed(line.rotation, rotation))
+        lv_obj_set_style_transform_rotation(line.object, rotation, 0);
 }
 }
 
@@ -1194,10 +1215,8 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
     for (size_t i = 0; i < custom_visibility_count; ++i)
     {
         CustomFaceVisibility &visibility = custom_visibility[i];
-        if (custom_face_visible(visibility.expression, snapshot))
-            lv_obj_clear_flag(visibility.object, LV_OBJ_FLAG_HIDDEN);
-        else
-            lv_obj_add_flag(visibility.object, LV_OBJ_FLAG_HIDDEN);
+        set_face_visibility(visibility.object,
+            custom_face_visible(visibility.expression, snapshot));
     }
 
     const uint32_t now = millis();
@@ -1216,10 +1235,7 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
         const bool visible = custom_face_visible(text_state.visible_if, snapshot);
         for (size_t part = 0; part < text_state.part_count; ++part)
         {
-            if (visible)
-                lv_obj_clear_flag(text_state.parts[part], LV_OBJ_FLAG_HIDDEN);
-            else
-                lv_obj_add_flag(text_state.parts[part], LV_OBJ_FLAG_HIDDEN);
+            set_face_visibility(text_state.parts[part], visible);
         }
     }
 
@@ -1263,8 +1279,8 @@ void ClockView::refreshCustomFaceWidgets(
         CustomFaceWidget &widget = custom_widgets[i];
         if (widget.type == CustomFaceWidgetType::Colon)
         {
-            lv_obj_set_style_opa(widget.root,
-                !widget.blink || custom_colon_visible(snapshot) ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+            set_face_opacity(widget.root,
+                !widget.blink || custom_colon_visible(snapshot) ? LV_OPA_COVER : LV_OPA_TRANSP);
             continue;
         }
         char text[64];

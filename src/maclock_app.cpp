@@ -409,6 +409,7 @@ struct CustomFaceDynamicLine
     lv_obj_t *object = nullptr;
     lv_point_precise_t points[2] = {};
     char angle_template[32] = {};
+    int32_t rotation = INT32_MIN;
     float maximum = 0.0f;
     int16_t x = 0;
     int16_t y = 0;
