@@ -1,4 +1,6 @@
 <script setup>
+import { createImageCache, serializeProject } from "./projectAssets";
+import { projectOptions } from "./projectOptions";
 import { publishRevision } from "./projectRevision";
 import { projectError } from "./projectContract";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
@@ -37,9 +39,8 @@ const t = (key, replacements = {}) => translate(language.value, key, replacement
 const tick = ref(0);
 const previewScale = ref(2);
 const drag = ref(null);
-const images = new Map();
-const imageUrls = new Map();
-const localImageTemplates = new Map();
+const imageCache = createImageCache();
+const { images, imageUrls, localImageTemplates } = imageCache;
 const glyphs = new Map();
 const pendingGlyphs = new Set();
 const project = ref({
@@ -101,7 +102,7 @@ function makeObject(type) {
 }
 function assetUrl(projectName, asset) { return isLoading.value ? loadingScreenAssetUrl(projectName, asset) : clockFaceAssetUrl(projectName, asset); }
 function listAssets(projectName) { return isLoading.value ? listLoadingScreenAssets(projectName) : listClockFaceAssets(projectName); }
-function loadProject(projectName) { return isLoading.value ? loadLoadingScreen(projectName) : loadClockFace(projectName); }
+function loadProject(projectName, signal) { return isLoading.value ? loadLoadingScreen(projectName, signal) : loadClockFace(projectName, signal); }
 function saveProject(projectName, json, create) { return isLoading.value ? saveLoadingScreen(projectName, json, create) : saveClockFace(projectName, json, create); }
 function uploadAsset(projectName, asset, blob, mode) { return isLoading.value ? uploadLoadingScreenAsset(projectName, asset, blob, mode) : uploadClockFaceAsset(projectName, asset, blob, mode); }
 function addSelectedObject() {
@@ -109,7 +110,7 @@ function addSelectedObject() {
   if (newObjectType.value === "image") upload.value?.click();
   else makeObject(newObjectType.value);
 }
-function removeObject() { if (object.value) { project.value.objects.splice(selected.value, 1); selected.value = Math.min(selected.value, project.value.objects.length - 1); render(); } }
+function removeObject() { if (object.value) { imageCache.remove(object.value.id); project.value.objects.splice(selected.value, 1); selected.value = Math.min(selected.value, project.value.objects.length - 1); render(); } }
 function duplicateObject() {
   const original = object.value;
   if (!original) return;
@@ -122,9 +123,7 @@ function duplicateObject() {
   copy.x = Number(copy.x || 0) + 6;
   copy.y = Number(copy.y || 0) + 6;
   if (copy.type === "image") {
-    for (const cache of [images, imageUrls, localImageTemplates]) {
-      if (cache.has(original.id)) cache.set(copy.id, cache.get(original.id));
-    }
+    imageCache.copy(original.id, copy.id);
   }
   project.value.objects.splice(selected.value + 1, 0, copy);
   selected.value++;
@@ -293,7 +292,7 @@ function removeVisibleRule(index) { const rules = visibleRules.value; rules.spli
 function selectFont() { const font = lvglFonts.value.find((entry) => entry.id === object.value?.font_family); if (font) object.value.font_size = font.size; render(); }
 function fileToDataUrl(file) { return new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file); }); }
 function loadImage(source) { return new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = reject; image.src = source; }); }
-function projectJson() { return JSON.stringify({ ...project.value, objects: project.value.objects.map(({ assetName, ratio, source, editor, ...item }) => item.type === "image" ? { ...item, template: item.template || source || "" } : item) }, null, 2); }
+function projectJson() { return serializeProject(project.value); }
 function download(name, blob) { const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
 function crc32(bytes) { let crc = 0xFFFFFFFF; for (const byte of bytes) { crc ^= byte; for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1)); } return (crc ^ 0xFFFFFFFF) >>> 0; }
 function zipEntries(entries) { const encoder = new TextEncoder(); const chunks = []; const central = []; let offset = 0; const u16 = (value) => Uint8Array.of(value & 255, (value >>> 8) & 255); const u32 = (value) => Uint8Array.of(value & 255, (value >>> 8) & 255, (value >>> 16) & 255, (value >>> 24) & 255); const join = (parts) => { const size = parts.reduce((sum, part) => sum + part.length, 0); const data = new Uint8Array(size); let at = 0; parts.forEach((part) => { data.set(part, at); at += part.length; }); return data; }; entries.forEach(({ name, data }) => { const nameBytes = encoder.encode(name); const crc = crc32(data); const local = join([u32(0x04034B50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0), nameBytes, data]); chunks.push(local); central.push(join([u32(0x02014B50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset), nameBytes])); offset += local.length; }); const centralData = join(central); return new Blob([...chunks, centralData, join([u32(0x06054B50), u16(0), u16(0), u16(entries.length), u16(entries.length), u32(centralData.length), u32(offset), u16(0)])], { type: "application/zip" }); }
@@ -325,10 +324,10 @@ async function importArchive(event) {
   } catch { status.value = t("faceEditorArchiveUnsupported", { project: projectLabel.value }); }
   finally { event.target.value = ""; }
 }
-async function refreshSavedFaces() { try { const result = isLoading.value ? await fetchLoadingScreens() : await fetchClockFaces(); savedFaces.value = isLoading.value ? result.screens || [] : result.faces || []; savedFaceOptions.value = await Promise.all(savedFaces.value.map(async (id) => { const face = await loadProject(id); return { id, name: face.name || id }; })); if (!savedFaces.value.includes(selectedFace.value) && savedFaces.value.length) selectedFace.value = savedFaces.value[0]; } catch { status.value = t("faceEditorListFailed", { project: projectLabel.value }); } }
+async function refreshSavedFaces() { try { const result = isLoading.value ? await fetchLoadingScreens() : await fetchClockFaces(); savedFaces.value = isLoading.value ? result.screens || [] : result.faces || []; savedFaceOptions.value = await projectOptions(savedFaces.value, loadProject, lifecycle.signal); if (!savedFaces.value.includes(selectedFace.value) && savedFaces.value.length) selectedFace.value = savedFaces.value[0]; } catch { status.value = t("faceEditorListFailed", { project: projectLabel.value }); } }
 async function openFromMaclock() {
   try {
-    const loaded = await loadProject(selectedFace.value); project.value = loaded; images.clear(); imageUrls.clear(); localImageTemplates.clear();
+    const loaded = await loadProject(selectedFace.value); project.value = loaded; imageCache.clear();
     for (const item of project.value.objects.filter((entry) => entry.type === "image" && !String(entry.template || "").includes("{i2c}"))) {
       item.template ||= item.source || "";
       const asset = String(format(item.template)).split("/").pop(); if (!asset) continue;
@@ -346,7 +345,7 @@ function newProject() {
   selected.value = -1;
   selectedFace.value = "";
   localStorage.removeItem(lastProjectKey.value);
-  images.clear(); imageUrls.clear(); localImageTemplates.clear();
+  imageCache.clear();
   status.value = t("faceEditorNewProject", { project: projectLabel.value });
   render();
 }
@@ -485,6 +484,7 @@ async function previewProject() {
   try { await previewLoadingScreen(selectedFace.value); status.value = t("loadingPreviewStarted"); } catch { status.value = t("faceEditorLoadingPreviewUnavailable"); }
 }
 async function importJson() { try { const parsed = JSON.parse(await navigator.clipboard.readText()); const error = projectError(parsed, isLoading.value); if (error) { status.value = error; return; } project.value = parsed; selected.value = parsed.objects.length ? 0 : -1; status.value = t("faceEditorJsonImported"); render(); } catch { status.value = t("faceEditorClipboardInvalid", { project: projectLabel.value }); } }
+const lifecycle = new AbortController();
 let timer = 0;
 let previewResizeObserver = null;
 function updatePreviewScale() {
@@ -499,10 +499,10 @@ function toggleMenu(menu) { openMenu.value = openMenu.value === menu ? null : me
 function closeMenus() { openMenu.value = null; }
 function runMenuCommand(command) { closeMenus(); return command(); }
 function closeMenuOnOutsideClick(event) { if (!menuBar.value?.contains(event.target)) closeMenus(); }
-function closeMenuOnEscape(event) { if (event.key === "Escape") closeMenus(); }
-onMounted(async () => { render(); updatePreviewScale(); window.addEventListener("resize", updatePreviewScale); previewResizeObserver = new ResizeObserver(updatePreviewScale); if (preview.value) previewResizeObserver.observe(preview.value); const [fontResult, state] = await Promise.all([fetchClockFaceFonts(), fetchState().catch(() => ({}))]); lvglFonts.value = fontResult.fonts || []; sounds.value = state.sounds || []; freeStorage.value = Number(state.storage?.free) || Infinity; language.value = Number(state.appearance?.language) || 0; previewLanguage.value = ["en", "fr", "es", "de", "it"][language.value] || "en"; await refreshSavedFaces(); const lastFace = localStorage.getItem(lastProjectKey.value); if (lastFace && savedFaces.value.includes(lastFace)) selectedFace.value = lastFace; if (selectedFace.value) await openFromMaclock(); window.addEventListener("keydown", nudge); timer = window.setInterval(() => { tick.value = Math.floor(Date.now() / 1000); render(); }, 1000); });
-onMounted(() => { window.addEventListener("pointerdown", closeMenuOnOutsideClick); window.addEventListener("keydown", closeMenuOnEscape); });
-onBeforeUnmount(() => { window.clearInterval(timer); window.removeEventListener("keydown", nudge); window.removeEventListener("keydown", closeMenuOnEscape); window.removeEventListener("pointerdown", closeMenuOnOutsideClick); window.removeEventListener("resize", updatePreviewScale); previewResizeObserver?.disconnect(); });
+function closeMenuOnEscape(event) { if (event.key === "Escape" && openMenu.value) { event.preventDefault(); closeMenus(); } }
+onMounted(async () => { render(); updatePreviewScale(); window.addEventListener("resize", updatePreviewScale); previewResizeObserver = new ResizeObserver(updatePreviewScale); if (preview.value) previewResizeObserver.observe(preview.value); const [fontResult, state] = await Promise.all([fetchClockFaceFonts(), fetchState().catch(() => ({}))]); lvglFonts.value = fontResult.fonts || []; sounds.value = state.sounds || []; freeStorage.value = Number(state.storage?.free) || Infinity; language.value = Number(state.appearance?.language) || 0; previewLanguage.value = ["en", "fr", "es", "de", "it"][language.value] || "en"; await refreshSavedFaces(); const lastFace = localStorage.getItem(lastProjectKey.value); if (lastFace && savedFaces.value.includes(lastFace)) selectedFace.value = lastFace; if (selectedFace.value) await openFromMaclock(); if (lifecycle.signal.aborted) return; window.addEventListener("keydown", nudge); timer = window.setInterval(() => { tick.value = Math.floor(Date.now() / 1000); render(); }, 1000); });
+onMounted(() => { window.addEventListener("pointerdown", closeMenuOnOutsideClick); window.addEventListener("keydown", closeMenuOnEscape, true); });
+onBeforeUnmount(() => { lifecycle.abort(); window.clearInterval(timer); window.removeEventListener("keydown", nudge); window.removeEventListener("keydown", closeMenuOnEscape, true); window.removeEventListener("pointerdown", closeMenuOnOutsideClick); window.removeEventListener("resize", updatePreviewScale); previewResizeObserver?.disconnect(); });
 watch(project, () => nextTick(render), { deep: true });
 </script>
 

@@ -264,8 +264,8 @@ async function parseResponse(response) {
   return payload;
 }
 
-async function realFetch(path) {
-  const response = await fetch(path, { cache: "no-store" });
+async function realFetch(path, signal) {
+  const response = await fetch(path, { cache: "no-store", signal });
   return parseResponse(response);
 }
 
@@ -407,17 +407,17 @@ export async function fetchState() {
   return clone(demoState);
 }
 
-export async function fetchMiniVmacFiles() {
-  if (!import.meta.env.DEV) return realFetch("/api/minivmac/files");
+export async function fetchMiniVmacFiles(signal) {
+  if (!import.meta.env.DEV) return realFetch("/api/minivmac/files", signal);
   await new Promise((resolve) => setTimeout(resolve, 100));
   return { files: clone(demoMiniVmacFiles) };
 }
 
-export async function fetchScreensaverPhotos() {
+export async function fetchScreensaverPhotos(signal) {
   if (import.meta.env.DEV) {
     return { photos: clone(demoScreensaverPhotos) };
   }
-  return realFetch("/api/screensaver/photos");
+  return realFetch("/api/screensaver/photos", signal);
 }
 
 export function screensaverPhotoUrl(name) {
@@ -478,14 +478,14 @@ export async function fetchClockFaceGlyph(font, code) {
   return realFetch(`/api/clockface/glyph?spec=${encodeURIComponent(`${font}__${code}`)}`);
 }
 
-export async function fetchClockFaces() {
+export async function fetchClockFaces(signal) {
   if (import.meta.env.DEV) return { faces: [...demoClockFaces] };
-  return realFetch("/api/clockface/list");
+  return realFetch("/api/clockface/list", signal);
 }
 
-export async function loadClockFace(name) {
+export async function loadClockFace(name, signal) {
   if (import.meta.env.DEV) return clone(demoClockFaceProjects.get(name));
-  const response = await fetch(`/api/clockface/project?name=${encodeURIComponent(name)}`);
+  const response = await fetch(`/api/clockface/project?name=${encodeURIComponent(name)}`, { signal });
   if (!response.ok) throw new Error("Clock face could not be loaded");
   return response.json();
 }
@@ -524,18 +524,18 @@ export function clockFaceAssetUrl(face, name) {
 const demoLoadingScreens = [];
 const demoLoadingProjects = new Map();
 
-export async function fetchLoadingScreens() {
+export async function fetchLoadingScreens(signal) {
   if (import.meta.env.DEV) return { screens: [...demoLoadingScreens] };
-  return realFetch("/api/loading/list");
+  return realFetch("/api/loading/list", signal);
 }
 
-export async function loadLoadingScreen(name) {
+export async function loadLoadingScreen(name, signal) {
   if (import.meta.env.DEV) {
     const project = demoLoadingProjects.get(name);
     if (!project) throw new Error("Loading screen could not be loaded");
     return clone(project);
   }
-  const response = await fetch(`/api/loading/project?name=${encodeURIComponent(name)}`);
+  const response = await fetch(`/api/loading/project?name=${encodeURIComponent(name)}`, { signal });
   if (!response.ok) throw new Error("Loading screen could not be loaded");
   return response.json();
 }
@@ -616,8 +616,8 @@ export function miniVmacDownloadUrl(slot) {
   return `/api/minivmac/download?slot=${encodeURIComponent(slot)}`;
 }
 
-export async function fetchStatus() {
-  if (!import.meta.env.DEV) return realFetch("/api/status");
+export async function fetchStatus(signal) {
+  if (!import.meta.env.DEV) return realFetch("/api/status", signal);
   if (demoState.timer.active) {
     demoState.timer.remaining = Math.max(
       0,

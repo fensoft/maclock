@@ -1684,6 +1684,7 @@ hr {
 }
 
 .dialog-shade {
+  overflow: auto;
   position: fixed;
   z-index: 60;
   inset: 0;
@@ -1694,6 +1695,9 @@ hr {
 }
 
 .classic-confirm {
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  overflow-wrap: anywhere;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 16px 18px;

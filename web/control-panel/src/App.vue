@@ -11,19 +11,16 @@ import {
 import {
   deleteScreensaverPhoto,
   deleteSound,
-  exportConfiguration,
   fetchMiniVmacFiles,
   fetchClockFaces,
   fetchLoadingScreens,
   fetchScreensaverPhotos,
   fetchState,
-  fetchStatus,
   loadClockFace,
   loadLoadingScreen,
   importSoundUrl,
   miniVmacDownloadUrl,
   postForm,
-  restoreConfiguration,
   searchMyInstants as searchMyInstantsApi,
   uploadSound,
   uploadFirmware,
@@ -31,6 +28,10 @@ import {
   uploadScreensaverPhoto,
   screensaverPhotoUrl,
 } from "./api";
+import { useBackupTransfers } from "./useBackupTransfers";
+import { editableSnapshot } from "./editableSnapshot";
+import { useStatusPolling } from "./useStatusPolling";
+import { projectOptions } from "./face_editor/projectOptions";
 import { useAutosave } from "./useAutosave";
 import MacButton from "./components/MacButton.vue";
 import MacWindow from "./components/MacWindow.vue";
@@ -90,7 +91,6 @@ const launcherRef = ref(null);
 const activeWindowRef = ref(null);
 const soundFileInput = ref(null);
 const firmwareFileInput = ref(null);
-const backupFileInput = ref(null);
 const soundDragActive = ref(false);
 const soundImportUrl = ref("");
 const myInstantsQuery = ref("");
@@ -99,8 +99,6 @@ const myInstantsSearched = ref(false);
 const deleteSoundTarget = ref(null);
 const screensaverPhotos = ref([]);
 const screensaverPhotoInput = ref(null);
-const restoreConfirmation = ref(false);
-const pendingBackupFile = ref(null);
 const faceOptions = ref([]);
 const loadingScreenOptions = ref([]);
 const colonBlinkEnabled = computed({
@@ -111,10 +109,10 @@ const colonBlinkEnabled = computed({
     }
   },
 });
-let statusPoll = 0;
+const { pollStatus, invalidateStatus } = useStatusPolling(panelState, timerRemaining);
+let disposed = false;
 let noticeTimeout = 0;
 let stateRevision = 0;
-let statusRevision = 0;
 let myInstantsAudio = null;
 
 const sounds = computed(() => panelState.value?.sounds || []);
@@ -146,7 +144,6 @@ const activePane = computed(() => ({
   chime: HourlyChimeApp,
   sounds: SoundManagerApp,
   update: SoftwareUpdateApp,
-  backup: ConfigurationBackupApp,
   minivmac: MiniVmacFilesApp,
 }[activeApp.value]));
 const activeAppTitle = computed(() =>
@@ -221,94 +218,6 @@ const upcomingAlarmText = computed(() => {
       : day;
   return `${t("nextAlarm")}: ${label} — ${schedule}, ${time}`;
 });
-
-function copyFields(source, fields) {
-  return fields.reduce((result, field) => {
-    result[field] = source[field];
-    return result;
-  }, {});
-}
-
-function editableSnapshot(appId) {
-  if (!panelState.value) return null;
-  switch (appId) {
-    case "appearance":
-      return copyFields(panelState.value.appearance, [
-        "language",
-        "face",
-        "customClockFace",
-        "loadingScreen",
-        "animationSpeed",
-        "colonBlink",
-        "continuousSeconds",
-        "showSeconds",
-        "theme",
-        "accent",
-        "fontSize",
-        "weather",
-        "flipSpeed",
-        "brightness",
-        "hourFormat",
-        "leadingZero",
-        "seconds",
-        "weekday",
-      ]);
-    case "location":
-      return copyFields(panelState.value.location, ["city", "country"]);
-    case "screensaver":
-      return copyFields(panelState.value.screensaver, ["mode", "delay"]);
-    case "timer":
-      return copyFields(panelState.value.timer, [
-        "minutes",
-        "sound",
-        "volume",
-      ]);
-    case "alarms":
-      return panelState.value.alarms.map((alarm) =>
-        copyFields(alarm, [
-          "enabled",
-          "hour",
-          "minute",
-          "weekdays",
-          "sound",
-          "volume",
-          "oneTime",
-          "gradualVolume",
-          "sunrise",
-          "label",
-        ]),
-      );
-    case "night":
-      return copyFields(panelState.value.night, [
-        "enabled",
-        "start",
-        "end",
-        "screenOff",
-        "offHour",
-      ]);
-    case "chime":
-      return copyFields(panelState.value.chime, [
-        "mode",
-        "sound",
-        "volume",
-        "quiet",
-        "quietStart",
-        "quietEnd",
-      ]);
-    case "sounds":
-      return copyFields(panelState.value.systemSounds, [
-        "startup",
-        "startupVolume",
-        "floppy",
-        "floppyVolume",
-      ]);
-    case "update":
-    case "backup":
-      return null;
-    default:
-      return null;
-  }
-}
 
 function appUrlId(appId) {
   return String(appId || "").replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();
@@ -395,7 +304,8 @@ function closeActiveApp(clearSelection = false) {
 }
 
 function handleGlobalKeydown(event) {
-  if (event.key !== "Escape") return;
+  if (event.key !== "Escape" || event.defaultPrevented) return;
+  if (busy.value && (restoreConfirmation.value || deleteSoundTarget.value)) return;
   event.preventDefault();
   if (deleteSoundTarget.value) {
     deleteSoundTarget.value = null;
@@ -440,13 +350,9 @@ async function loadState({ quiet = false } = {}) {
     const revision = ++stateRevision;
     const state = await fetchState();
     if (revision !== stateRevision) return;
-    ++statusRevision;
+    invalidateStatus();
     protectDrafts(state);
     panelState.value = state;
-    const miniVmac = await fetchMiniVmacFiles();
-    miniVmacFiles.value = miniVmac.files || [];
-    const photos = await fetchScreensaverPhotos();
-    screensaverPhotos.value = photos.photos || [];
     if (panelState.value.mqtt) {
       panelState.value.mqtt.password = "";
       panelState.value.mqtt.clearPassword = false;
@@ -564,28 +470,16 @@ async function runAction(
   }
 }
 
-async function loadFaceOptions() {
-  try {
-    const faces = (await fetchClockFaces()).faces || [];
-    faceOptions.value = await Promise.all(faces.map(async (id) => {
-      const project = await loadClockFace(id);
-      return { id, name: project.name || id };
-    }));
-  } catch {
-    faceOptions.value = [];
-  }
+async function loadFaceOptions(signal) {
+  const { faces = [] } = await fetchClockFaces(signal);
+  const options = await projectOptions(faces, loadClockFace, signal);
+  if (!signal.aborted) faceOptions.value = options;
 }
 
-async function loadLoadingScreenOptions() {
-  try {
-    const screens = (await fetchLoadingScreens()).screens || [];
-    loadingScreenOptions.value = await Promise.all(screens.map(async (id) => {
-      const project = await loadLoadingScreen(id);
-      return { id, name: project.name || id };
-    }));
-  } catch {
-    loadingScreenOptions.value = [];
-  }
+async function loadLoadingScreenOptions(signal) {
+  const { screens = [] } = await fetchLoadingScreens(signal);
+  const options = await projectOptions(screens, loadLoadingScreen, signal);
+  if (!signal.aborted) loadingScreenOptions.value = options;
 }
 
 function saveMqtt() {
@@ -648,11 +542,12 @@ function timerAction(action) {
 }
 
 const { unsaved, saveFailed, retrySaves, protectDrafts } = useAutosave({
-  activeApp, panelState, editableSnapshot, busy,
+  activeApp, panelState, busy,
+  editableSnapshot: id => editableSnapshot(id, panelState),
   onError: () => showNotice(t("saveError"), "error"),
   async onSaved(section, batch) {
     ++stateRevision;
-    ++statusRevision;
+    invalidateStatus();
     // The device acknowledges individual posts. Refresh only derived data,
     // never replace an editable form with a potentially older state response.
     if (["alarms", "location", "sounds", "chime", "timer"].includes(section)) {
@@ -827,44 +722,6 @@ async function confirmSoundDeletion() {
   }
 }
 
-async function pollStatus() {
-  if (!panelState.value) return;
-  try {
-    const revision = ++statusRevision;
-    const status = await fetchStatus();
-    if (revision !== statusRevision) return;
-    panelState.value.timer.active = status.timer.active;
-    panelState.value.timer.remaining = status.timer.remaining;
-    timerRemaining.value = status.timer.remaining || 0;
-    panelState.value.screensaver.active =
-      status.screensaver.active;
-    if (status.upcomingAlarm) {
-      panelState.value.upcomingAlarm = status.upcomingAlarm;
-    }
-    if (status.update) {
-      panelState.value.update = status.update;
-    }
-    if (status.mqtt) {
-      [
-        "connected",
-        "status",
-        "deviceId",
-        "topicBase",
-        "displayState",
-        "currentId",
-        "pendingId",
-        "lastId",
-        "lastResult",
-        "lastError",
-      ].forEach((field) => {
-        panelState.value.mqtt[field] = status.mqtt[field];
-      });
-    }
-  } catch {
-    // Keep the last known timer state during a transient Wi-Fi interruption.
-  }
-}
-
 async function checkForUpdates() {
   await runAction(
     "update-check",
@@ -927,105 +784,17 @@ async function rebootForUpdate() {
   );
 }
 
-async function downloadConfigurationBackup() {
-  if (busy.value || unsaved.value) return;
-  busy.value = "configuration-export";
-  try {
-    const blob = await exportConfiguration();
-    const now = new Date();
-    const twoDigits = (value) => String(value).padStart(2, "0");
-    const timestamp = [
-      now.getFullYear(),
-      twoDigits(now.getMonth() + 1),
-      twoDigits(now.getDate()),
-    ].join("-") +
-      "_" +
-      [
-        twoDigits(now.getHours()),
-        twoDigits(now.getMinutes()),
-        twoDigits(now.getSeconds()),
-      ].join("-");
-    const url = blob
-      ? URL.createObjectURL(blob)
-      : "/api/configuration/export";
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `maclock-backup-${timestamp}.zip`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    if (blob) {
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-    showNotice(t("backupDownloaded"));
-  } catch {
-    showNotice(t("backupExportError"), "error");
-  } finally {
-    busy.value = "";
-  }
-}
-
-function chooseConfigurationBackup(event) {
-  const file = event.target.files?.[0];
-  if (!file || busy.value || unsaved.value) return;
-  if (!/\.zip$/i.test(file.name || "")) {
-    showNotice(t("backupZipOnly"), "error");
-    event.target.value = "";
-    return;
-  }
-  pendingBackupFile.value = file;
-  restoreConfirmation.value = true;
-}
-
-function cancelConfigurationRestore() {
-  restoreConfirmation.value = false;
-  pendingBackupFile.value = null;
-  if (backupFileInput.value) {
-    backupFileInput.value.value = "";
-  }
-}
-
-async function confirmConfigurationRestore() {
-  const file = pendingBackupFile.value;
-  if (!file || busy.value || unsaved.value) return;
-  busy.value = "configuration-import";
-  try {
-    const result = await restoreConfiguration(file);
-    restoreConfirmation.value = false;
-    pendingBackupFile.value = null;
-    if (!result.networkChanged) {
-      await loadState({ quiet: true });
-    }
-    const warnings = Array.isArray(result.warnings)
-      ? result.warnings.join(" ")
-      : "";
-    showNotice(
-      [
-        result.networkChanged
-          ? t("backupRestoredReconnect")
-          : t("backupRestored"),
-        warnings,
-      ]
-        .filter(Boolean)
-        .join(" "),
-    );
-  } catch {
-    showNotice(t("backupRestoreError"), "error");
-  } finally {
-    busy.value = "";
-    if (backupFileInput.value) {
-      backupFileInput.value.value = "";
-    }
-  }
-}
+const {
+  restoreConfirmation, pendingBackupFile,
+  downloadConfigurationBackup, chooseConfigurationBackup,
+  cancelConfigurationRestore, confirmConfigurationRestore,
+} = useBackupTransfers({ busy, unsaved, showNotice, t, loadState });
 
 onMounted(async () => {
   await loadState();
-  await loadFaceOptions();
-  await loadLoadingScreenOptions();
+  if (disposed) return;
   const linkedApp = appFromUrl();
   if (linkedApp) openApp(linkedApp);
-  statusPoll = window.setInterval(pollStatus, 3000);
   window.addEventListener("keydown", handleGlobalKeydown);
   window.addEventListener("pointerdown", handleGlobalPointerDown, true);
   window.addEventListener("hashchange", handleHashChange);
@@ -1039,13 +808,31 @@ watch(
   { immediate: true },
 );
 
-watch(activeApp, (app) => {
+watch(activeApp, async (app, previous, onCleanup) => {
   if (app !== "sounds") stopMyInstantsPreview();
+  const controller = new AbortController();
+  const { signal } = controller;
+  onCleanup(() => controller.abort());
+  try {
+    if (app === "appearance") {
+      await loadFaceOptions(signal);
+      if (!signal.aborted) await loadLoadingScreenOptions(signal);
+    } else if (app === "minivmac") {
+      const result = await fetchMiniVmacFiles(signal);
+      if (!signal.aborted) miniVmacFiles.value = result.files || [];
+    } else if (app === "screensaver") {
+      const result = await fetchScreensaverPhotos(signal);
+      if (!signal.aborted) screensaverPhotos.value = result.photos || [];
+    }
+  } catch {
+    if (!signal.aborted) showNotice(t("contactError"), "error");
+  }
 });
 
 onBeforeUnmount(() => {
   stopMyInstantsPreview();
-  window.clearInterval(statusPoll);
+  disposed = true;
+  ++stateRevision;
   window.clearTimeout(noticeTimeout);
   window.removeEventListener("keydown", handleGlobalKeydown);
   window.removeEventListener("pointerdown", handleGlobalPointerDown, true);
@@ -1112,7 +899,7 @@ onBeforeUnmount(() => {
             :close-label="t('closeWindow', { title: activeAppTitle })"
             @close="closeActiveApp()"
           >
-            <FaceEditor mode="loading" @project-changed="loadLoadingScreenOptions" />
+            <FaceEditor mode="loading" @project-changed="loadState({ quiet: true })" />
           </ActiveAppWindow>
           <MacWindow
             v-if="activeApp === 'appearance'"
@@ -1954,60 +1741,8 @@ onBeforeUnmount(() => {
             "
             @close="closeActiveApp()"
           >
-            <section class="panel-form backup-panel">
-              <div class="backup-disk-stack" aria-hidden="true">
-                <span></span>
-                <span></span>
-              </div>
-
-              <div>
-                <h2>{{ t("backupTitle") }}</h2>
-                <p class="help-text">{{ t("backupDescription") }}</p>
-                <ul class="backup-contents">
-                  <li>{{ t("backupIncludesSettings") }}</li>
-                  <li>{{ t("backupIncludesSounds") }}</li>
-                  <li>{{ t("backupIncludesProjects") }}</li>
-                  <li>{{ t("backupIncludesFloppies") }}</li>
-                  <li>{{ t("backupIncludesRom") }}</li>
-                  <li>{{ t("backupExcludesPassword") }}</li>
-                </ul>
-              </div>
-
-              <section class="backup-action">
-                <h2>{{ t("exportBackup") }}</h2>
-                <p class="help-text">{{ t("exportBackupHelp") }}</p>
-                <MacButton
-                  default-action
-                  :disabled="!!busy || unsaved"
-                  @click="downloadConfigurationBackup"
-                >
-                  {{
-                    busy === "configuration-export"
-                      ? t("preparingBackup")
-                      : t("downloadBackup")
-                  }}
-                </MacButton>
-              </section>
-
-              <section class="backup-action">
-                <h2>{{ t("restoreBackup") }}</h2>
-                <p class="help-text">{{ t("restoreBackupHelp") }}</p>
-                <MacButton
-                  secondary
-                  :disabled="!!busy || unsaved"
-                  @click="backupFileInput?.click()"
-                >
-                  {{ t("chooseBackup") }}
-                </MacButton>
-                <input
-                  ref="backupFileInput"
-                  class="visually-hidden"
-                  type="file"
-                  accept=".zip,application/zip"
-                  @change="chooseConfigurationBackup"
-                />
-              </section>
-            </section>
+            <ConfigurationBackupApp :busy="busy" :unsaved="unsaved" :t="t"
+              @download="downloadConfigurationBackup" @choose="chooseConfigurationBackup" />
           </MacWindow>
 
           <MacWindow

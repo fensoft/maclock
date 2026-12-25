@@ -49,7 +49,10 @@ async function mount(t, component, handle = () => {}) {
     json(path === "/api/state" ? state : options?.method === "POST" ? { ok: true } : {});
   const app = renderer.createApp({ ...component, render: () => null }, component === Editor ? { mode: "loading" } : {});
   const vm = app.mount({});
-  t.after(() => app.unmount());
+  let disposed = false;
+  const dispose = () => { if (!disposed) app.unmount(); disposed = true; };
+  t.after(dispose);
+  vm.$.setupState.disposeTestApp = dispose;
   await flush();
   return vm.$.setupState;
 }
@@ -284,4 +287,67 @@ test("backup cannot race a pending autosave from another app", async (t) => {
   app.chooseConfigurationBackup({ target: { files: [{ name: "backup.zip" }] } });
   assert.equal(app.restoreConfirmation, false);
   assert.deepEqual(transfers, []);
+});
+
+test("appearance lazily loads 13 faces without flooding the device; a brightness edit is one POST", async t => {
+  const calls = [];
+  let active = 0, peak = 0;
+  const app = await mount(t, App, async path => {
+    calls.push(path);
+    if (path === "/api/clockface/list") return json({ faces: Array.from({ length: 13 }, (_, i) => "f" + i) });
+    if (path === "/api/loading/list") return json({ screens: ["boot", "boot2"] });
+    if (path.includes("/project?")) {
+      peak = Math.max(peak, ++active);
+      await flush();
+      --active;
+      return json({ name: path });
+    }
+  });
+  assert.deepEqual(calls, ["/api/state"]);
+  app.openApp("appearance");
+  for (let i = 0; i < 20; i++) await flush();
+  assert.ok(peak > 0 && peak <= 2);
+  assert.equal(app.faceOptions.length, 13);
+  assert.equal(app.loadingScreenOptions.length, 2);
+  assert.equal(calls.length, 18);
+  app.panelState.appearance.brightness = 12;
+  await advance(t);
+  assert.deepEqual(calls.slice(18), ["/api/appearance"]);
+});
+
+test("status polling shares one request, aborts on unmount and discards late responses", async t => {
+  const pending = Promise.withResolvers();
+  let requests = 0, signal;
+  const app = await mount(t, App, (path, options) => {
+    if (path !== "/api/status") return;
+    requests++;
+    signal = options.signal;
+    return pending.promise;
+  });
+  const a = app.pollStatus(), b = app.pollStatus();
+  await advance(t, 6000);
+  assert.equal(requests, 1);
+  app.disposeTestApp();
+  assert.equal(signal.aborted, true);
+  pending.resolve(json({ timer: { remaining: 111 }, screensaver: {} }));
+  await Promise.all([a, b]);
+  assert.equal(app.timerRemaining, 0);
+  await advance(t, 6000);
+  assert.equal(requests, 1);
+});
+
+test("Escape dismisses confirmation before closing its parent; busy transfers stay modal", async t => {
+  const app = await mount(t, App);
+  const escape = () => window.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" }));
+  app.openApp("backup");
+  app.chooseConfigurationBackup({ target: { files: [{ name: "test.zip" }] } });
+  app.busy = "configuration-import";
+  escape();
+  assert.equal(app.restoreConfirmation, true);
+  app.busy = "";
+  escape();
+  assert.equal(app.restoreConfirmation, false);
+  assert.equal(app.activeApp, "backup");
+  escape();
+  assert.equal(app.activeApp, null);
 });

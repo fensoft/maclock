@@ -4,7 +4,7 @@ import MacAppIcon from "./MacAppIcon.vue";
 defineProps({ apps: Array, selectedApp: String, t: Function });
 defineEmits(["select", "open"]);
 const launcher = ref(null);
-defineExpose({ focus: (options) => launcher.value?.focus(options), scrollIntoView: (options) => launcher.value?.scrollIntoView(options) });
+defineExpose({ focus: (options) => (launcher.value?.querySelector(".desktop-app--selected") || launcher.value)?.focus(options), scrollIntoView: (options) => launcher.value?.scrollIntoView(options) });
 </script>
 
 <template>
