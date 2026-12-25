@@ -1,4 +1,5 @@
 import hashlib
+import os
 from pathlib import Path
 import subprocess
 import tarfile
@@ -31,9 +32,62 @@ class PrepareTests(unittest.TestCase):
         self.patch.write_text("--- src/minivmac/src/MINEM68K.c\n+++ src/minivmac/src/MINEM68K.c\n"
                               "@@ -1 +1 @@\n-before\n+after\n")
 
-    def prepare(self):
+    def prepare(self, **environment):
         return subprocess.run(["bash", self.script], cwd=self.root / "patches",
-                              capture_output=True, text=True)
+                              env={**os.environ, **environment}, capture_output=True, text=True)
+
+    def test_missing_archive_retries_without_publishing_a_partial_download(self):
+        source = self.archive.rename(self.root / "fixture.tgz")
+        # A controlled local curl replacement records every requested URL.
+        curl = self.root / "curl"
+        curl.write_text("""#!/bin/sh
+set -eu
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        https://*) echo "$1" >> "$FIXTURES/requests" ;;
+        -o) shift; output=$1 ;;
+    esac
+    shift
+done
+if [ "$MODE" = valid ]; then
+    cp "$FIXTURES/fixture.tgz" "$output"
+else
+    echo incomplete > "$output"
+    if [ "$MODE" = interrupted ]; then exit 18; fi
+fi
+""")
+        curl.chmod(0o755)
+        env = dict(PATH=str(self.root) + os.pathsep + os.environ["PATH"],
+                   FIXTURES=str(self.root))
+        for mode in ("interrupted", "corrupt"):
+            with self.subTest(mode=mode):
+                run = self.prepare(MODE=mode, **env)
+                self.assertNotEqual(run.returncode, 0)
+                self.assertFalse(self.archive.exists())
+                self.assertFalse(self.output.exists())
+                self.assertFalse(list(self.root.glob(".prepare.*")))
+        run = self.prepare(MODE="valid", **env)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.archive.read_bytes(), source.read_bytes())
+        self.assertEqual((self.output / "src/MINEM68K.c").read_text(), "after\n")
+        self.assertEqual(self.prepare(MODE="interrupted", **env).returncode, 0)
+        self.assertEqual((self.root / "requests").read_text().splitlines(),
+                         ["https://www.gryphel.com/d/minivmac/minivmac-36.04/" + NAME] * 3)
+        self.assertFalse((self.root / "data").exists())
+
+    def test_extraction_failure_after_checksum_does_not_publish_tree(self):
+        # Pin the fixture digest to the damaged bytes to reach the tar step.
+        valid = self.archive.read_bytes()
+        damaged = valid[:16]
+        self.archive.write_bytes(damaged)
+        self.script.write_text(self.script.read_text().replace(
+            hashlib.sha256(valid).hexdigest(), hashlib.sha256(damaged).hexdigest()))
+        run = self.prepare()
+        self.assertNotEqual(run.returncode, 0)
+        self.assertNotIn("checksum", run.stderr)
+        self.assertFalse(self.output.exists())
+        self.assertFalse(list(self.root.glob(".prepare.*")))
+        self.assertEqual(self.archive.read_bytes(), damaged)
 
     def test_patch_once_then_detect_change(self):
         for _ in range(2):

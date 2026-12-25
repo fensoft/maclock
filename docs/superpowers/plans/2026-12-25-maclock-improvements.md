@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 49/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 50/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**22 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**21 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -47,7 +47,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
 | [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **1/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **1/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **1/3** |
 | [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **1/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **1/3** |
-| [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **2/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **2/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
+| [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **2/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **3/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
 
 ## Decision summary
 
@@ -411,7 +411,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 ### 30 · P1 — Make builds reproducible and media-safe
 
 - [x] [`prepare.sh:5–15`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/prepare.sh#L5-L15) disables certificate verification and skips work whenever the generated directory exists. Require verified upstream bytes, extract and patch in a temporary location and publish only on success. Fingerprint archive, ordered patches and generation settings. Detect stale or partial trees without automatically deleting local work.
-- [ ] **Partial: Changed and damaged inputs are covered; verify missing archive and extraction failures independently.** — Test preparation twice, failed extraction, changed patch, wrong working directory and missing archive. Resolve the download path relative to the script root. Preserve the no-media preparation behavior.
+- [x] **Offline fixtures cover missing, interrupted and corrupt downloads, extraction failure, retries, stale patches and a second run from a different directory.** — Test preparation twice, failed extraction, changed patch, wrong working directory and missing archive. Resolve the download path relative to the script root. Preserve the no-media preparation behavior.
 - [ ] **Partial: Record dependency resolution per release and compare clean versus incremental builds across platforms.** — Review floating library ranges in [`platformio.ini:32–41`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/platformio.ini#L32-L41) and CMake FetchContent inputs. Record effective versions on release, update deliberately and compare desktop/ESP32 dependency differences. In [`scripts/build_control_panel.py`](../../../scripts/build_control_panel.py), use lockfile content rather than timestamp alone for dependency freshness. Check clean and incremental builds produce matching embedded content.
 - [x] Separate tracked release audit from local filesystem-image audit. Report ignored metadata such as Thumbs.db with an actionable diagnostic; exclude operating-system debris from staged images, not by silently deleting user files. Keep explicit local ROM/disk inclusion distinct from release packaging.
 
