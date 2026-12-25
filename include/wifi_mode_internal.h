@@ -103,5 +103,3 @@ inline void copy_text(char (&destination)[N], const char *source)
 {
     strlcpy(destination, source ? source : "", N);
 }
-
-bool normalize_country_code(String &country);

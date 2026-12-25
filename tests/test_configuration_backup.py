@@ -307,20 +307,37 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(settings["brightness"], 3)
         self.assertFalse(staging.exists())
 
+    def test_invalid_wifi_country_is_rejected_before_install(self):
+        config = json.loads(self.archive["configuration.json"])
+        for country in ("12", "F1"):
+            config["wifi"]["country"] = country
+            for preview in (True, False):
+                self.restore({"configuration.json": json.dumps(config),
+                              "floppies/disk2.dsk": b"replacement"}, 400, preview=preview)
+                self.assertEqual(self.export(), self.archive)
+                self.assertFalse((self.live / ".maclock-restore").exists())
+        config["wifi"]["country"] = "fr"
+        self.restore({"configuration.json": json.dumps(config)}, preview=True)
+
     def test_late_settings_failure_reverts_files_and_preferences(self):
-        # The archive codec accepts a two-character country; the Wi-Fi service
-        # rejects nonletters after appearance, alarm and touch writes.
+        # Fail an actual NVS write after appearance, alarm and touch writes,
+        # not a validation error that should have been caught by preview.
+        self.stop()
+        self.start({"MACLOCK_TEST_FAIL_RESTORE_KEY": "wifi_country"})
         before = self.archive
-        invalid = json.loads(before["configuration.json"])
-        invalid["settings"]["brightness"] = 2
-        invalid["wifi"]["country"] = "12"
-        self.restore({"configuration.json": json.dumps(invalid),
+        changed = json.loads(before["configuration.json"])
+        changed["settings"]["brightness"] = 2
+        changed["alarms"][0]["label"] = "Changed"
+        changed["wifi"]["country"] = "DE"
+        changed["touchCalibration"] = dict(minX=10, maxX=290, minY=3, maxY=210)
+        self.restore({"configuration.json": json.dumps(changed),
                       "floppies/disk2.dsk": b"replacement",
                       "clockface/mine/new.png": b"new"}, 500)
-        self.stop()
-        self.start()
-        self.assertEqual(self.archive, before)
-        self.assertFalse((self.live / ".maclock-restore").exists())
+        for _ in range(2):
+            self.stop()
+            self.start()
+            self.assertEqual(self.archive, before)
+            self.assertFalse((self.live / ".maclock-restore").exists())
 
     def test_panel_cache_revalidates_only_matching_build(self):
         page = self.base.split("/api/")[0] + "/"

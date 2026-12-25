@@ -169,7 +169,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 - [x] **Preview now checks selected manifests, resolves retained and incoming assets, and distinguishes zero from excluded categories.** — Introduce a dry-run plan: validate archive format, all settings and project references, determine included categories, inventory replacements, check free space and show what will be removed. Distinguish an omitted group from an explicitly empty one.
 - [x] Persist a small recovery record before the first live change. Retain the previous settings/calibration snapshot and move old files to recoverable names. Check every operation. Apply settings only once validation succeeds; release old copies only after a durable commit. Run recovery before startup scans or emulator launch.
-- [ ] **Partial: Extend the selected rollback faults to every NVS, EEPROM and cleanup boundary with two restarts.** — Inject failure before and after each move, settings write, calibration commit and cleanup. Restart twice. A pre-commit failure must recover the old set; a committed transaction must finish cleanup without reverting. If space is insufficient, refuse before mutation. Use dummy media only.
+- [ ] **Partial: A late Wi-Fi NVS failure now verifies media, calibration and preferences over two restarts. Extend to the other NVS, EEPROM and cleanup boundaries.** — Inject failure before and after each move, settings write, calibration commit and cleanup. Restart twice. A pre-commit failure must recover the old set; a committed transaction must finish cleanup without reverting. If space is insufficient, refuse before mutation. Use dummy media only.
 
 <a id="task-07"></a>
 

@@ -514,10 +514,7 @@ static bool deserialize_configuration(
         configuration.wifi.utc_offset_seconds =
             wifi["utcOffsetSeconds"].as<int32_t>();
         String country = configuration.wifi.country;
-        country.trim();
-        country.toUpperCase();
-        if ((country.length() != 0 &&
-             country.length() != 2) ||
+        if (!normalize_country_code(country) ||
             configuration.wifi.latitude < -90.0 ||
             configuration.wifi.latitude > 90.0 ||
             configuration.wifi.longitude < -180.0 ||

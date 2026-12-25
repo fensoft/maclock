@@ -194,6 +194,16 @@ size_t put_value(
         (!value && length))
         return 0;
     std::lock_guard<std::mutex> lock(storage_mutex);
+    // Inject one failure only after journal publication. Rollback must be
+    // able to write the same key, and normal boot must remain unaffected.
+    static bool injected = false;
+    const char *fault = std::getenv("MACLOCK_TEST_FAIL_RESTORE_KEY");
+    if (!injected && fault && !std::strcmp(fault, key) &&
+        std::filesystem::exists(state_path("littlefs/.maclock-restore/pending.json")))
+    {
+        injected = true;
+        return 0;
+    }
     load_preferences();
     PreferenceValue entry;
     entry.type = type;

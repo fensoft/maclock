@@ -32,6 +32,9 @@ struct WifiModeSnapshot
     uint32_t forecast_age_seconds;
 };
 
+// Shared by backup preflight, station settings and the setup portal.
+bool normalize_country_code(String &country);
+
 struct WifiBackupSettings
 {
     bool enabled = false;
