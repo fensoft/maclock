@@ -61,3 +61,19 @@ heap statistics. Compare `largestDelta` (bytes since first sample),
 reported as zero if no memory is available; check free bytes first. Separate
 physical heaps can also increase this ratio. Compare like-for-like workloads;
 the ratio alone neither proves fragmentation nor identifies a leak.
+
+## 24-hour soak
+
+Run `python3 scripts/profile_runtime.py --url http://maclock.local` on a host
+that stays awake on the device's network. Default: one sample per minute for
+24 hours. Omit the URL for the local simulator. Use `--seconds 10 --interval 2`
+for a smoke test. Each run creates a new directory under `build/`; `--out`
+can choose a different, non-existing directory. Nothing is scheduled in the
+background. Ctrl+C preserves completed samples and writes a partial summary.
+
+`samples.jsonl` contains time-stamped snapshots, including cumulative histogram
+estimates and request duration. `summary.json` reports missed intervals, failed
+requests, detected restarts, worst maxima and the smallest observed largest
+blocks. A normal uptime counter wrap is not a restart. No readings during
+Mini vMac or offline use are counted as successful. The process returns a
+nonzero status on request failures, restarts or manual interruption.
