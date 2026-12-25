@@ -184,10 +184,14 @@ void ConfigurationArchive::finishUpload(WebServer &server)
 
     ControlPanelEventSink &events = *state_->events;
     const auto &media = state_->restore.media();
+    const auto previous = events.controlPanelConfiguration();
+    const bool settings = state_->restore.settingsSelected();
+    const bool conflict = settings && configuration.mqtt.conflictsWith(previous.mqtt);
     if (state_->restore.preview())
     {
         JsonDocument result;
-        result["settings"] = state_->restore.settingsSelected();
+        result["settings"] = settings;
+        result["mqttConflict"] = conflict;
         auto replace = result["replace"].to<JsonArray>();
         auto add = result["add"].to<JsonArray>();
         AssetBudget budget;
@@ -229,6 +233,13 @@ void ConfigurationArchive::finishUpload(WebServer &server)
         server.send(200, "application/json", json);
         return;
     }
+    if (conflict)
+    {
+        cancelUpload();
+        send_result(server, false, "Cannot reuse a saved password for another MQTT broker",
+                    warnings, false, 409);
+        return;
+    }
     for (size_t i = 0; i < media.size(); ++i)
     {
         const auto &name = media[i];
@@ -257,10 +268,8 @@ void ConfigurationArchive::finishUpload(WebServer &server)
             return;
         }
     }
-    const auto previous = events.controlPanelConfiguration();
     bool network_changed = false;
     bool settings_started = false;
-    const bool settings = state_->restore.settingsSelected();
     if (!prepare_restore(media, previous, settings))
         error = "Could not prepare restore; check storage space";
     else if (!install_media(media))

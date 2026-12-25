@@ -19,6 +19,9 @@ static void resolve_restored_sounds(
     std::vector<String> &warnings)
 {
     SoundSelector::scan();
+    if (configuration.mqtt.present)
+        append_sound_warning(configuration.mqtt.sound, sizeof(configuration.mqtt.sound),
+                             "/quack.mp3", "MQTT sound", warnings);
     append_sound_warning(
         configuration.startup_sound,
         sizeof(configuration.startup_sound),

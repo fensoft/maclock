@@ -402,3 +402,30 @@ class BackupTests(unittest.TestCase):
         self.assertTrue(preview["fits"])
         self.assertEqual(self.export(), before)
         self.assertFalse((self.live / ".maclock-restore").exists())
+
+    def test_mqtt_settings_round_trip_without_secrets(self):
+        api = self.base.split("configuration/")[0]
+        body = urlencode(dict(host="localhost", port=1984, username="clock",
+                              enabled=0, password="synthetic-secret", clearPassword=0))
+        with urlopen(api + "mqtt", body.encode(), timeout=4) as response:
+            self.assertTrue(json.load(response)["ok"])
+        self.assertNotIn(b"synthetic-secret", self.export()["configuration.json"])
+        settings = json.loads(self.export()["configuration.json"])
+        broker = settings["mqtt"]
+        self.assertEqual((broker["host"], broker["port"], broker["username"]),
+                         ("localhost", 1984, "clock"))
+        self.assertNotIn("password", broker)
+        broker["doNotDisturb"] = True
+        broker["soundVolume"] = 40
+        broker["password"] = "should not import"
+        self.restore({"configuration.json": json.dumps(settings)}, 400)
+        del broker["password"]
+        broker["host"] = "different.invalid"
+        self.restore({"configuration.json": json.dumps(settings)}, 409)
+        broker["host"] = "localhost"
+        self.restore({"configuration.json": json.dumps(settings)})
+        self.stop()
+        self.start()
+        self.assertEqual(json.loads(self.archive["configuration.json"])["mqtt"], broker)
+        with urlopen(self.base.split("configuration/")[0] + "state", timeout=4) as response:
+            self.assertTrue(json.load(response)["mqtt"]["passwordSet"])

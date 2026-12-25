@@ -23,6 +23,7 @@ const parts = defineModel("parts", { type: Array, required: true });
           </div>
           <div v-if="preview" aria-live="polite">
             <p>{{ t('restoreSpace', { required: Math.ceil(preview.required / 1024), free: Math.floor(preview.available / 1024) }) }}</p>
+            <strong v-if="preview.mqttConflict">{{ t('restoreMqttConflict') }}</strong>
             <strong v-if="!preview.fits">{{ t('restoreFull') }}</strong>
             <details v-for="group in ['replace', 'add']" :key="group" :open="group === 'replace' && !!preview[group].length">
               <summary>{{ group === 'replace' ? t('restoreReplace') : t('restoreAdd') }} ({{ preview[group].length }})</summary>
@@ -33,7 +34,7 @@ const parts = defineModel("parts", { type: Array, required: true });
         </div>
         <div class="confirm-actions">
           <MacButton secondary :disabled="!!busy" @click="$emit('cancel')">{{ t('cancel') }}</MacButton>
-          <MacButton danger default-action :disabled="!!busy || !parts.length || preview?.fits === false" @click="$emit('confirm')">
+          <MacButton danger default-action :disabled="!!busy || !parts.length || preview?.fits === false || preview?.mqttConflict" @click="$emit('confirm')">
             {{ !preview ? t('restorePreview') : busy === 'configuration-import' ? t('restoringBackup') : t('restoreBackup') }}
           </MacButton>
         </div>

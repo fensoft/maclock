@@ -35,6 +35,25 @@ struct MqttSettings
     char username[kMqttUsernameMaxLength + 1] = "";
 };
 
+// Explicit allow-list for portable settings. No secret or pending messages.
+struct MqttBackup
+{
+    bool present = false;
+    MqttSettings settings;
+    char sound[96] = "/quack.mp3";
+    uint8_t volume = 80;
+    bool quiet = false;
+    bool password_set = false; // local safety check only; never serialized
+
+    bool conflictsWith(const MqttBackup &current) const
+    {
+        return present && current.password_set &&
+            (strcmp(settings.host, current.settings.host) ||
+             settings.port != current.settings.port ||
+             strcmp(settings.username, current.settings.username));
+    }
+};
+
 struct MqttSnapshot
 {
     MqttSettings settings;
@@ -89,6 +108,7 @@ public:
         const MqttSettings &settings,
         const char *new_password,
         bool clear_password);
+    bool restore(const MqttBackup &backup);
     void tick(
         const WifiModeSnapshot &wifi,
         bool display_allowed,

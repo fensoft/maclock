@@ -69,7 +69,7 @@ export function useBackupTransfers({ busy, unsaved, showNotice, t, loadState }) 
     const file = pendingBackupFile.value;
     if (!file || busy.value || unsaved.value) return;
     const parts = selectedParts.value.reduce((mask, bit) => mask | bit, 0);
-    if (!parts || restorePreview.value?.fits === false) return;
+    if (!parts || restorePreview.value?.fits === false || restorePreview.value?.mqttConflict) return;
     if (!restorePreview.value) {
       busy.value = "configuration-preview";
       try {

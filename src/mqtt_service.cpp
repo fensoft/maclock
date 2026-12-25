@@ -216,11 +216,13 @@ bool MqttService::configure(
     else
         stop(false);
 
+    auto &store = *state_->preferences;
+    if (ChangedPreferences(store).putBool("mqtt_on", settings.enabled) != 1 ||
+        !savePreferenceText(store, "mqtt_host", settings.host) ||
+        ChangedPreferences(store).putUShort("mqtt_port", settings.port) != sizeof(settings.port) ||
+        !savePreferenceText(store, "mqtt_user", settings.username))
+        return false;
     state_->settings = settings;
-    ChangedPreferences(*state_->preferences).putBool("mqtt_on", settings.enabled);
-    ChangedPreferences(*state_->preferences).putString("mqtt_host", settings.host);
-    ChangedPreferences(*state_->preferences).putUShort("mqtt_port", settings.port);
-    ChangedPreferences(*state_->preferences).putString("mqtt_user", settings.username);
     if (clear_password)
     {
         state_->password[0] = '\0';
@@ -236,6 +238,28 @@ bool MqttService::configure(
         settings.enabled ? "Waiting for Wi-Fi" : "Disabled");
     if (!state_->connected) state_->rate = MqttRate{};
     refresh_snapshot(*state_);
+    return true;
+}
+
+bool MqttService::restore(const MqttBackup &backup)
+{
+    if (!backup.present) return true; // older archives leave MQTT alone
+    if (!state_ || !state_->preferences) return false;
+    MqttBackup current;
+    current.settings = state_->settings;
+    current.password_set = state_->password[0] != 0;
+    if (backup.conflictsWith(current) || !configure(backup.settings, nullptr, false))
+        return false;
+
+    auto &store = *state_->preferences;
+    if (!savePreferenceText(store, "mqtt_sound", backup.sound) ||
+        ChangedPreferences(store).putUChar("mqtt_vol", backup.volume) != 1 ||
+        ChangedPreferences(store).putBool("mqtt_dnd", backup.quiet) != 1)
+        return false;
+    copy_text(state_->snapshot.sound, backup.sound);
+    state_->snapshot.sound_volume = backup.volume;
+    state_->snapshot.do_not_disturb = backup.quiet;
+    state_->status_dirty = true;
     return true;
 }
 

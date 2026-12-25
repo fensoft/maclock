@@ -1407,7 +1407,8 @@ const backupTranslations = [
     restoreFull: "Not enough space",
     restoreReplace: "Replace",
     restoreAdd: "Add",
-    restoreGroups: "Settings and alarms | Sounds | Clock faces | Loading screens | Slideshow photos | Floppy disks | ROM",
+    restoreMqttConflict: "MQTT broker differs. Exclude settings or clear the saved MQTT password first.",
+    restoreGroups: "Settings and alarms + MQTT | Sounds | Clock faces | Loading screens | Slideshow photos | Floppy disks | ROM",
     restoreConfirmNetwork:
       "If Wi-Fi settings change, this page may disconnect after the restore response.",
     restoringBackup: "Restoring…",
@@ -1446,7 +1447,8 @@ const backupTranslations = [
     restoreFull: "Espace insuffisant",
     restoreReplace: "Remplacer",
     restoreAdd: "Ajouter",
-    restoreGroups: "Réglages et alarmes | Sons | Cadrans | Écrans de chargement | Photos du diaporama | Disquettes | ROM",
+    restoreMqttConflict: "Courtier MQTT différent. Décochez les réglages ou effacez d’abord le mot de passe MQTT enregistré.",
+    restoreGroups: "Réglages et alarmes + MQTT | Sons | Cadrans | Écrans de chargement | Photos du diaporama | Disquettes | ROM",
     restoreConfirmNetwork:
       "Si le Wi-Fi change, cette page peut se déconnecter après la réponse.",
     restoringBackup: "Restauration…",
@@ -1485,7 +1487,8 @@ const backupTranslations = [
     restoreFull: "Espacio insuficiente",
     restoreReplace: "Sustituir",
     restoreAdd: "Añadir",
-    restoreGroups: "Ajustes y alarmas | Sonidos | Esferas | Pantallas de carga | Fotos | Disquetes | ROM",
+    restoreMqttConflict: "El servidor MQTT es distinto. Excluye los ajustes o borra la contraseña MQTT guardada.",
+    restoreGroups: "Ajustes y alarmas + MQTT | Sonidos | Esferas | Pantallas de carga | Fotos | Disquetes | ROM",
     restoreConfirmNetwork:
       "Si cambia el Wi-Fi, esta página puede desconectarse tras la respuesta.",
     restoringBackup: "Restaurando…",
@@ -1524,7 +1527,8 @@ const backupTranslations = [
     restoreFull: "Zu wenig Speicher",
     restoreReplace: "Ersetzen",
     restoreAdd: "Hinzufügen",
-    restoreGroups: "Einstellungen und Wecker | Töne | Zifferblätter | Ladebildschirme | Fotos | Disketten | ROM",
+    restoreMqttConflict: "Anderer MQTT-Broker. Einstellungen abwählen oder das gespeicherte MQTT-Passwort löschen.",
+    restoreGroups: "Einstellungen und Wecker + MQTT | Töne | Zifferblätter | Ladebildschirme | Fotos | Disketten | ROM",
     restoreConfirmNetwork:
       "Bei geänderten WLAN-Daten kann diese Seite nach der Antwort getrennt werden.",
     restoringBackup: "Wiederherstellung…",
@@ -1563,7 +1567,8 @@ const backupTranslations = [
     restoreFull: "Spazio insufficiente",
     restoreReplace: "Sostituisci",
     restoreAdd: "Aggiungi",
-    restoreGroups: "Impostazioni e sveglie | Suoni | Quadranti | Schermate di caricamento | Foto | Dischetti | ROM",
+    restoreMqttConflict: "Broker MQTT diverso. Escludi le impostazioni o cancella la password MQTT salvata.",
+    restoreGroups: "Impostazioni e sveglie + MQTT | Suoni | Quadranti | Schermate di caricamento | Foto | Dischetti | ROM",
     restoreConfirmNetwork:
       "Se il Wi-Fi cambia, questa pagina può disconnettersi dopo la risposta.",
     restoringBackup: "Ripristino…",

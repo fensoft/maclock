@@ -90,6 +90,7 @@ struct ControlPanelConfiguration
         "/quack.mp3";
     ControlPanelAlarm alarms[kControlPanelAlarmCount];
     ControlPanelTimer timer;
+    MqttBackup mqtt;
     WifiBackupSettings wifi;
     TouchCalibration touch;
 };

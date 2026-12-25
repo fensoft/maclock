@@ -164,6 +164,19 @@ static void serialize_configuration(
     wifi["utcOffsetSeconds"] =
         configuration.wifi.utc_offset_seconds;
 
+    if (configuration.mqtt.present)
+    {
+        const auto &broker = configuration.mqtt;
+        JsonObject mqtt = document["mqtt"].to<JsonObject>();
+        mqtt["enabled"] = broker.settings.enabled;
+        mqtt["host"] = broker.settings.host;
+        mqtt["port"] = broker.settings.port;
+        mqtt["username"] = broker.settings.username;
+        mqtt["sound"] = broker.sound;
+        mqtt["soundVolume"] = broker.volume;
+        mqtt["doNotDisturb"] = broker.quiet;
+    }
+
     if (configuration.touch.valid)
     {
         JsonObject touch =
@@ -518,6 +531,28 @@ static bool deserialize_configuration(
         country.toCharArray(
             configuration.wifi.country,
             sizeof(configuration.wifi.country));
+    }
+
+    if (!document["mqtt"].isNull())
+    {
+        JsonObjectConst mqtt = document["mqtt"];
+        auto &broker = configuration.mqtt;
+        if (mqtt.isNull() || !mqtt["password"].isNull() ||
+            !read_json_bool(mqtt["enabled"], broker.settings.enabled) ||
+            !read_json_text(mqtt["host"], broker.settings.host,
+                            sizeof(broker.settings.host), !broker.settings.enabled) ||
+            strpbrk(broker.settings.host, " /\\\t\r\n") ||
+            !read_json_uint(mqtt["port"], 1, 65535, broker.settings.port) ||
+            !read_json_text(mqtt["username"], broker.settings.username, sizeof(broker.settings.username)) ||
+            !read_json_text(mqtt["sound"], broker.sound, sizeof(broker.sound), false) ||
+            !read_json_uint(mqtt["soundVolume"], 10, 100, broker.volume) ||
+            !audio_volume_is_level(broker.volume) ||
+            !read_json_bool(mqtt["doNotDisturb"], broker.quiet))
+        {
+            error = "Invalid MQTT backup settings";
+            return false;
+        }
+        broker.present = true;
     }
 
     if (document["touchCalibration"].isNull())

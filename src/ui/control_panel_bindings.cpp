@@ -143,6 +143,12 @@ MaclockApp::controlPanelConfiguration()
     configuration.timer = snapshot.timer;
     configuration.timer.active = false;
     configuration.timer.remaining_seconds = 0;
+    configuration.mqtt.present = true;
+    configuration.mqtt.settings = snapshot.mqtt.settings;
+    configuration.mqtt.password_set = snapshot.mqtt.password_set;
+    configuration.mqtt.quiet = snapshot.mqtt.do_not_disturb;
+    configuration.mqtt.volume = snapshot.mqtt.sound_volume;
+    strlcpy(configuration.mqtt.sound, snapshot.mqtt.sound, sizeof(configuration.mqtt.sound));
     configuration.wifi = wifi_service.backupSettings();
     configuration.touch = touch_calibration();
     return configuration;
@@ -232,7 +238,8 @@ bool MaclockApp::applyControlConfiguration(
         }
     }
 
-    if (!touch_restore_calibration(configuration.touch) ||
+    if (!mqtt_service.restore(configuration.mqtt) ||
+        !touch_restore_calibration(configuration.touch) ||
         !wifi_service.restoreSettings(
             configuration.wifi, network_changed))
     {
