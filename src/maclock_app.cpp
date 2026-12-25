@@ -753,7 +753,6 @@ static const char *g_chime_quiet_map[3] = {};
 static const char *g_wifi_enabled_map[3] = {};
 
 static EmulatorResult emulator_result = EmulatorResult::Returned;
-static void run_emulator();
 static void update_wifi_options_ui();
 static void refresh_language_ui();
 static bool format_rtc_health(

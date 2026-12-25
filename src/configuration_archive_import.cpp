@@ -33,7 +33,12 @@ void ConfigurationArchive::sendExport(WebServer &server)
         return;
     }
 
-    state_->events->beginControlPanelNetworkTransfer();
+    if (!state_->events->beginControlPanelNetworkTransfer())
+    {
+        std::vector<String> warnings;
+        send_result(server, false, "Transfer busy - try again", warnings, false, 503);
+        return;
+    }
     std::vector<ExportEntry> entries;
     String error;
     if (!build_export_entries(
@@ -108,7 +113,11 @@ void ConfigurationArchive::receiveUpload(WebServer &server)
     {
         cancelUpload();
         state_->upload_error.clear();
-        state_->events->beginControlPanelNetworkTransfer();
+        if (!state_->events->beginControlPanelNetworkTransfer())
+        {
+            state_->upload_error = "Transfer busy - try again";
+            return;
+        }
         state_->transfer_active = true;
         state_->upload_started = state_->restore.begin();
         if (state_->upload_started)

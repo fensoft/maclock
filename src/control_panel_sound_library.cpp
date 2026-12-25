@@ -939,7 +939,11 @@ void ControlPanelSoundLibrary::importFromUrl(
     const bool valid_url =
         requested_url.length() &&
         requested_url.length() <= 512;
-    events.beginControlPanelNetworkTransfer();
+    if (!events.beginControlPanelNetworkTransfer())
+    {
+        send_result(server, false, "Transfer busy - try again", 503);
+        return;
+    }
     const bool imported =
         valid_url &&
         resolve_import_url(requested_url, mp3_url, error) &&
@@ -981,7 +985,11 @@ void ControlPanelSoundLibrary::searchMyInstants(
         percent_encode(query);
     String page;
     String error;
-    events.beginControlPanelNetworkTransfer();
+    if (!events.beginControlPanelNetworkTransfer())
+    {
+        send_result(server, false, "Transfer busy - try again", 503);
+        return;
+    }
     const bool fetched =
         fetch_import_page(search_url, page, error);
     events.endControlPanelNetworkTransfer();

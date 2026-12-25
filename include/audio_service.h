@@ -1,5 +1,7 @@
 #pragma once
 
+#include "worker_handoff.h"
+
 #include <AudioFileSourceLittleFS.h>
 #ifndef MACLOCK_LOCAL
 #include <AudioFileSource.h>
@@ -20,7 +22,7 @@ public:
 
     void begin();
     bool startTask();
-    void suspendTask();
+    bool suspendTask();
     void resumeTask();
 
     bool play(
@@ -47,6 +49,7 @@ private:
     bool finished_ = false;
     portMUX_TYPE finished_mux_ = portMUX_INITIALIZER_UNLOCKED;
     SemaphoreHandle_t lock_ = nullptr;
+    WorkerHandoff handoff_;
     TaskHandle_t task_handle_ = nullptr;
 };
 

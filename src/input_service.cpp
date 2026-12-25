@@ -40,16 +40,22 @@ bool InputService::startTask()
                1) == pdPASS;
 }
 
-void InputService::suspendTask()
+bool InputService::suspendTask()
 {
-    if (task_handle_)
-        vTaskSuspend(task_handle_);
+    return handoff_.pause(task_handle_ != nullptr);
 }
 
 void InputService::resumeTask()
 {
-    if (task_handle_)
-        vTaskResume(task_handle_);
+    // Idle ownership includes the edge history. A held exit chord is not
+    // a new clock/alarm press when normal polling resumes.
+    previous_clock = digitalRead(GPIO_CLOCK) == LOW;
+    previous_alarm = digitalRead(GPIO_ALARM) == LOW;
+    previous_touch = touch_.update();
+    portENTER_CRITICAL(&state_mux_);
+    state_ = InputSnapshot{};
+    portEXIT_CRITICAL(&state_mux_);
+    handoff_.resume();
 }
 
 InputSnapshot InputService::read()
@@ -105,6 +111,11 @@ void InputService::runTask()
 {
     for (;;)
     {
+        if (handoff_.acknowledge())
+        {
+            vTaskDelay(1);
+            continue;
+        }
         sample();
         vTaskDelay(pdMS_TO_TICKS(20));
     }

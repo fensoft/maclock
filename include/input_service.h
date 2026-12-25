@@ -1,5 +1,7 @@
 #pragma once
 
+#include "worker_handoff.h"
+
 #include <ESP32Encoder.h>
 
 #include "TouchSensor.h"
@@ -22,7 +24,7 @@ public:
 
     void begin();
     bool startTask();
-    void suspendTask();
+    bool suspendTask();
     void resumeTask();
 
     InputSnapshot read();
@@ -44,6 +46,7 @@ private:
     ESP32Encoder encoder_;
     InputSnapshot state_;
     portMUX_TYPE state_mux_ = portMUX_INITIALIZER_UNLOCKED;
+    WorkerHandoff handoff_;
     TaskHandle_t task_handle_ = nullptr;
 };
 

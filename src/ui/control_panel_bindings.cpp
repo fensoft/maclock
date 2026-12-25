@@ -537,20 +537,34 @@ bool MaclockApp::previewControlLoadingScreen(const char *screen)
     return true;
 }
 
-void MaclockApp::beginControlPanelNetworkTransfer()
+bool MaclockApp::acquirePlayback()
 {
-    if (hal_.isLocal() || network_transfer_depth_++ != 0)
-        return;
-    audio_service.stop();
-    audio_service.suspendTask();
-    display_service.stopAudioOutput();
+    if (!network_transfer_depth_)
+    {
+        if (!audio_service.suspendTask())
+            return false;
+        control_preview_pending_ = false;
+        audio_service.stop();
+    }
+    ++network_transfer_depth_;
+    return true;
+}
+
+bool MaclockApp::beginControlPanelNetworkTransfer()
+{
+    if (control_panel_service.backgroundNetworkActive() || !acquirePlayback())
+        return false;
+    if (network_transfer_depth_ == 1 && !hal_.isLocal())
+        display_service.stopAudioOutput();
+    return true;
 }
 
 void MaclockApp::endControlPanelNetworkTransfer()
 {
-    if (hal_.isLocal() || !network_transfer_depth_ || --network_transfer_depth_ != 0)
+    if (!network_transfer_depth_ || --network_transfer_depth_ != 0)
         return;
-    display_service.startAudioOutput();
+    if (!hal_.isLocal())
+        display_service.startAudioOutput();
     audio_service.resumeTask();
     // stop() clears the decoder's completion edge, so an interrupted
     // alert will not loop again by itself.
@@ -616,13 +630,12 @@ bool MaclockApp::requestControlUpdateCheck()
 
 bool MaclockApp::requestControlUpdateInstall()
 {
-    audio_service.stop();
-    control_preview_pending_ = false;
     const bool started_guard =
         !update_network_guard_active_;
     if (started_guard)
     {
-        beginControlPanelNetworkTransfer();
+        if (!beginControlPanelNetworkTransfer())
+            return false;
         update_network_guard_active_ = true;
     }
     const bool requested =
@@ -637,12 +650,11 @@ bool MaclockApp::requestControlUpdateInstall()
 
 bool MaclockApp::requestAssetRefresh()
 {
-    audio_service.stop();
-    control_preview_pending_ = false;
     const bool started_guard = !update_network_guard_active_;
     if (started_guard)
     {
-        beginControlPanelNetworkTransfer();
+        if (!beginControlPanelNetworkTransfer())
+            return false;
         update_network_guard_active_ = true;
     }
     const bool requested = update_service.requestAssetRefresh();
@@ -662,9 +674,16 @@ void MaclockApp::dismissControlUpdate(bool ignore_version)
 bool MaclockApp::beginControlFirmwareUpload(
     const char *filename)
 {
-    audio_service.stop();
-    control_preview_pending_ = false;
-    return update_service.beginManualFirmware(filename);
+    if (update_network_guard_active_ || !beginControlPanelNetworkTransfer())
+        return false;
+    if (!update_service.beginManualFirmware(filename))
+    {
+        endControlPanelNetworkTransfer();
+        return false;
+    }
+    // tick releases this on every terminal path, including a disconnect.
+    update_network_guard_active_ = true;
+    return true;
 }
 
 bool MaclockApp::writeControlFirmwareUpload(

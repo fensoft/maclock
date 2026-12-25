@@ -44,16 +44,14 @@ bool AudioService::startTask()
                0) == pdPASS;
 }
 
-void AudioService::suspendTask()
+bool AudioService::suspendTask()
 {
-    if (task_handle_)
-        vTaskSuspend(task_handle_);
+    return handoff_.pause(task_handle_ != nullptr);
 }
 
 void AudioService::resumeTask()
 {
-    if (task_handle_)
-        vTaskResume(task_handle_);
+    handoff_.resume();
 }
 
 void AudioService::deletePlaybackLocked()
@@ -98,7 +96,7 @@ bool AudioService::play(
     bool preload_to_memory)
 {
     AudioOutputI2S *audio_output = display_.audioOutput();
-    if (!path || !audio_output || !task_handle_ || !lock_)
+    if (!path || !audio_output || !task_handle_ || !lock_ || handoff_.requested())
         return false;
 
     if (lock_)
@@ -206,6 +204,11 @@ void AudioService::runTask()
 {
     for (;;)
     {
+        if (handoff_.acknowledge())
+        {
+            vTaskDelay(1);
+            continue;
+        }
         bool is_running = false;
         if (lock_)
             xSemaphoreTake(lock_, portMAX_DELAY);

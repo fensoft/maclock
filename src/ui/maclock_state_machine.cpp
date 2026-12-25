@@ -89,7 +89,8 @@ void MaclockApp::begin()
         g_boot_floppy_emulator && touchscreen_available_;
     const bool defer_emulator = direct_emulator && update_service.pendingValidation();
     if (direct_emulator && !defer_emulator) {
-        run_emulator();
+        if (!run_emulator())
+            Serial.println("Emulator unavailable; opening Boot Options");
         emulator_returned_to_menu = true;
     }
 
@@ -163,7 +164,8 @@ void MaclockApp::begin()
     }
     if (defer_emulator)
     {
-        run_emulator();
+        if (!run_emulator())
+            Serial.println("Emulator unavailable; opening Boot Options");
         emulator_returned_to_menu = true;
     }
 
@@ -869,8 +871,8 @@ void MaclockApp::tick()
         }
         break;
     case UI_STATE_EMULATOR:
-        if (touchscreen_available_)
-            run_emulator();
+        if (touchscreen_available_ && !run_emulator())
+            Serial.println("Emulator unavailable; retry from Boot Options");
         requested_state_ = UI_STATE_BOOT_OPTIONS;
         state_start_ms_ = now;
         break;

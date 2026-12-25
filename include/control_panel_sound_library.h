@@ -20,6 +20,12 @@ public:
         WebServer &server, ControlPanelEventSink &events);
     void remove(WebServer &server, ControlPanelEventSink &events);
 
+    void cancelUpload()
+    {
+        if (upload_file_ || upload_finished_ || upload_path_.length() || upload_error_.length())
+            resetUpload();
+    }
+
 private:
     void resetUpload();
 

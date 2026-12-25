@@ -128,24 +128,40 @@ void UiShell::init()
     ui_shell.hideAll();
 }
 
-static void run_emulator()
+bool MaclockApp::run_emulator()
 {
-    maclock_hal().emulatorModeChanged(true);
-    audio_service.stop();
+    emulator_result = EmulatorResult::Busy;
+    // The loop is the only transfer/HTTP producer. Once this check passes,
+    // no new owner can start until it returns to tick().
+    if (network_transfer_depth_ || update_service.networkOperationActive() ||
+        control_panel_service.backgroundNetworkActive() ||
+        ConfigurationArchive::recoveryPending() || !wifi_service.pause())
+        return false;
+    if (!input_service.suspendTask())
+    {
+        wifi_service.resume();
+        return false;
+    }
+    if (!acquirePlayback())
+    {
+        input_service.resumeTask();
+        wifi_service.resume();
+        return false;
+    }
+
     control_panel_service.stop();
     mqtt_service.stop(false);
-    wifi_service.pause();
-    audio_service.suspendTask();
-    input_service.suspendTask();
+    maclock_hal().emulatorModeChanged(true);
     emulator_result = minivmac();
+    maclock_hal().emulatorModeChanged(false);
+    // Mini vMac restores the clock's I2S format itself.
+    audio_service.resumeTask();
+    --network_transfer_depth_;
+    input_service.resumeTask();
+    wifi_service.resume();
     if (emulator_result != EmulatorResult::Returned)
         Serial.printf("Emulator launch failed: %d\n", static_cast<int>(emulator_result));
-
-    maclock_hal().emulatorModeChanged(false);
-
-    input_service.resumeTask();
-    audio_service.resumeTask();
-    wifi_service.resume();
+    return emulator_result == EmulatorResult::Returned;
 }
 
 void DiagnosticsView::update(

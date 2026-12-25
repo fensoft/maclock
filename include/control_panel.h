@@ -137,7 +137,7 @@ public:
     virtual void clockProjectCommitted(const char *name) = 0;
     virtual bool moveLoadingSelection(const char *from, const char *to) = 0;
     virtual bool previewControlLoadingScreen(const char *screen) = 0;
-    virtual void beginControlPanelNetworkTransfer() = 0;
+    virtual bool beginControlPanelNetworkTransfer() = 0;
     virtual void endControlPanelNetworkTransfer() = 0;
     virtual void showControlPanelDownload(
         const char *message, uint8_t progress) = 0;

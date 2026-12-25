@@ -1,6 +1,7 @@
 #pragma once
 
 #include "wifi_mode.h"
+#include "worker_handoff.h"
 
 #include <DNSServer.h>
 #include <WebServer.h>
@@ -52,9 +53,8 @@ struct WifiService::State
     WifiModeSnapshot snapshot = {};
     DNSServer dns_server;
     WebServer web_server{80};
-    volatile bool pause_requested = false;
-    volatile bool pause_acknowledged = false;
-    volatile bool portal_active = false;
+    WorkerHandoff handoff;
+    std::atomic<bool> portal_active{false};
     bool portal_routes_ready = false;
     bool portal_server_active = false;
     bool time_sync_pending = false;
@@ -66,7 +66,7 @@ struct WifiService::State
     size_t detected_network_count = 0;
     bool network_scan_succeeded = false;
     WifiBackupSettings pending_restore = {};
-    volatile bool restore_pending = false;
+    bool restore_pending = false;
     uint32_t restore_due_ms = 0;
 };
 
@@ -126,8 +126,7 @@ void wifi_portal_stop();
 #define g_snapshot (wifi_state().snapshot)
 #define g_dns_server (wifi_state().dns_server)
 #define g_web_server (wifi_state().web_server)
-#define g_pause_requested (wifi_state().pause_requested)
-#define g_pause_acknowledged (wifi_state().pause_acknowledged)
+#define g_pause_requested (wifi_state().handoff.requested())
 #define g_portal_active (wifi_state().portal_active)
 #define g_portal_routes_ready (wifi_state().portal_routes_ready)
 #define g_portal_server_active (wifi_state().portal_server_active)

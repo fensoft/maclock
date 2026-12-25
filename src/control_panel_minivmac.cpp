@@ -137,9 +137,15 @@ static void receive_minivmac_upload()
     auto &state = active_control_panel->state();
     if (upload.status == UPLOAD_FILE_START)
     {
+        state.minivmac_upload_temp.clear();
         state.minivmac_upload_error = "";
         state.minivmac_upload_size = 0;
         state.minivmac_upload_started = true;
+        if (state.provisioning)
+        {
+            state.minivmac_upload_error = "Provisioning in progress - try again";
+            return;
+        }
         String name;
         if (!g_server.hasArg("slot") ||
             !minivmac_slot(
@@ -205,7 +211,8 @@ static void finish_minivmac_upload()
     }
     if (state.minivmac_upload_error.length())
     {
-        LittleFS.remove(state.minivmac_upload_temp.c_str());
+        if (state.minivmac_upload_temp.length())
+            LittleFS.remove(state.minivmac_upload_temp.c_str());
         send_result(
             false, state.minivmac_upload_error.c_str(), 400);
         return;
@@ -219,7 +226,8 @@ static void finish_minivmac_upload()
         !LittleFS.rename(
             state.minivmac_upload_target.c_str(), backup.c_str()))
     {
-        LittleFS.remove(state.minivmac_upload_temp.c_str());
+        if (state.minivmac_upload_temp.length())
+            LittleFS.remove(state.minivmac_upload_temp.c_str());
         send_result(false, "Could not stage the existing file", 500);
         return;
     }
@@ -231,7 +239,8 @@ static void finish_minivmac_upload()
             LittleFS.rename(
                 backup.c_str(),
                 state.minivmac_upload_target.c_str());
-        LittleFS.remove(state.minivmac_upload_temp.c_str());
+        if (state.minivmac_upload_temp.length())
+            LittleFS.remove(state.minivmac_upload_temp.c_str());
         send_result(false, "Could not install the uploaded file", 500);
         return;
     }
@@ -647,12 +656,11 @@ static void provision_minivmac_defaults()
 static void minivmac_bootstrap_task(void *context)
 {
     auto *service = static_cast<ControlPanelService *>(context);
-    active_control_panel = service;
     provision_minivmac_defaults();
     control_panel_queue_download_hide();
 
     auto &state = service->state();
-    state.minivmac_bootstrap_task = nullptr;
+    state.provisioning = false;
     vTaskDelete(nullptr);
 }
 
@@ -660,7 +668,7 @@ static void start_minivmac_bootstrap_impl(ControlPanelService &service)
 {
     auto &state = service.state();
     if (state.minivmac_bootstrap_attempted ||
-        state.minivmac_bootstrap_task)
+        state.provisioning || !state.progress_lock)
         return;
 
     state.minivmac_bootstrap_attempted = true;
@@ -668,11 +676,13 @@ static void start_minivmac_bootstrap_impl(ControlPanelService &service)
         LittleFS.exists("/disk1.dsk"))
         return;
 
+    state.provisioning = true;
     const BaseType_t created = xTaskCreatePinnedToCore(
         minivmac_bootstrap_task, "minivmac_assets", 12288,
         &service, 1, &state.minivmac_bootstrap_task, 0);
     if (created != pdPASS)
     {
+        state.provisioning = false;
         state.minivmac_bootstrap_task = nullptr;
         Serial.println("[Mini vMac] Could not start asset worker");
     }

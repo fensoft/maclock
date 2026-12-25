@@ -162,11 +162,19 @@ static void discard_unfinished_uploads(ControlPanelService::State &state)
     state.clockface_upload.reset();
     state.loading_upload.reset();
     state.configuration_archive.cancelUpload();
+    state.sound_library.cancelUpload();
+    if (state.minivmac_upload_started)
+    {
+        if (state.minivmac_upload)
+            state.minivmac_upload.close();
+        if (state.minivmac_upload_temp.length())
+            LittleFS.remove(state.minivmac_upload_temp.c_str());
+        state.minivmac_upload_started = false;
+    }
 }
 
 void ControlPanelService::tick(const WifiModeSnapshot &wifi)
 {
-    active_control_panel = this;
     deliver_download_progress(*state_);
     if (!wifi.enabled || !wifi.connected || wifi.portal_active)
     {
@@ -196,7 +204,6 @@ void ControlPanelService::stop()
 {
     if (!state_)
         return;
-    active_control_panel = this;
     discard_unfinished_uploads(*state_);
     if (g_server_running)
     {
@@ -217,5 +224,5 @@ bool ControlPanelService::running() const
 
 bool ControlPanelService::backgroundNetworkActive() const
 {
-    return state_ && state_->minivmac_bootstrap_task;
+    return state_ && state_->provisioning;
 }

@@ -548,8 +548,7 @@ static void begin_station_connection(const WifiSettings &settings)
 
 static void wifi_task(void *parameter)
 {
-    active_wifi_service =
-        static_cast<WifiService *>(parameter);
+    (void)parameter; // begin() publishes the service before creating the task.
     uint32_t next_connection_attempt = 0;
     uint32_t connection_deadline = 0;
     bool connection_pending = false;
@@ -557,27 +556,31 @@ static void wifi_task(void *parameter)
 
     for (;;)
     {
-        if (g_restore_pending &&
-            static_cast<int32_t>(
-                millis() - g_restore_due_ms) >= 0)
+        if (g_pause_requested)
         {
-            const WifiBackupSettings restored =
-                g_pending_restore;
-            g_restore_pending = false;
-            apply_backup_settings(restored);
             disconnect_wifi();
+            while (wifi_state().handoff.acknowledge())
+                vTaskDelay(pdMS_TO_TICKS(20));
             next_connection_attempt = 0;
             connection_pending = false;
             station_was_connected = false;
+            continue;
         }
 
-        if (g_pause_requested || g_portal_active)
+        WifiBackupSettings restored;
+        lock_state();
+        const bool apply_restore = g_restore_pending &&
+            static_cast<int32_t>(millis() - g_restore_due_ms) >= 0;
+        if (apply_restore)
         {
+            restored = g_pending_restore;
+            g_restore_pending = false;
+        }
+        unlock_state();
+        if (apply_restore)
+        {
+            apply_backup_settings(restored);
             disconnect_wifi();
-            g_pause_acknowledged = true;
-            while (g_pause_requested || g_portal_active)
-                vTaskDelay(pdMS_TO_TICKS(100));
-            g_pause_acknowledged = false;
             next_connection_attempt = 0;
             connection_pending = false;
             station_was_connected = false;
@@ -1090,7 +1093,6 @@ void WifiService::setEnabled(bool enabled)
 bool WifiService::setLocation(
     const char *city, const char *country)
 {
-    active_wifi_service = this;
     String next_city = city ? city : "";
     String next_country = country ? country : "";
     next_city.trim();
@@ -1169,7 +1171,6 @@ WifiModeSnapshot WifiService::snapshot()
 
 WifiBackupSettings WifiService::backupSettings()
 {
-    active_wifi_service = this;
     WifiBackupSettings backup;
     lock_state();
     backup.enabled = g_settings.enabled;
@@ -1192,7 +1193,6 @@ bool WifiService::restoreSettings(
     const WifiBackupSettings &settings,
     bool &network_changed)
 {
-    active_wifi_service = this;
     String country = settings.country;
     if (strlen(settings.ssid) > 32 ||
         strlen(settings.city) > 48 ||
@@ -1227,6 +1227,7 @@ bool WifiService::restoreSettings(
 
     WifiBackupSettings normalized = settings;
     copy_text(normalized.country, country);
+    lock_state();
     g_restore_pending = false;
     if (network_changed)
     {
@@ -1234,7 +1235,8 @@ bool WifiService::restoreSettings(
         g_restore_due_ms = millis() + 2000;
         g_restore_pending = true;
     }
-    else
+    unlock_state();
+    if (!network_changed)
     {
         apply_backup_settings(normalized);
     }
@@ -1246,7 +1248,11 @@ void WifiService::startPortal()
     if (g_portal_active)
         return;
 
-    pause();
+    if (!pause())
+    {
+        set_status("Wi-Fi busy - try again");
+        return;
+    }
     configure_portal_routes();
     WiFi.mode(WIFI_STA);
     delay(50);
@@ -1314,20 +1320,17 @@ bool WifiService::takeTimeSync(uint32_t &local_epoch)
     return pending;
 }
 
-void WifiService::pause()
+bool WifiService::pause()
 {
-    if (!g_task)
-        return;
-    g_pause_requested = true;
-    const uint32_t started = millis();
-    while (!g_pause_acknowledged &&
-           millis() - started < 15000)
-    {
-        vTaskDelay(pdMS_TO_TICKS(20));
-    }
+    lock_state();
+    const bool busy = g_restore_pending || g_portal_active;
+    unlock_state();
+    if (busy)
+        return false;
+    return wifi_state().handoff.pause(g_task != nullptr, 15000);
 }
 
 void WifiService::resume()
 {
-    g_pause_requested = false;
+    wifi_state().handoff.resume();
 }

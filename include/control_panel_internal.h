@@ -2,6 +2,7 @@
 
 #include "control_panel.h"
 
+#include <atomic>
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 #include <WebServer.h>
@@ -31,6 +32,7 @@ struct ControlPanelService::State
     String minivmac_upload_error;
     size_t minivmac_upload_size = 0;
     bool minivmac_upload_started = false;
+    std::atomic<bool> provisioning{false};
     bool minivmac_bootstrap_attempted = false;
     TaskHandle_t minivmac_bootstrap_task = nullptr;
     SemaphoreHandle_t progress_lock = nullptr;

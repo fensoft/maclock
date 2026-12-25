@@ -66,7 +66,7 @@ public:
     void stopPortal();
 
     bool takeTimeSync(uint32_t &local_epoch);
-    void pause();
+    bool pause();
     void resume();
 
     State &state();
