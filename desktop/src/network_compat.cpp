@@ -564,6 +564,12 @@ void WebServer::begin()
                         upload.currentSize = 0;
                         upload.buf = nullptr;
                         upload_handler();
+                        const char *late_abort = std::getenv("MACLOCK_TEST_ABORT_AFTER_END");
+                        if (late_abort && request->upload_filename == late_abort)
+                        {
+                            upload.status = UPLOAD_FILE_ABORTED;
+                            upload_handler();
+                        }
                     }
                     handler();
                 });

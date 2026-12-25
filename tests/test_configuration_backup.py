@@ -515,6 +515,15 @@ class BackupTests(unittest.TestCase):
                     time.sleep(0.04)
                 self.assertEqual((actual["currentId"], actual["pendingId"]), ("b", ""))
 
+    def test_cancel_after_file_end_does_not_commit_restore(self):
+        self.stop()
+        self.start({"MACLOCK_TEST_ABORT_AFTER_END": "backup.zip"})
+        result = self.restore({"configuration.json": self.archive["configuration.json"],
+                               "floppies/disk2.dsk": b"cancelled"}, 400, "?parts=32")
+        self.assertIn("cancelled", result["message"])
+        self.assertEqual(self.export(), self.archive)
+        self.assertFalse((self.live / ".maclock-restore").exists())
+
     def test_incomplete_uploads_are_discarded(self):
         for fault, name in (("MACLOCK_TEST_ABORT_UPLOAD", "backup.zip"),
                             ("MACLOCK_TEST_FAIL_WRITE", "/.maclock-restore/new0")):

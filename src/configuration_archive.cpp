@@ -1,4 +1,5 @@
 #include "transfer_slices.h"
+#include "archive_upload.h"
 #include "asset_health.h"
 #include "update_transaction.h"
 #include "runtime_metrics.h"

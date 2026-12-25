@@ -6,12 +6,8 @@
 struct ConfigurationArchive::State
 {
     ControlPanelEventSink *events = nullptr;
-    RestoreParser restore;
-    bool upload_started = false;
-    bool upload_finished = false;
-    bool transfer_active = false;
+    ArchiveUpload<ControlPanelEventSink, RestoreParser> upload;
     bool blocked_by_update = false;
-    String upload_error;
 };
 
 void ConfigurationArchive::begin(
@@ -19,6 +15,7 @@ void ConfigurationArchive::begin(
 {
     if (!state_)
         state_ = new State();
+    cancelUpload();
     state_->events = &events;
 }
 
@@ -111,59 +108,26 @@ bool ConfigurationArchive::recover(ControlPanelEventSink &events)
 
 void ConfigurationArchive::cancelUpload()
 {
-    if (!state_ || !state_->transfer_active)
-        return;
-    state_->transfer_active = false;
-    state_->upload_started = false;
-    state_->upload_finished = false;
-    state_->restore.abort();
-    state_->events->endControlPanelNetworkTransfer();
+    if (!state_) return;
+    state_->blocked_by_update = false;
+    state_->upload.cancel();
 }
 
 void ConfigurationArchive::receiveUpload(WebServer &server, bool preview)
 {
-    if (!state_ || !state_->events)
-        return;
-    HTTPUpload &upload = server.upload();
-    if (upload.status == UPLOAD_FILE_START)
+    if (!state_ || !state_->events) return;
+    const HTTPUpload &part = server.upload();
+    if (part.status == UPLOAD_FILE_START)
     {
-        cancelUpload();
-        state_->upload_error.clear();
         const uint8_t parts = restore_parts(server);
         state_->blocked_by_update = !preview && (parts & (Faces | Loading)) && LittleFS.exists(kBatchIndex);
         if (state_->blocked_by_update)
-            return;
-        if (!state_->events->beginControlPanelNetworkTransfer())
-        {
-            state_->upload_error = "Transfer busy - try again";
-            return;
-        }
-        state_->transfer_active = true;
-        state_->upload_started = state_->restore.begin(parts, preview);
-        if (state_->upload_started)
-            return;
+            state_->upload.cancel();
+        else
+            state_->upload.start(*state_->events, parts, preview);
     }
-    else if (!state_->upload_started)
-        return;
-    else if (upload.status == UPLOAD_FILE_WRITE)
-    {
-        if (state_->restore.feed(upload.buf, upload.currentSize))
-            return;
-    }
-    else if (upload.status == UPLOAD_FILE_ABORTED)
-    {
-        state_->upload_error = "Backup upload was cancelled";
-        cancelUpload();
-        return;
-    }
-    else if (upload.status == UPLOAD_FILE_END && state_->restore.finish())
-    {
-        state_->upload_started = false;
-        state_->upload_finished = true;
-        return;
-    }
-    state_->upload_error = state_->restore.error();
-    cancelUpload();
+    else
+        state_->upload.receive(part);
 }
 
 // Settings can be restored before media. Report unresolved selections
@@ -209,10 +173,12 @@ void ConfigurationArchive::finishUpload(WebServer &server)
         return;
     }
     ControlPanelConfiguration configuration;
-    String error = state_->upload_error;
-    state_->upload_error.clear();
-    if (!state_->upload_finished ||
-        !deserialize_configuration(state_->restore.configuration(), configuration, error))
+    auto &upload = state_->upload;
+    auto &restore = upload.restore;
+    String error = upload.error;
+    upload.error.clear();
+    if (!upload.ready() ||
+        !deserialize_configuration(restore.configuration(), configuration, error))
     {
         cancelUpload();
         send_result(server, false, error.length() ? error.c_str() : "No backup was uploaded",
@@ -221,9 +187,9 @@ void ConfigurationArchive::finishUpload(WebServer &server)
     }
 
     ControlPanelEventSink &events = *state_->events;
-    const auto &media = state_->restore.media();
+    const auto &media = restore.media();
     const auto previous = events.controlPanelConfiguration();
-    const bool settings = state_->restore.settingsSelected();
+    const bool settings = restore.settingsSelected();
     const bool conflict = settings && configuration.mqtt.conflictsWith(previous.mqtt);
     std::vector<String> missing_projects;
     if (settings)
@@ -239,7 +205,7 @@ void ConfigurationArchive::finishUpload(WebServer &server)
                 missing_projects.push_back(directory);
         }
     }
-    if (state_->restore.preview())
+    if (restore.preview())
     {
         JsonDocument result;
         auto missing = result["missingProjects"].to<JsonArray>();
@@ -251,7 +217,7 @@ void ConfigurationArchive::finishUpload(WebServer &server)
         auto counts = result["counts"].to<JsonArray>();
         for (unsigned bit = Settings; bit <= Rom; bit <<= 1)
         {
-            if (!state_->restore.selected(bit)) counts.add(nullptr);
+            if (!restore.selected(bit)) counts.add(nullptr);
             else if (bit == Settings) counts.add(1);
             else counts.add(std::count_if(media.begin(), media.end(),
                 [bit](const String &name) { return media_part(name) == bit; }));
@@ -264,9 +230,9 @@ void ConfigurationArchive::finishUpload(WebServer &server)
             if (LittleFS.exists(path.c_str())) replace.add(path);
             else add.add(path);
         }
-        result["available"] = state_->restore.available();
-        result["required"] = state_->restore.required();
-        result["fits"] = state_->restore.required() <= state_->restore.available();
+        result["available"] = restore.available();
+        result["required"] = restore.required();
+        result["fits"] = restore.required() <= restore.available();
         result["ok"] = true;
         cancelUpload();
         if (result.overflowed())
