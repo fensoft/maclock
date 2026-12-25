@@ -19,7 +19,8 @@ long map(long v, long lo, long hi, long a, long b)
 }
 
 static uint8_t reg, status = 1, bytes = 4, pos, nack, statusBytes = 1;
-static uint8_t point[4];
+static uint8_t point[4], secondBytes = 4;
+static bool htuPresent = true, bmpOnline = true;
 bool TwoWire::begin(int, int) { return true; }
 void TwoWire::beginTransmission(uint8_t) {}
 size_t TwoWire::write(uint8_t v) { reg = v; return 1; }
@@ -27,6 +28,7 @@ uint8_t TwoWire::endTransmission(bool) { return nack; }
 size_t TwoWire::requestFrom(uint8_t, uint8_t)
 {
     pos = 0;
+    if (reg == FT6336_TOUCH_1 + 6) return secondBytes;
     return reg == FT6336_TD_STATUS ? statusBytes : bytes;
 }
 int TwoWire::read() { return reg == FT6336_TD_STATUS ? status : point[pos++]; }
@@ -42,14 +44,14 @@ static int bmp;
 static float value;
 TwoWire &I2cBus::wire() { return Wire; }
 bool Adafruit_BMP5xx::begin(uint8_t a, TwoWire *) { return a == bmp; }
-bool Adafruit_BMP5xx::performReading() { pressure = value; return true; }
+bool Adafruit_BMP5xx::performReading() { pressure = value; return bmpOnline; }
 void Adafruit_BMP5xx::setTemperatureOversampling(int) {}
 void Adafruit_BMP5xx::setPressureOversampling(int) {}
 void Adafruit_BMP5xx::setIIRFilterCoeff(int) {}
 void Adafruit_BMP5xx::setOutputDataRate(int) {}
 void Adafruit_BMP5xx::setPowerMode(int) {}
 void Adafruit_BMP5xx::enablePressure(bool) {}
-bool Adafruit_HTU21DF::begin(TwoWire *) { return true; }
+bool Adafruit_HTU21DF::begin(TwoWire *) { return htuPresent; }
 float Adafruit_HTU21DF::readTemperature() { return 20; }
 float Adafruit_HTU21DF::readHumidity() { return value; }
 
@@ -89,8 +91,28 @@ int main()
         nack = status = 0;
         assert(!touch_touched());
     }
+    // A corrupt status or a truncated second point must not publish the
+    // first point. The next valid point still generates exactly one edge.
+    status = 3;
+    assert(!touch_touched() && !touch_consume_press_edge());
+    status = 2;
+    secondBytes = 3;
+    assert(!touch_touched() && !touch_consume_press_edge());
+    status = 1;
+    point[0] = 0x40; // lift, not a new press
+    assert(!touch_touched() && !touch_consume_press_edge());
+    point[0] = 0;
+    assert(touch_touched() && touch_consume_press_edge());
+    assert(touch_touched() && !touch_consume_press_edge());
+    status = 0;
+    assert(!touch_touched());
     I2cBus bus;
     WeatherService sensor(bus);
+    htuPresent = false;
+    sensor.begin();
+    sensor.poll(0);
+    assert(sensor.type() == WeatherSensorType::None && !sensor.address() && !sensor.read().valid);
+    htuPresent = true;
     for (int address : {0x47, 0x50, 0x40})
     {
         bmp = address;
@@ -117,6 +139,33 @@ int main()
             bytes = 2;
             sensor.poll(4060);
             assert(!sensor.read().valid);
+            bytes = 3;
+            // Each failure must abandon only that conversion pair. A complete
+            // cycle on the next deadline must publish a new, valid sample.
+            for (uint32_t fault = 0; fault < 5; ++fault)
+            {
+                const uint32_t now = 5000 + fault * 2000;
+                nack = fault == 0;
+                sensor.poll(now);
+                nack = fault == 1;
+                point[0] = 0x68; point[1] = 0x38; point[2] = 0x1e;
+                if (fault == 2) point[2] ^= 1;
+                sensor.poll(now + 55);
+                nack = 0;
+                // Fault 3: valid temperature response in the humidity slot.
+                if (fault == 4) bytes = 1;
+                sensor.poll(now + 110);
+                assert(!sensor.read().valid);
+                bytes = 3;
+                sensor.poll(now + 1000);
+                assert(reg == 0xF3);
+                point[0] = 0x68; point[1] = 0x38; point[2] = 0x1e;
+                sensor.poll(now + 1055);
+                assert(reg == 0xF5);
+                point[0] = 0x90; point[1] = 0x02; point[2] = 0x2f;
+                sensor.poll(now + 1110);
+                assert(sensor.read().valid);
+            }
             continue;
         }
         value = NAN;
@@ -131,5 +180,12 @@ int main()
         value = NAN;
         sensor.poll(2100);
         assert(sensor.read().valid); // cached, no new transaction
+        value = 1010;
+        bmpOnline = false;
+        sensor.poll(3000);
+        assert(!sensor.read().valid);
+        bmpOnline = true;
+        sensor.poll(4000);
+        assert(sensor.read().valid && sensor.read().gauge_value == 1010);
     }
 }
