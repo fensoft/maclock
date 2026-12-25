@@ -134,7 +134,7 @@ void ConfigurationArchive::receiveUpload(WebServer &server)
             return;
         }
         state_->transfer_active = true;
-        state_->upload_started = state_->restore.begin();
+        state_->upload_started = state_->restore.begin(restore_parts(server));
         if (state_->upload_started)
             return;
     }
@@ -215,15 +215,19 @@ void ConfigurationArchive::finishUpload(WebServer &server)
     const auto previous = events.controlPanelConfiguration();
     bool network_changed = false;
     bool settings_started = false;
-    if (!prepare_restore(media, previous))
+    const bool settings = state_->restore.settingsSelected();
+    if (!prepare_restore(media, previous, settings))
         error = "Could not prepare restore; check storage space";
     else if (!install_media(media))
         error = "Could not install restored files";
     else
     {
-        resolve_restored_sounds(configuration, warnings);
-        settings_started = true;
-        if (!events.applyControlConfiguration(configuration, network_changed) ||
+        if (settings)
+        {
+            resolve_restored_sounds(configuration, warnings);
+            settings_started = true;
+        }
+        if ((settings && !events.applyControlConfiguration(configuration, network_changed)) ||
             !LittleFS.remove(kRestoreJournal))
             error = "Configuration could not be committed";
     }
@@ -237,7 +241,12 @@ void ConfigurationArchive::finishUpload(WebServer &server)
         return;
     }
 
-    if (strcmp(previous.wifi.ssid, configuration.wifi.ssid) != 0)
+    if (!settings)
+    {
+        SoundSelector::scan();
+        events.clockProjectCommitted(previous.settings.custom_clock_face);
+    }
+    if (settings && strcmp(previous.wifi.ssid, configuration.wifi.ssid) != 0)
         warnings.push_back("The Wi-Fi password was not restored; Maclock kept its current password");
     cancelUpload();
     send_result(server, true, network_changed ? "Backup restored; reconnecting to Wi-Fi"

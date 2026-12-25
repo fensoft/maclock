@@ -2,7 +2,7 @@
 // The pending journal is published before any live rename. Removing it is
 // the commit point; while it exists the staging tree must never be purged.
 static bool prepare_restore(const std::vector<String> &media,
-                            const ControlPanelConfiguration &previous)
+                            const ControlPanelConfiguration &previous, bool settings)
 {
     String snapshot;
     serialize_configuration(previous, snapshot);
@@ -13,6 +13,7 @@ static bool prepare_restore(const std::vector<String> &media,
 
     JsonDocument journal;
     journal["previous"] = snapshot;
+    journal["settings"] = settings;
     JsonArray files = journal["files"].to<JsonArray>();
     for (const String &name : media)
     {
@@ -115,7 +116,7 @@ static bool rollback_restore(ControlPanelEventSink &events, bool restore_setting
             return false;
     }
     SoundSelector::scan();
-    if (restore_settings)
+    if (restore_settings && (journal["settings"] | true))
     {
         ControlPanelConfiguration previous;
         bool network_changed = false;

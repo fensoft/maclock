@@ -47,7 +47,7 @@ public:
     bool isEmpty() const { return value_.empty(); }
     const char *c_str() const { return value_.c_str(); }
     void reserve(size_t size) { value_.reserve(size); }
-    void clear() { value_.clear(); }
+    void clear() { value_.clear(); read_position_ = 0; }
     size_t write(uint8_t value)
     {
         value_.push_back(static_cast<char>(value));

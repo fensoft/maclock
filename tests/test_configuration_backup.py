@@ -82,7 +82,7 @@ class BackupTests(unittest.TestCase):
             with zipfile.ZipFile(io.BytesIO(response.read())) as archive:
                 return {name: archive.read(name) for name in archive.namelist()}
 
-    def restore(self, entries, status=200):
+    def restore(self, entries, status=200, query=""):
         body = io.BytesIO()
         body.write(b'--boundary\r\nContent-Disposition: form-data; name="file"; '
                    b'filename="backup.zip"\r\nContent-Type: application/zip\r\n\r\n')
@@ -92,7 +92,7 @@ class BackupTests(unittest.TestCase):
                 archive.writestr(name, value)
         body.write(payload.getvalue())
         body.write(b'\r\n--boundary--\r\n')
-        request = Request(self.base + "import", body.getvalue(),
+        request = Request(self.base + "import" + query, body.getvalue(),
                           {"Content-Type": "multipart/form-data; boundary=boundary"})
         try:
             response = urlopen(request, timeout=10)
@@ -101,6 +101,7 @@ class BackupTests(unittest.TestCase):
         with response:
             result = json.load(response)
             self.assertEqual(response.status, status, result)
+            return result
 
     def test_invalid_project_rejected_before_restore(self):
         for name in ["clockface/mine/clockface.json", "loading/custom/loading.json"]:
@@ -367,3 +368,22 @@ class BackupTests(unittest.TestCase):
             self.assertIn("disk2.dsk", response.headers["Content-Disposition"])
             self.assertEqual(response.read(), body)
         self.assertEqual(self.export()["floppies/disk2.dsk"], body)
+
+    def test_selective_restore(self):
+        config = json.loads(self.archive["configuration.json"])
+        config["settings"]["brightness"] = 2
+        changes = {"configuration.json": json.dumps(config),
+                   "floppies/disk2.dsk": b"replacement", "downloaded/test.mp3": b"new"}
+        self.restore(changes, 400, "?parts=0")
+        self.restore(changes, 400, "?parts=128")
+        self.restore(changes, 400, "?parts=2x")
+        self.restore(changes, query="?parts=2")
+        updated = self.export()
+        self.assertEqual(updated["downloaded/test.mp3"], b"new")
+        self.assertEqual(updated["floppies/disk2.dsk"], b"original")
+        self.assertEqual(updated["configuration.json"], self.archive["configuration.json"])
+        self.restore(changes, query="?parts=1")
+        self.stop()
+        self.start()
+        self.assertEqual(self.archive["floppies/disk2.dsk"], b"original")
+        self.assertEqual(json.loads(self.archive["configuration.json"])["settings"]["brightness"], 2)

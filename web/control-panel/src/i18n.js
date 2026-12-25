@@ -1401,8 +1401,8 @@ const backupTranslations = [
     backupExportError: "The backup could not be exported",
     backupZipOnly: "Choose a Maclock ZIP backup",
     restoreConfirmTitle: "Replace this Maclock configuration?",
-    restoreConfirmMessage:
-      "Restoring “{name}” replaces settings and merges media files. Files with matching paths are overwritten. Other files are kept.",
+    restoreConfirmMessage: "Restore only the selected categories from “{name}”. Matching files will be replaced.",
+    restoreGroups: "Settings and alarms | Sounds | Clock faces | Loading screens | Slideshow photos | Floppy disks | ROM",
     restoreConfirmNetwork:
       "If Wi-Fi settings change, this page may disconnect after the restore response.",
     restoringBackup: "Restoring…",
@@ -1435,8 +1435,8 @@ const backupTranslations = [
     backupExportError: "Impossible d’exporter la sauvegarde",
     backupZipOnly: "Choisissez une sauvegarde ZIP Maclock",
     restoreConfirmTitle: "Remplacer la configuration de ce Maclock ?",
-    restoreConfirmMessage:
-      "La restauration de « {name} » remplace les réglages et fusionne les fichiers multimédias. Les fichiers de même chemin sont remplacés. Les autres sont conservés.",
+    restoreConfirmMessage: "Restaurer uniquement les catégories cochées de « {name} ». Les fichiers de même chemin seront remplacés.",
+    restoreGroups: "Réglages et alarmes | Sons | Cadrans | Écrans de chargement | Photos du diaporama | Disquettes | ROM",
     restoreConfirmNetwork:
       "Si le Wi-Fi change, cette page peut se déconnecter après la réponse.",
     restoringBackup: "Restauration…",
@@ -1469,8 +1469,8 @@ const backupTranslations = [
     backupExportError: "No se pudo exportar la copia",
     backupZipOnly: "Elige una copia ZIP de Maclock",
     restoreConfirmTitle: "¿Reemplazar la configuración de este Maclock?",
-    restoreConfirmMessage:
-      "Restaurar «{name}» reemplaza los ajustes y combina los archivos multimedia. Se sobrescriben los archivos con la misma ruta y se conservan los demás.",
+    restoreConfirmMessage: "Restaurar solo las categorías elegidas de «{name}». Se sustituirán los archivos con la misma ruta.",
+    restoreGroups: "Ajustes y alarmas | Sonidos | Esferas | Pantallas de carga | Fotos | Disquetes | ROM",
     restoreConfirmNetwork:
       "Si cambia el Wi-Fi, esta página puede desconectarse tras la respuesta.",
     restoringBackup: "Restaurando…",
@@ -1503,8 +1503,8 @@ const backupTranslations = [
     backupExportError: "Sicherung konnte nicht exportiert werden",
     backupZipOnly: "Eine Maclock-ZIP-Sicherung auswählen",
     restoreConfirmTitle: "Diese Maclock-Konfiguration ersetzen?",
-    restoreConfirmMessage:
-      "„{name}“ ersetzt die Einstellungen und führt die Mediendateien zusammen. Dateien mit demselben Pfad werden überschrieben. Andere Dateien bleiben erhalten.",
+    restoreConfirmMessage: "Nur ausgewählte Kategorien aus „{name}“ wiederherstellen. Gleiche Dateipfade werden ersetzt.",
+    restoreGroups: "Einstellungen und Wecker | Töne | Zifferblätter | Ladebildschirme | Fotos | Disketten | ROM",
     restoreConfirmNetwork:
       "Bei geänderten WLAN-Daten kann diese Seite nach der Antwort getrennt werden.",
     restoringBackup: "Wiederherstellung…",
@@ -1537,8 +1537,8 @@ const backupTranslations = [
     backupExportError: "Impossibile esportare il backup",
     backupZipOnly: "Scegli un backup ZIP Maclock",
     restoreConfirmTitle: "Sostituire la configurazione di questo Maclock?",
-    restoreConfirmMessage:
-      "Il ripristino di «{name}» sostituisce le impostazioni e unisce i file multimediali. I file con lo stesso percorso vengono sovrascritti. Gli altri vengono conservati.",
+    restoreConfirmMessage: "Ripristina solo le categorie selezionate di «{name}». I file con lo stesso percorso saranno sostituiti.",
+    restoreGroups: "Impostazioni e sveglie | Suoni | Quadranti | Schermate di caricamento | Foto | Dischetti | ROM",
     restoreConfirmNetwork:
       "Se il Wi-Fi cambia, questa pagina può disconnettersi dopo la risposta.",
     restoringBackup: "Ripristino…",

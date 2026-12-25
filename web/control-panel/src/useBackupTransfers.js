@@ -3,6 +3,7 @@ import { exportConfiguration, restoreConfiguration } from "./api";
 
 export function useBackupTransfers({ busy, unsaved, showNotice, t, loadState }) {
   const restoreConfirmation = ref(false);
+  const selectedParts = ref([]);
   const pendingBackupFile = ref(null);
 
   async function downloadConfigurationBackup() {
@@ -51,6 +52,7 @@ export function useBackupTransfers({ busy, unsaved, showNotice, t, loadState }) 
       event.target.value = "";
       return;
     }
+    selectedParts.value = [1, 2, 4, 8, 16, 32, 64];
     pendingBackupFile.value = file;
     restoreConfirmation.value = true;
   }
@@ -63,9 +65,11 @@ export function useBackupTransfers({ busy, unsaved, showNotice, t, loadState }) 
   async function confirmConfigurationRestore() {
     const file = pendingBackupFile.value;
     if (!file || busy.value || unsaved.value) return;
+    const parts = selectedParts.value.reduce((mask, bit) => mask | bit, 0);
+    if (!parts) return;
     busy.value = "configuration-import";
     try {
-      const result = await restoreConfiguration(file);
+      const result = await restoreConfiguration(file, parts);
       restoreConfirmation.value = false;
       pendingBackupFile.value = null;
       if (!result.networkChanged) {
@@ -92,7 +96,7 @@ export function useBackupTransfers({ busy, unsaved, showNotice, t, loadState }) 
   }
 
   return {
-    restoreConfirmation, pendingBackupFile,
+    restoreConfirmation, pendingBackupFile, selectedParts,
     downloadConfigurationBackup, chooseConfigurationBackup,
     cancelConfigurationRestore, confirmConfigurationRestore,
   };

@@ -806,7 +806,7 @@ export async function exportConfiguration() {
   return null;
 }
 
-export async function restoreConfiguration(file) {
+export async function restoreConfiguration(file, parts = 127) {
   if (import.meta.env.DEV) {
     await new Promise((resolve) => setTimeout(resolve, 650));
     return {
@@ -818,7 +818,7 @@ export async function restoreConfiguration(file) {
   }
   const body = new FormData();
   body.append("file", file, file.name);
-  const response = await fetch("/api/configuration/import", {
+  const response = await fetch(`/api/configuration/import?parts=${parts}`, {
     method: "POST",
     body,
   });

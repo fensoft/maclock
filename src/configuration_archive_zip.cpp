@@ -46,6 +46,35 @@ static constexpr uint32_t kMaxArchiveEntryBytes =
     32U * 1024U * 1024U;
 static constexpr size_t kMaxArchiveEntries = 256;
 
+enum RestorePart : uint8_t {
+    Settings = 1, Sounds = 2, Faces = 4, Loading = 8,
+    Photos = 16, Disks = 32, Rom = 64, AllParts = 127
+};
+
+static uint8_t restore_parts(WebServer &server)
+{
+    if (!server.hasArg("parts")) return AllParts; // v2/v3 clients
+    const String raw = server.arg("parts");
+    if (!raw.length() || raw.length() > 3) return 0;
+    unsigned value = 0;
+    for (char c : raw)
+    {
+        if (c < '0' || c > '9') return 0;
+        value = value * 10 + c - '0';
+    }
+    return value <= AllParts ? value : 0;
+}
+
+static uint8_t media_part(const String &name)
+{
+    if (name.startsWith(kDownloadedPrefix)) return Sounds;
+    if (name.startsWith(kFloppyPrefix)) return Disks;
+    if (name.startsWith(kLoadingPrefix)) return Loading;
+    if (name.startsWith("clockface/")) return Faces;
+    if (name.startsWith("screensaver/")) return Photos;
+    return name == kRomEntry ? Rom : 0;
+}
+
 static uint16_t read_u16(const uint8_t *data)
 {
     return static_cast<uint16_t>(data[0]) |

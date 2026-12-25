@@ -2,8 +2,14 @@
 class RestoreParser
 {
 public:
-    bool begin()
+    bool begin(uint8_t parts)
     {
+        if (!parts)
+        {
+            fail("Choose at least one valid backup category");
+            return false;
+        }
+        parts_ = parts;
         if (LittleFS.exists(kRestoreJournal))
         {
             fail("A previous restore needs recovery");
@@ -187,6 +193,8 @@ public:
         return error_;
     }
 
+    bool settingsSelected() const { return (parts_ & Settings) != 0; }
+
     const std::vector<String> &media() const { return media_; }
 
 private:
@@ -259,6 +267,7 @@ private:
         names_.push_back(name_);
         current_crc_ = 0xFFFFFFFFUL;
         current_is_configuration_ = false;
+        stage_entry_ = false;
         if (name_ == kConfigurationEntry)
         {
             if (configuration_seen_ ||
@@ -279,6 +288,10 @@ private:
                 fail("The backup contains an invalid media path");
                 return false;
             }
+            // Parse and CRC every entry, but never allocate space for excluded media.
+            if (!(parts_ & media_part(name_)))
+                return data_remaining_ ? true : finish_entry();
+            stage_entry_ = true;
             const String path = transaction_file("new", media_.size());
             output_ = LittleFS.open(path.c_str(), "w");
             if (!output_)
@@ -304,7 +317,7 @@ private:
         }
         // A buffered filesystem may report a successful write before it
         // runs out of space at close. Verify what was actually persisted.
-        if (!current_is_configuration_)
+        if (stage_entry_)
         {
             ExportEntry staged;
             staged.source_path = transaction_file("new", media_.size() - 1);
@@ -353,6 +366,8 @@ private:
     uint16_t extra_remaining_ = 0;
     uint16_t entry_count_ = 0;
     bool current_is_configuration_ = false;
+    uint8_t parts_ = 0;
+    bool stage_entry_ = false;
     bool configuration_seen_ = false;
     std::vector<String> media_;
 };

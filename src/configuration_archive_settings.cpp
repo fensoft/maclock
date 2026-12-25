@@ -187,7 +187,7 @@ static bool deserialize_configuration(
 {
     JsonDocument document;
     const DeserializationError json_error =
-        deserializeJson(document, json);
+        deserializeJson(document, json.c_str(), json.length());
     if (json_error)
     {
         error = "configuration.json is not valid JSON";
