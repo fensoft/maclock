@@ -79,4 +79,4 @@ void register_control_panel_screensaver_routes(WebServer &server);
 void register_control_panel_minivmac_routes(WebServer &server);
 void register_control_panel_update_routes(WebServer &server);
 void reset_control_firmware_upload();
-void append_update_json(JsonObject update, const UpdateSnapshot &snapshot);
+void append_update_json(JsonObject update, const UpdateSnapshot &snapshot, bool compact = false);

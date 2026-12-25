@@ -616,6 +616,10 @@ export function miniVmacDownloadUrl(slot) {
   return `/api/minivmac/download?slot=${encodeURIComponent(slot)}`;
 }
 
+export function fetchUpdateDetails(signal) {
+  return realFetch("/api/update/status", signal);
+}
+
 export async function fetchStatus(signal) {
   if (!import.meta.env.DEV) return realFetch("/api/status", signal);
   if (demoState.timer.active) {

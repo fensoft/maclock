@@ -400,3 +400,21 @@ test("hidden panels suspend status and refresh on return, but not after unmount"
   visibility(false);
   assert.equal(polls, 2);
 });
+
+test("lean status preserves settings and refreshes changed release notes just once", async t => {
+  let notesKey = 1, reads = 0;
+  const app = await mount(t, App, path => {
+    if (path === "/api/state") return json({ ...state, mqtt: { host: "saved" }, update: { notesKey, releaseNotes: "old" } });
+    if (path === "/api/status") return json({ timer: {}, screensaver: {}, mqtt: { connected: true }, update: { notesKey, progress: 5 } });
+    if (path === "/api/update/status") { reads++; return json({ update: { notesKey, releaseNotes: "new" } }); }
+  });
+  await app.pollStatus();
+  assert.equal(app.panelState.update.releaseNotes, "old");
+  assert.equal(app.panelState.mqtt.host, "saved");
+  assert.equal(app.panelState.mqtt.connected, true);
+  notesKey++;
+  await app.pollStatus();
+  await app.pollStatus();
+  assert.equal(app.panelState.update.releaseNotes, "new");
+  assert.equal(reads, 1);
+});

@@ -86,7 +86,7 @@ static const char *update_stage_name(UpdateStage stage)
 }
 
 static void append_update_json_impl(
-    JsonObject update, const UpdateSnapshot &snapshot)
+    JsonObject update, const UpdateSnapshot &snapshot, bool compact = false)
 {
     update["stage"] = update_stage_name(snapshot.stage);
     update["supported"] = snapshot.supported;
@@ -100,7 +100,12 @@ static void append_update_json_impl(
     update["assetVersion"] = snapshot.asset_version;
     update["latestVersion"] = snapshot.latest_version;
     update["releaseUrl"] = snapshot.release_url;
-    update["releaseNotes"] = snapshot.release_notes;
+    // Cache validator only; OTA integrity is verified separately.
+    uint32_t key = 2166136261u;
+    for (const char *p = snapshot.release_notes; *p; ++p)
+        key = (key ^ static_cast<uint8_t>(*p)) * 16777619u;
+    update["notesKey"] = key;
+    if (!compact) update["releaseNotes"] = snapshot.release_notes;
     update["message"] = snapshot.message;
 }
 static void send_update_status()
@@ -248,9 +253,9 @@ void reset_control_firmware_upload()
     g_update_upload_error.clear();
 }
 
-void append_update_json(JsonObject update, const UpdateSnapshot &snapshot)
+void append_update_json(JsonObject update, const UpdateSnapshot &snapshot, bool compact)
 {
-    append_update_json_impl(update, snapshot);
+    append_update_json_impl(update, snapshot, compact);
 }
 
 void register_control_panel_update_routes(WebServer &server)

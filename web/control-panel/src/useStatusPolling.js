@@ -1,5 +1,5 @@
 import { onBeforeUnmount } from "vue";
-import { fetchStatus } from "./api";
+import { fetchStatus, fetchUpdateDetails } from "./api";
 
 export function useStatusPolling(panelState, timerRemaining) {
   let statusRevision = 0;
@@ -42,7 +42,14 @@ export function useStatusPolling(panelState, timerRemaining) {
         panelState.value.upcomingAlarm = status.upcomingAlarm;
       }
       if (status.update) {
-        panelState.value.update = status.update;
+        const previous = panelState.value.update;
+        if (status.update.notesKey !== previous?.notesKey && !("releaseNotes" in status.update)) {
+          const details = await fetchUpdateDetails(controller.signal);
+          if (revision !== statusRevision) return;
+          panelState.value.update = details.update;
+        } else {
+          panelState.value.update = { ...previous, ...status.update };
+        }
       }
       if (status.mqtt) {
         [
@@ -57,7 +64,7 @@ export function useStatusPolling(panelState, timerRemaining) {
           "lastResult",
           "lastError",
         ].forEach((field) => {
-          panelState.value.mqtt[field] = status.mqtt[field];
+          if (field in status.mqtt) panelState.value.mqtt[field] = status.mqtt[field];
         });
       }
     } catch {

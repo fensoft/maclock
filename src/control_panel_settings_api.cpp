@@ -109,13 +109,16 @@ static bool read_sound(String &sound)
     return read_sound_arg("sound", sound);
 }
 static void append_mqtt_json(
-    JsonObject mqtt, const MqttSnapshot &snapshot)
+    JsonObject mqtt, const MqttSnapshot &snapshot, bool compact = false)
 {
-    mqtt["enabled"] = snapshot.settings.enabled;
-    mqtt["host"] = snapshot.settings.host;
-    mqtt["port"] = snapshot.settings.port;
-    mqtt["username"] = snapshot.settings.username;
-    mqtt["passwordSet"] = snapshot.password_set;
+    if (!compact)
+    {
+        mqtt["enabled"] = snapshot.settings.enabled;
+        mqtt["host"] = snapshot.settings.host;
+        mqtt["port"] = snapshot.settings.port;
+        mqtt["username"] = snapshot.settings.username;
+        mqtt["passwordSet"] = snapshot.password_set;
+    }
     mqtt["connected"] = snapshot.connected;
     mqtt["status"] = snapshot.status;
     mqtt["deviceId"] = snapshot.device_id;
@@ -127,6 +130,7 @@ static void append_mqtt_json(
     mqtt["lastResult"] = snapshot.last_result;
     mqtt["droppedInbound"] = snapshot.dropped_inbound;
     mqtt["lastError"] = snapshot.last_error;
+    if (compact) return;
     mqtt["sound"] = snapshot.sound;
     mqtt["soundVolume"] = snapshot.sound_volume;
     mqtt["backlight"] = snapshot.backlight;
@@ -321,9 +325,9 @@ static void send_status()
     upcoming["minute"] = snapshot.upcoming_alarm.minute;
     upcoming["label"] = snapshot.upcoming_alarm.label;
     append_update_json(
-        document["update"].to<JsonObject>(), snapshot.update);
+        document["update"].to<JsonObject>(), snapshot.update, true);
     append_mqtt_json(
-        document["mqtt"].to<JsonObject>(), snapshot.mqtt);
+        document["mqtt"].to<JsonObject>(), snapshot.mqtt, true);
     send_json(document);
 }
 static void apply_appearance()
