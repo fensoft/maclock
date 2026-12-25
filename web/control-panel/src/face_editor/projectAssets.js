@@ -32,6 +32,12 @@ export function createImageCache() {
   return {
     clear,
     capture,
+    matches(project, captured) {
+      const current = capture(project);
+      if (current.size !== captured.size) return false;
+      for (const [id, entry] of captured) if (current.get(id) !== entry) return false;
+      return true;
+    },
     setLocal(layer, image) {
       local.set(layer.id, { template: layer.template, image });
       previews.delete(layer.id);

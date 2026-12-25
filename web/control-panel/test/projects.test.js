@@ -78,7 +78,9 @@ test("late image requests and save acknowledgements cannot replace newer pixels"
   const old = {}, current = {};
   cache.setLocal(layer, old);
   const captured = cache.capture(draft);
+  assert.equal(cache.matches(draft, captured), true);
   cache.setLocal(layer, current);
+  assert.equal(cache.matches(draft, captured), false);
   cache.acknowledge(draft, revision, captured, name => name);
   assert.equal(layer.template, "photo.png");
   assert.equal(cache.capture(draft).get(layer.id).image, current);

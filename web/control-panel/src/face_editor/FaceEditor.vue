@@ -580,15 +580,19 @@ async function duplicateLoadingProject() {
   if (!next) return;
   const name = safeFaceName(next);
   const source = selectedFace.value;
+  const draft = project.value;
+  const request = ++openGeneration;
+  const current = () => request === openGeneration && !lifecycle.signal.aborted &&
+    project.value === draft && selectedFace.value === source;
   try {
-    const copy = JSON.parse(projectJson());
+    const before = projectJson();
+    const copy = JSON.parse(before);
     if (copy.format !== projectFormat.value || copy.version !== 1 || copy.width !== W || copy.height !== H ||
         name === source || name.length >= 48 || !next.trim()) throw new Error();
     copy.name = `${copy.name} Copy`;
     copy.protected = false;
     const error = projectError(copy, true);
     if (error) { status.value = error; return; }
-    const draft = project.value;
     const captured = imageCache.capture(copy);
     const { screens } = await fetchLoadingScreens();
     if (!Array.isArray(screens) || screens.includes(name)) throw new Error();
@@ -599,15 +603,22 @@ async function duplicateLoadingProject() {
     }
     const saved = await saveLoadingScreen(name, JSON.stringify(copy), true);
     if (saved.ok !== true) throw new Error();
-    if (project.value !== draft || selectedFace.value !== source || lifecycle.signal.aborted) return;
-    project.value = copy;
-    selectedFace.value = name;
-    imageCache.clear();
-    rememberProject(name);
-    await refreshSavedFaces();
+    if (lifecycle.signal.aborted) return;
     emit("project-changed");
+    await refreshSavedFaces();
+    if (!current()) return;
+    // The device already has the copy. Do not trade newer local edits for
+    // an older snapshot, including new pixels under an unchanged filename.
+    if (projectJson() === before && imageCache.matches(draft, captured)) {
+      project.value = copy;
+      selectedFace.value = name;
+      imageCache.clear();
+      rememberProject(name);
+    }
     status.value = t("faceEditorLoadingDuplicated");
-  } catch { status.value = t("faceEditorLoadingDuplicateFailed"); }
+  } catch {
+    if (current()) status.value = t("faceEditorLoadingDuplicateFailed");
+  }
 }
 async function previewProject() {
   try { await previewLoadingScreen(selectedFace.value); status.value = t("loadingPreviewStarted"); } catch { status.value = t("faceEditorLoadingPreviewUnavailable"); }

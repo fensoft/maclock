@@ -658,3 +658,31 @@ test("in-place edits made while opening another project survive the response", a
   assert.equal(editor.project.name, "latest edit");
   assert.equal(editor.selectedFace, "here");
 });
+
+test("duplicating a loading screen does not discard edits made during publication", async t => {
+  let complete, published;
+  const delayed = new Promise(resolve => { complete = resolve; });
+  const editor = await mount(t, Editor, (path, options) => {
+    if (path === "/api/loading/list") return json({ screens: published ? ["original", "my_copy"] : [] });
+    if (path.startsWith("/api/loading/assets?")) return json({ assets: [] });
+    if (path === "/api/loading/project") {
+      published = JSON.parse(options.body.get("json"));
+      return delayed;
+    }
+    if (path.startsWith("/api/loading/project?")) return json(published);
+  });
+  editor.selectedFace = "original";
+  editor.makeObject("text");
+  editor.object.template = "before";
+  const draft = editor.project;
+  const saving = editor.duplicateLoadingProject();
+  await flush();
+  assert.equal(published.objects[0].template, "before");
+  editor.object.template = "after";
+  complete(json({ ok: true }));
+  await saving;
+  assert.equal(editor.project, draft);
+  assert.equal(editor.project.objects[0].template, "after");
+  assert.equal(editor.selectedFace, "original");
+  assert.ok(editor.savedFaces.includes("my_copy"));
+});
