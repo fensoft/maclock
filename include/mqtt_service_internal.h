@@ -2,6 +2,7 @@
 
 #include "mqtt_service.h"
 #include "mqtt_inbox.h"
+#include "mqtt_rate.h"
 
 #ifndef MACLOCK_LOCAL
 #include <MQTT.h>
@@ -33,8 +34,8 @@ struct MqttService::State
 #endif
     bool connected = false;
     bool connecting = false;
-    uint32_t next_retry_ms = 0;
-    uint32_t retry_delay_ms = 1000;
+    MqttRate rate;
+    bool telemetry_dirty = false;
     uint32_t discovery_due_ms = 0;
     MqttInbox inbox;
 };

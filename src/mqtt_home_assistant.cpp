@@ -35,8 +35,11 @@ void publish_status(MqttService::State &state)
     serializeJson(document, payload);
     char topic[80];
     build_topic(topic, sizeof(topic), state, "status");
-    if (state.client.publish(topic, payload, true, 1))
-        state.status_dirty = false;
+    const bool success = !document.overflowed() &&
+        state.client.publish(topic, payload, true, 1);
+    state.rate.published(millis(), success);
+    if (success)
+        state.status_dirty = state.telemetry_dirty = false;
 }
 
 void publish_discovery(MqttService::State &state)

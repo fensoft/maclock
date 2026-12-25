@@ -19,8 +19,6 @@ namespace
 {
 #define MACLOCK_MQTT_COMBINED_SOURCE
 MqttService *active_mqtt_service = nullptr;
-static constexpr uint32_t kMqttInitialRetryMs = 1000;
-static constexpr uint32_t kMqttMaximumRetryMs = 60UL * 60UL * 1000UL;
 static constexpr const char *kScreensaverNames[] = {
     "Off", "After Dark", "Starfield", "Bouncing Mac",
     "Matrix Rain", "Pipes", "Flying Clocks", "Random",
@@ -236,8 +234,7 @@ bool MqttService::configure(
     copy_text(
         state_->snapshot.status,
         settings.enabled ? "Waiting for Wi-Fi" : "Disabled");
-    state_->next_retry_ms = 0;
-    state_->retry_delay_ms = kMqttInitialRetryMs;
+    if (!state_->connected) state_->rate = MqttRate{};
     refresh_snapshot(*state_);
     return true;
 }
@@ -253,13 +250,11 @@ void MqttService::tick(
     const bool timer_active =
         state_->events && state_->events->mqttTimerActive();
     if (state_->snapshot.wifi_rssi != wifi.rssi ||
-        state_->snapshot.temperature_valid != wifi.forecast_valid ||
-        (wifi.forecast_valid &&
-         state_->snapshot.temperature != wifi.current_temperature) ||
+        (wifi.forecast_valid && state_->snapshot.temperature != wifi.current_temperature))
+        state_->telemetry_dirty = true;
+    if (state_->snapshot.temperature_valid != wifi.forecast_valid ||
         state_->snapshot.timer_active != timer_active)
-    {
         state_->status_dirty = true;
-    }
     state_->snapshot.wifi_rssi = wifi.rssi;
     state_->snapshot.temperature_valid = wifi.forecast_valid;
     state_->snapshot.temperature = wifi.current_temperature;
@@ -290,11 +285,10 @@ void MqttService::tick(
     else
     {
         if (!state_->connected && !state_->connecting &&
-            (!state_->next_retry_ms ||
-             static_cast<int32_t>(now_ms - state_->next_retry_ms) >= 0))
+            state_->rate.mayConnect(now_ms))
         {
             copy_text(state_->snapshot.status, "Connecting");
-            connect_client(*state_, now_ms);
+            connect_client(*state_);
         }
         if (state_->connecting)
         {
@@ -303,9 +297,7 @@ void MqttService::tick(
                 state_->connecting = false;
                 state_->snapshot.connected = false;
                 copy_text(state_->snapshot.status, "Connection failed");
-                state_->next_retry_ms = now_ms + state_->retry_delay_ms;
-                state_->retry_delay_ms = min<uint32_t>(
-                    state_->retry_delay_ms * 2, kMqttMaximumRetryMs);
+                state_->rate.failed(millis());
             }
 #ifdef MACLOCK_LOCAL
             else if (state_->client.connected())
@@ -320,10 +312,11 @@ void MqttService::tick(
                 state_->connected = false;
                 state_->snapshot.connected = false;
                 copy_text(state_->snapshot.status, "Connection lost");
-                state_->next_retry_ms = now_ms + state_->retry_delay_ms;
+                state_->rate.failed(millis());
             }
             else
             {
+                state_->rate.stable(millis());
                 MqttInbox::Frame frame;
                 for (size_t i = 0; i < MqttInbox::capacity && state_->inbox.pop(frame); ++i)
                 {
@@ -382,7 +375,8 @@ void MqttService::tick(
         promote_pending(*state_);
     }
     refresh_snapshot(*state_);
-    if (state_->status_dirty && state_->connected)
+    if (state_->connected && (state_->status_dirty || state_->telemetry_dirty) &&
+        state_->rate.canPublish(millis(), state_->status_dirty))
         publish_status(*state_);
 }
 

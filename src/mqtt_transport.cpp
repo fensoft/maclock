@@ -25,6 +25,7 @@ void mqtt_message_received(String &topic, String &payload)
 
 void connected_client(MqttService::State &state)
 {
+    state.rate.connected(millis());
     state.connected = true;
     state.connecting = false;
     state.snapshot.connected = true;
@@ -74,7 +75,7 @@ void connected_client(MqttService::State &state)
     publish_status(state);
 }
 
-bool connect_client(MqttService::State &state, uint32_t now_ms)
+bool connect_client(MqttService::State &state)
 {
     runtime_metrics::Scope profile(runtime_metrics::Metric::MqttConnect);
 #ifndef MACLOCK_LOCAL
@@ -96,9 +97,7 @@ bool connect_client(MqttService::State &state, uint32_t now_ms)
             client_id.c_str(), state.settings.username, state.password))
     {
         copy_text(state.snapshot.status, "Connection failed");
-        state.next_retry_ms = now_ms + state.retry_delay_ms;
-        state.retry_delay_ms = min<uint32_t>(
-            state.retry_delay_ms * 2, kMqttMaximumRetryMs);
+        state.rate.failed(millis());
         return false;
     }
 #ifdef MACLOCK_LOCAL
