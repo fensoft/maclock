@@ -143,17 +143,6 @@ static void append_mqtt_json(
     mqtt["temperature"] = snapshot.temperature;
 }
 
-static void send_control_page()
-{
-    g_server.sendHeader(
-        "Cache-Control", "no-store, no-cache, must-revalidate");
-    g_server.sendHeader("Content-Encoding", "gzip");
-    g_server.send_P(
-        200, "text/html",
-        reinterpret_cast<PGM_P>(kControlPanelPageGzip),
-        kControlPanelPageGzipLength);
-}
-
 static void send_state()
 {
     if (!g_events)

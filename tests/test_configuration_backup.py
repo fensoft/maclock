@@ -214,6 +214,21 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(self.archive, before)
         self.assertFalse((self.live / ".maclock-restore").exists())
 
+    def test_panel_cache_revalidates_only_matching_build(self):
+        page = self.base.split("/api/")[0] + "/"
+        with urlopen(page, timeout=5) as res:
+            tag = res.headers["ETag"]
+            self.assertTrue(tag)
+            self.assertIn("no-cache", res.headers["Cache-Control"])
+            self.assertTrue(res.read())
+        with self.assertRaises(HTTPError) as unchanged:
+            urlopen(Request(page, headers={"If-None-Match": tag}), timeout=5)
+        self.assertEqual(unchanged.exception.code, 304)
+        self.assertEqual(unchanged.exception.read(), b"")
+        with urlopen(Request(page, headers={"If-None-Match": '"older"'}), timeout=5) as res:
+            self.assertEqual(res.status, 200)
+            self.assertTrue(res.read())
+
     def test_control_panel_contract(self):
         from scripts.check_control_panel import check
         check(self.base.split("/api/")[0])

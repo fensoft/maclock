@@ -370,6 +370,7 @@ struct WebServer::State
     };
     struct Request
     {
+        httplib::Headers request_headers;
         std::map<std::string, std::string> arguments;
         std::string upload_name;
         std::string upload_filename;
@@ -409,6 +410,7 @@ struct WebServer::State
         const std::function<void()> &handler)
     {
         auto pending = std::make_shared<Request>();
+        pending->request_headers = request.headers;
         for (const auto &parameter : request.params)
             pending->arguments[parameter.first] = parameter.second;
         if (!request.files.empty())
@@ -655,6 +657,14 @@ void WebServer::handleClient()
         pending.first->condition.notify_all();
         state_->active.reset();
     }
+}
+
+String WebServer::header(const char *name) const
+{
+    if (!state_->active || !name) return {};
+    const auto &headers = state_->active->request_headers;
+    const auto item = headers.find(name);
+    return item == headers.end() ? String() : String(item->second);
 }
 
 bool WebServer::hasArg(const char *name) const

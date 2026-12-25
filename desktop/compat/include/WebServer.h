@@ -53,6 +53,9 @@ public:
     void stop();
     void handleClient();
 
+    // httplib already collects the incoming request headers.
+    void collectHeaders(const char **, size_t) {}
+    String header(const char *name) const;
     bool hasArg(const char *name) const;
     String arg(const char *name) const;
     HTTPUpload &upload();

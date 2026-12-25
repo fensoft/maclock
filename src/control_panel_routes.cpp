@@ -39,6 +39,8 @@ void maintenance_route(WebServer &server, const char *path, HTTPMethod method,
 void register_control_panel_routes()
 {
     if (g_routes_ready) return;
+    const char *headers[] = {"If-None-Match"};
+    g_server.collectHeaders(headers, 1);
     g_server.on("/", HTTP_GET, send_control_page);
     g_server.on("/api/diagnostics/runtime", HTTP_GET, send_runtime_metrics);
     register_control_panel_settings_routes(g_server);

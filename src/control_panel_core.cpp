@@ -103,8 +103,13 @@ void control_panel_send_result(
 
 void send_control_page()
 {
-    g_server.sendHeader(
-        "Cache-Control", "no-store, no-cache, must-revalidate");
+    g_server.sendHeader("Cache-Control", "private, no-cache");
+    g_server.sendHeader("ETag", kControlPanelETag);
+    if (g_server.header("If-None-Match") == kControlPanelETag)
+    {
+        g_server.send(304, "text/html", "");
+        return;
+    }
     g_server.sendHeader("Content-Encoding", "gzip");
     g_server.send_P(
         200, "text/html",
