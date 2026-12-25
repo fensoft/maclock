@@ -1,3 +1,4 @@
+#include "ui/navigation.h"
 #include "alarm_ui_internal.h"
 #include "audio_volume.h"
 #include "localization.h"
@@ -778,24 +779,30 @@ static void SlotEvent(lv_event_t *event)
     LoadEditorAlarm(g_selected_alarm);
 }
 
-static void SaveEvent(lv_event_t *event)
+static void finish_editor(navigation::Exit action)
 {
-    (void)event;
-    for (size_t i = 0; i < kAlarmCount; ++i)
-        active_alarm_service->updateSchedule(i, g_edit_alarms[i]);
-    memcpy(
-        g_alarm_sound_paths, g_edit_alarm_sound_paths,
-        sizeof(g_alarm_sound_paths));
-    alarm_storage_save();
+    const auto exit = navigation::leaveEditor(UiState::AlarmEditor, action);
+    if (exit.commit)
+    {
+        for (size_t i = 0; i < kAlarmCount; ++i)
+            active_alarm_service->updateSchedule(i, g_edit_alarms[i]);
+        memcpy(
+            g_alarm_sound_paths, g_edit_alarm_sound_paths,
+            sizeof(g_alarm_sound_paths));
+        alarm_storage_save();
+    }
     if (g_events)
-        g_events->requestState(UiState::Normal);
+        g_events->requestState(exit.next);
 }
 
-static void CancelEvent(lv_event_t *event)
+static void SaveEvent(lv_event_t *)
 {
-    (void)event;
-    if (g_events)
-        g_events->requestState(UiState::Normal);
+    finish_editor(navigation::Exit::Save);
+}
+
+static void CancelEvent(lv_event_t *)
+{
+    finish_editor(navigation::Exit::Cancel);
 }
 
 static void SetEditorPage(AlarmEditorPage page);

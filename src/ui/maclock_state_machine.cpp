@@ -1,4 +1,5 @@
 #include "view_actions.h"
+#include "ui/navigation.h"
 
 void MaclockApp::begin()
 {
@@ -319,27 +320,16 @@ void MaclockApp::tick()
             this->alarms().poll(sample, millis());
     }
 
-    // Let newly opened editors initialize once, then suspend rather than
-    // discard their drafts. Non-interruptible views defer presentation only.
-    const bool resuming_alert =
-        (last_state_ == UI_STATE_ALARM_RINGING || last_state_ == UI_STATE_TIMER_FINISHED) &&
-        current_state_ == alert_return_state_;
-    const bool in_editor = current_state_ == UI_STATE_SET_DATETIME ||
-                           current_state_ == UI_STATE_ALARM_EDITOR ||
-                           current_state_ == UI_STATE_TIMER_EDITOR;
-    const bool can_interrupt = requested_state_ == UiState::None &&
-        !network_transfer_depth_ && current_state_ != UI_STATE_ALARM_RINGING &&
-        current_state_ != UI_STATE_TIMER_FINISHED && current_state_ != UI_STATE_EMULATOR;
-    const bool can_present = can_interrupt &&
-        (current_state_ == UI_STATE_NORMAL ||
-         (in_editor && (current_state_ == last_state_ || resuming_alert)));
-    const int due_alarm = can_present && this->rtc().valid() ? this->alarms().takeDue() : -1;
+    const auto policy = navigation::alerts(current_state_, last_state_, requested_state_,
+                                            alert_return_state_, network_transfer_depth_ != 0);
+    const bool resuming_alert = policy.resume;
+    const int due_alarm = policy.alarm && this->rtc().valid() ? this->alarms().takeDue() : -1;
     // Keep countdowns audible in Configuration, but don't consume a pending
     // expiry while an alarm is being presented or the decoder is suspended.
     if (due_alarm >= 0 ||
-        (can_interrupt && (!in_editor || can_present) && this->timer().takeFinished()))
+        (policy.timer && this->timer().takeFinished()))
     {
-        alert_return_state_ = in_editor ? current_state_ : UiState::Normal;
+        alert_return_state_ = policy.returnTo;
         active_alarm_index_ = due_alarm;
         control_preview_pending_ = false;
         current_state_ = due_alarm >= 0 ? UI_STATE_ALARM_RINGING : UI_STATE_TIMER_FINISHED;

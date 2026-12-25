@@ -367,7 +367,7 @@ if(BUILD_TESTING)
     target_include_directories(maclock-wifi-readiness-test PRIVATE desktop/compat/include include)
     add_test(NAME maclock-wifi-readiness COMMAND maclock-wifi-readiness-test)
 
-    foreach(check update_admission update_transaction asset_health boot_health)
+    foreach(check navigation update_admission update_transaction asset_health boot_health)
         add_executable(maclock-${check}-test tests/${check}_test.cpp)
         target_include_directories(maclock-${check}-test PRIVATE include)
         add_test(NAME maclock-${check} COMMAND maclock-${check}-test)

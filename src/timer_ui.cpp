@@ -1,3 +1,4 @@
+#include "ui/navigation.h"
 #include "checked_preferences.h"
 #include "timer_ui.h"
 #include "audio_volume.h"
@@ -203,12 +204,20 @@ static void AdjustmentEvent(lv_event_t *event)
     }
 }
 
-static void StartEvent(lv_event_t *event)
+static void finish_editor(navigation::Exit action)
 {
-    (void)event;
-    StartSelectedTimer();
+    const auto exit = navigation::leaveEditor(UiState::TimerEditor, action);
+    if (exit.commit)
+    {
+        StartSelectedTimer();
+    }
     if (g_events)
-        g_events->requestState(UiState::Normal);
+        g_events->requestState(exit.next);
+}
+
+static void StartEvent(lv_event_t *)
+{
+    finish_editor(navigation::Exit::Save);
 }
 
 static void StopEvent(lv_event_t *event)
@@ -220,11 +229,9 @@ static void StopEvent(lv_event_t *event)
         g_timer_view->enter(millis());
 }
 
-static void BackEvent(lv_event_t *event)
+static void BackEvent(lv_event_t *)
 {
-    (void)event;
-    if (g_events)
-        g_events->requestState(UiState::Normal);
+    finish_editor(navigation::Exit::Back);
 }
 
 static void DismissEvent(lv_event_t *event)

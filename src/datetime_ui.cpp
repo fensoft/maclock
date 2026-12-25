@@ -1,3 +1,4 @@
+#include "ui/navigation.h"
 #include "datetime_ui.h"
 #include "localization.h"
 
@@ -174,28 +175,32 @@ static void minus_event(lv_event_t *e)
     select_last_digit(g_dt_ui.active_spinbox);
 }
 
-static void datetime_save_event(lv_event_t *e)
+static void finish_editor(navigation::Exit action)
 {
-    (void)e;
-    int year = lv_spinbox_get_value(g_dt_ui.year);
-    int month = lv_spinbox_get_value(g_dt_ui.month);
-    int day = lv_spinbox_get_value(g_dt_ui.day);
-    int hour = lv_spinbox_get_value(g_dt_ui.hour);
-    int minute = lv_spinbox_get_value(g_dt_ui.minute);
-    int second = lv_spinbox_get_value(g_dt_ui.second);
-    if (g_events)
+    const auto exit = navigation::leaveEditor(UiState::SetDateTime, action);
+    if (exit.commit)
     {
-        g_events->adjustRtc(
-            DateTime(year, month, day, hour, minute, second));
-        g_events->requestState(UiState::BootOptions);
+        int year = lv_spinbox_get_value(g_dt_ui.year);
+        int month = lv_spinbox_get_value(g_dt_ui.month);
+        int day = lv_spinbox_get_value(g_dt_ui.day);
+        int hour = lv_spinbox_get_value(g_dt_ui.hour);
+        int minute = lv_spinbox_get_value(g_dt_ui.minute);
+        int second = lv_spinbox_get_value(g_dt_ui.second);
+        if (g_events)
+            g_events->adjustRtc(DateTime(year, month, day, hour, minute, second));
     }
+    if (g_events)
+        g_events->requestState(exit.next);
 }
 
-static void datetime_cancel_event(lv_event_t *e)
+static void datetime_save_event(lv_event_t *)
 {
-    (void)e;
-    if (g_events)
-        g_events->requestState(UiState::BootOptions);
+    finish_editor(navigation::Exit::Save);
+}
+
+static void datetime_cancel_event(lv_event_t *)
+{
+    finish_editor(navigation::Exit::Cancel);
 }
 
 static lv_obj_t *create_spinbox_column(lv_obj_t *parent, int min_value, int max_value, int digits, int init_value)
