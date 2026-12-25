@@ -8,6 +8,7 @@
 #include <RTClib.h>
 #include <TFT_eSPI.h>
 #include <WebServer.h>
+#include <HTTPClient.h>
 #include <WiFi.h>
 #include <Wire.h>
 #include <esp_heap_caps.h>
@@ -477,6 +478,50 @@ bool testDisplayAndAudio()
         "I2S/audio real-time drain failed");
 }
 
+bool testNetworkFaults()
+{
+    httplib::Server fixture;
+    fixture.set_read_timeout(1);
+    fixture.Get("/cut", [](const auto &, auto &response) {
+        response.set_header("ETag", "incomplete");
+        response.set_content_provider(128, "text/plain",
+            [](size_t offset, size_t, httplib::DataSink &sink) {
+                return !offset && sink.write("partial", 7);
+            });
+    });
+    fixture.Get("/slow", [](const auto &, auto &response) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        response.set_content("late", "text/plain");
+    });
+    fixture.Get("/ready", [](const auto &, auto &response) {
+        response.set_header("ETag", "complete");
+        response.set_content("ready", "text/plain");
+    });
+    const auto port = fixture.bind_to_any_port("127.0.0.1");
+    if (port <= 0) return false;
+    std::thread listener([&] { fixture.listen_after_bind(); });
+    fixture.wait_until_ready();
+    const String origin = String("127.0.0.1:") + String(port);
+    NetworkClient client;
+    HTTPClient http;
+    auto request = [&](const char *scheme, const char *path, int timeout) {
+        http.setTimeout(timeout);
+        return http.begin(client, String(scheme) + origin + path) ? http.GET() : 0;
+    };
+    const bool cut = request("http://", "/cut", 2000) < 0 &&
+                     !http.getString().length() && !http.header("etag").length();
+    const bool timeout = request("http://", "/slow", 80) < 0 && !http.getString().length();
+    // A plaintext peer must never be accepted as a TLS endpoint.
+    const bool tls = request("https://", "/ready", 2000) < 0 && !http.getString().length();
+    const bool retry = request("http://", "/ready", 2000) == 200 &&
+                       http.getString() == "ready" && http.header("ETag") == "complete";
+    fixture.stop();
+    listener.join();
+    return require(cut, "failed transfer exposed partial bytes or headers") &&
+           require(timeout, "late response accepted") && require(tls, "TLS protocol error ignored") &&
+           require(retry, "HTTP client did not recover");
+}
+
 bool testNetworkServer()
 {
     if (!require(
@@ -579,7 +624,8 @@ bool maclock_local_run_self_test(
     const bool common =
         testDevices() &&
         testDisplayAndAudio() &&
-        testNetworkServer();
+        testNetworkServer() &&
+        testNetworkFaults();
     const bool persistence =
         mode == LocalHalSelfTestMode::Write
             ? writePersistence()

@@ -296,6 +296,8 @@ size_t curl_header_callback(
 
 int HTTPClient::GET()
 {
+    response_.clear();
+    response_headers_.clear();
     CURL *curl = curl_easy_init();
     if (!curl)
         return -1;
@@ -336,10 +338,15 @@ int HTTPClient::GET()
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
     curl_slist_free_all(request_headers);
     curl_easy_cleanup(curl);
+    // Headers can arrive before a timeout or truncated body. Never expose
+    // an ETag for a representation the caller did not receive in full.
+    if (result != CURLE_OK)
+    {
+        response_headers_.clear();
+        return -static_cast<int>(result);
+    }
     response_ = response;
-    return result == CURLE_OK
-               ? static_cast<int>(status)
-               : -static_cast<int>(result);
+    return static_cast<int>(status);
 }
 
 String HTTPClient::getString() const
