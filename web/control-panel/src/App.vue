@@ -844,6 +844,10 @@ onBeforeUnmount(() => {
   <div class="desktop">
     <ControlPanelMenuBar :active-app="activeApp" :t="t" @home="closeActiveApp(true)" @open="openApp" />
 
+    <div v-if="!unsaved && panelState?.maintenanceAllowed === false &&
+      ['minivmac', 'backup', 'update', 'mqtt'].includes(activeApp)" class="save-status" role="status">
+      {{ t("maintenanceLocked") }}
+    </div>
     <div v-if="unsaved" class="save-status" role="status">
       {{ t("unsavedTitle") }}
       <MacButton v-if="saveFailed" :disabled="!!busy" @click="retrySaves">{{ t("retrySave") }}</MacButton>

@@ -152,6 +152,12 @@ static void diagnostics_back_event(lv_event_t *event)
 
 void BootOptionsView::tick(uint32_t now)
 {
+    if (boot_options_view.page == BOOT_OPTIONS_WIFI &&
+        now - boot_options_view.wifi_refresh_ms >= 1000)
+    {
+        boot_options_view.wifi_refresh_ms = now;
+        update_wifi_options_ui();
+    }
     if (boot_options_view.page == BOOT_OPTIONS_DATETIME &&
         (!boot_options_view.datetime_last_refresh_ms ||
          now - boot_options_view.datetime_last_refresh_ms >= 250))

@@ -16,6 +16,8 @@ struct Translation
 static UiLanguage g_language = UI_LANGUAGE_ENGLISH;
 
 static const Translation g_translations[] = {
+    {"Web: 5 min", "Web : 5 min", "Web: 5 min", "Web: 5 Min.", "Web: 5 min"},
+    {"Lock Web", "Verrouiller", "Bloquear", "Sperren", "Blocca Web"},
     {"Boot Options", "Options de démarrage", "Opciones de inicio", "Startoptionen", "Opzioni di avvio"},
     {"Configuration", "Configuration", "Configuración", "Konfiguration", "Configurazione"},
     {"Software Update", "Mise à jour", "Actualización", "Softwareupdate", "Aggiornamento"},

@@ -232,10 +232,10 @@ static void reboot_after_update()
 void register_control_panel_update_routes_impl(WebServer &server) {
     server.on("/api/update/status", HTTP_GET, send_update_status);
     server.on("/api/update/check", HTTP_POST, request_update_check);
-    server.on("/api/update/install", HTTP_POST, request_update_install);
+    maintenance_route(server, "/api/update/install", HTTP_POST, request_update_install);
     server.on("/api/update/dismiss", HTTP_POST, dismiss_update);
-    server.on("/api/update/reboot", HTTP_POST, reboot_after_update);
-    server.on("/api/update/firmware", HTTP_POST, finish_firmware_upload, receive_firmware_upload);
+    maintenance_route(server, "/api/update/reboot", HTTP_POST, reboot_after_update);
+    maintenance_route(server, "/api/update/firmware", HTTP_POST, finish_firmware_upload, receive_firmware_upload);
 }
 } // namespace
 

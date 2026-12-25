@@ -1,5 +1,6 @@
 #include "runtime_metrics.h"
 #include "control_panel.h"
+#include <cstdlib>
 
 #include <ArduinoJson.h>
 #include <ESPmDNS.h>
@@ -151,13 +152,11 @@ void ControlPanelService::begin(ControlPanelEventSink &events)
     g_events = &events;
     g_configuration_archive.begin(events);
     register_control_panel_routes();
-#if defined(MACLOCK_LOCAL)
-    start_minivmac_bootstrap(*this);
-#endif
 }
 
 static void discard_unfinished_uploads(ControlPanelService::State &state)
 {
+    state.authorized_upload = false;
     reset_control_firmware_upload();
     state.photo_upload.reset();
     state.clockface_upload.reset();
@@ -176,6 +175,7 @@ static void discard_unfinished_uploads(ControlPanelService::State &state)
 
 void ControlPanelService::tick(const WifiModeSnapshot &wifi)
 {
+    state_->maintenance.allowed(millis());
     deliver_download_progress(*state_);
     if (!wifi.enabled || !wifi.connected || wifi.portal_active)
     {
@@ -193,7 +193,6 @@ void ControlPanelService::tick(const WifiModeSnapshot &wifi)
         Serial.printf(
             "[Control] http://%s/ or http://maclock.local/\n",
             wifi.ip_address);
-        start_minivmac_bootstrap(*this);
     }
     runtime_metrics::Scope profile(runtime_metrics::Metric::HttpPoll);
     g_server.handleClient();
@@ -209,6 +208,7 @@ void ControlPanelService::stop()
     discard_unfinished_uploads(*state_);
     if (g_server_running)
     {
+        state_->maintenance.lock();
         g_server.stop();
         g_server_running = false;
     }
@@ -217,6 +217,24 @@ void ControlPanelService::stop()
         MDNS.end();
         g_mdns_running = false;
     }
+}
+
+bool ControlPanelService::maintenanceAllowed() const
+{
+#ifdef MACLOCK_LOCAL
+    // Desktop HTTP is restricted to the loopback interface.
+    if (!std::getenv("MACLOCK_TEST_LOCK_PANEL")) return true;
+#endif
+    return state_ && state_->maintenance.allowed(millis());
+}
+
+void ControlPanelService::toggleMaintenance()
+{
+    if (!state_) return;
+    if (state_->maintenance.allowed(millis()))
+        state_->maintenance.lock();
+    else
+        state_->maintenance.unlock(millis());
 }
 
 bool ControlPanelService::running() const

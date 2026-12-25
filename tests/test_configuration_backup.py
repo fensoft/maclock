@@ -60,7 +60,11 @@ class BackupTests(unittest.TestCase):
         self.addCleanup(self.stop)
         for _ in range(150):
             try:
-                self.archive = self.export()
+                if faults and faults.get("MACLOCK_TEST_LOCK_PANEL"):
+                    with urlopen(self.base.split("configuration/")[0] + "state", timeout=5) as response:
+                        self.assertFalse(json.load(response)["maintenanceAllowed"])
+                else:
+                    self.archive = self.export()
                 return
             except URLError:
                 if self.process.poll() is not None:
@@ -283,3 +287,19 @@ class BackupTests(unittest.TestCase):
             self.assertGreater(row["count"], 0)
             samples = [row[field] for field in ("p50", "p95", "p99", "max")]
             self.assertEqual(samples, sorted(samples))
+
+    def test_locked_panel_blocks_sensitive_routes_before_writing(self):
+        self.stop()
+        self.start({"MACLOCK_TEST_LOCK_PANEL": "1"})
+        api = self.base.split("configuration/")[0]
+        for path, body in (("configuration/export", None),
+                           ("minivmac/download?slot=disk2", None),
+                           ("update/install", b""), ("update/reboot", b""),
+                           ("mqtt", b"enabled=0&port=1883&clearPassword=1")):
+            with self.subTest(path=path), self.assertRaises(HTTPError) as response:
+                urlopen(api + path, data=body, timeout=3).close()
+            self.assertEqual(response.exception.code, 403)
+        self.restore({"configuration.json": self.archive["configuration.json"],
+                      "floppies/disk2.dsk": b"not allowed"}, 403)
+        self.assertEqual((self.live / "disk2.dsk").read_bytes(), b"original")
+        self.assertFalse((self.live / ".maclock-restore").exists())

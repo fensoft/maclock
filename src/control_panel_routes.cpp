@@ -11,6 +11,31 @@
 #define g_sound_library (active_control_panel->state().sound_library)
 #define g_configuration_archive (active_control_panel->state().configuration_archive)
 
+// Gate the first multipart callback, not just the final HTTP response.
+// An admitted transfer can finish if the window closes during the request.
+void maintenance_route(WebServer &server, const char *path, HTTPMethod method,
+                       std::function<void()> handler, std::function<void()> upload)
+{
+    auto finish = [handler, multipart = bool(upload)] {
+        const bool allowed = multipart ? active_control_panel->state().authorized_upload
+                                       : active_control_panel->maintenanceAllowed();
+        if (!allowed)
+            control_panel_send_result(false, "Unlock Web access on Maclock: System > Wi-Fi", 403);
+        else
+            handler();
+    };
+    if (!upload)
+        server.on(path, method, finish);
+    else
+        server.on(path, method, finish, [upload, &server] {
+            auto &state = active_control_panel->state();
+            if (server.upload().status == UPLOAD_FILE_START)
+                state.authorized_upload = active_control_panel->maintenanceAllowed();
+            if (state.authorized_upload)
+                upload();
+        });
+}
+
 void register_control_panel_routes()
 {
     if (g_routes_ready) return;
@@ -22,8 +47,8 @@ void register_control_panel_routes()
     register_control_panel_screensaver_routes(g_server);
     register_control_panel_minivmac_routes(g_server);
     register_control_panel_update_routes(g_server);
-    g_server.on("/api/configuration/export", HTTP_GET, []() { g_configuration_archive.sendExport(g_server); });
-    g_server.on("/api/configuration/import", HTTP_POST, []() {
+    maintenance_route(g_server, "/api/configuration/export", HTTP_GET, []() { g_configuration_archive.sendExport(g_server); });
+    maintenance_route(g_server, "/api/configuration/import", HTTP_POST, []() {
         if (active_control_panel->backgroundNetworkActive())
             control_panel_send_result(false, "Wait for emulator downloads to finish", 409);
         else

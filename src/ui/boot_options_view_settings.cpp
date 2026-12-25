@@ -298,6 +298,9 @@ static void update_wifi_options_ui()
                  wifi.ssid, tr(wifi.status));
     }
     lv_label_set_text(boot_options_view.wifi_status, status);
+    if (boot_options_view.maintenance_label)
+        lv_label_set_text(boot_options_view.maintenance_label,
+            control_panel_service.maintenanceAllowed() ? tr("Lock Web") : tr("Web: 5 min"));
 }
 
 static void language_event(lv_event_t *event)

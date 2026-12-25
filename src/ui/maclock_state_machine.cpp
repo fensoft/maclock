@@ -257,7 +257,8 @@ void MaclockApp::tick()
     }
     const bool update_network_active =
         update_service.networkOperationActive() ||
-        update_service.needsNetworkCheck(service_wifi);
+        ((current_state_ != UI_STATE_BOOT_OPTIONS || update_page_active) &&
+         update_service.needsNetworkCheck(service_wifi));
 
     if (current_state_ == UI_STATE_WIFI_SETUP)
     {

@@ -335,6 +335,8 @@ public:
     lv_obj_t *quiet_from_label;
     lv_obj_t *quiet_end_label;
     lv_obj_t *wifi_setup_label;
+    lv_obj_t *maintenance_label;
+    uint32_t wifi_refresh_ms = 0;
     lv_obj_t *clock_button_label;
     lv_obj_t *emulator_button_label;
     lv_obj_t *boot_mode_button_label;

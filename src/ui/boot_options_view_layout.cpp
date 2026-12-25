@@ -794,9 +794,23 @@ void BootOptionsView::init(lv_obj_t *screen)
             wifi_page, tr("Setup Wi-Fi"), boot_wifi_setup_event);
     boot_options_view.wifi_setup_label =
         lv_obj_get_child(wifi_setup_button, 0);
-    lv_obj_set_size(wifi_setup_button, 260, 46);
-    lv_obj_align(
-        wifi_setup_button, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_size(wifi_setup_button, 130, 46);
+    lv_obj_align(wifi_setup_button, LV_ALIGN_BOTTOM_MID, -67, 0);
+    if (!maclock_hal().isLocal())
+    {
+        auto *access = create_action_button(wifi_page, tr("Web: 5 min"), [](lv_event_t *) {
+            control_panel_service.toggleMaintenance();
+            update_wifi_options_ui();
+        });
+        boot_options_view.maintenance_label = lv_obj_get_child(access, 0);
+        lv_obj_set_size(access, 126, 46);
+        lv_obj_align(access, LV_ALIGN_BOTTOM_MID, 67, 0);
+    }
+    else
+    {
+        lv_obj_set_size(wifi_setup_button, 260, 46);
+        lv_obj_align(wifi_setup_button, LV_ALIGN_BOTTOM_MID, 0, 0);
+    }
 
     lv_obj_t *start_page =
         boot_options_view.pages[BOOT_OPTIONS_START];

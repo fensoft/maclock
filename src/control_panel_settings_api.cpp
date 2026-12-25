@@ -161,6 +161,7 @@ static void send_state()
     const ControlPanelSnapshot snapshot =
         g_events->controlPanelSnapshot();
     JsonDocument document;
+    document["maintenanceAllowed"] = active_control_panel->maintenanceAllowed();
 
     JsonObject appearance =
         document["appearance"].to<JsonObject>();
@@ -298,6 +299,7 @@ static void send_status()
     const ControlPanelSnapshot snapshot =
         g_events->controlPanelSnapshot();
     JsonDocument document;
+    document["maintenanceAllowed"] = active_control_panel->maintenanceAllowed();
     document["timer"]["active"] = snapshot.timer.active;
     document["timer"]["remaining"] =
         snapshot.timer.remaining_seconds;
@@ -771,7 +773,7 @@ void register_control_panel_settings_routes_impl(WebServer &server) {
     server.on("/api/manual/page", HTTP_POST, show_local_manual_page);
 #endif
     server.on("/api/location", HTTP_POST, apply_location);
-    server.on("/api/mqtt", HTTP_POST, apply_mqtt);
+    maintenance_route(server, "/api/mqtt", HTTP_POST, apply_mqtt);
     server.on("/api/screensaver", HTTP_POST, apply_screensaver);
     server.on("/api/alarm", HTTP_POST, apply_alarm);
     server.on("/api/timer", HTTP_POST, apply_timer);

@@ -13,6 +13,7 @@
 #include <freertos/task.h>
 #if defined(ARDUINO_ARCH_ESP32) && !defined(MACLOCK_LOCAL)
 #include <WiFiClient.h>
+#include <SHA2Builder.h>
 #include <esp_heap_caps.h>
 #include <miniz.h>
 #else
@@ -247,6 +248,26 @@ static void finish_minivmac_upload()
     if (had_existing)
         LittleFS.remove(backup.c_str());
     send_result(true, "Mini vMac file installed");
+}
+
+// Standard builds only accept owner-supplied media. Optional provisioning
+// requires independently supplied digests and an explicit, authorized POST.
+#if !defined(MACLOCK_LOCAL) && defined(MACLOCK_ROM_SHA256) && defined(MACLOCK_SYSTEM7_ZIP_SHA256)
+static bool verified_download(const char *path, const char *expected)
+{
+    File file = LittleFS.open(path, "r");
+    if (!file || strlen(expected) != 64) return false;
+    SHA256Builder digest;
+    digest.begin();
+    uint8_t bytes[1024];
+    while (file.position() < file.size())
+    {
+        const size_t count = file.read(bytes, sizeof(bytes));
+        if (!count) return false;
+        digest.add(bytes, count);
+    }
+    digest.calculate();
+    return digest.toString().equalsIgnoreCase(expected);
 }
 
 static bool download_to_littlefs(
@@ -619,7 +640,8 @@ static void provision_minivmac_defaults()
             File rom = LittleFS.open("/vMac.ROM.download", "r");
             const bool valid = rom && rom.size() >= 128 * 1024;
             rom.close();
-            if (valid)
+            if (valid && verified_download("/vMac.ROM.download", MACLOCK_ROM_SHA256) &&
+                !LittleFS.exists("/vMac.ROM"))
                 LittleFS.rename("/vMac.ROM.download", "/vMac.ROM");
             else
                 LittleFS.remove("/vMac.ROM.download");
@@ -633,7 +655,8 @@ static void provision_minivmac_defaults()
         const bool downloaded = download_to_littlefs(
             "http://psychonaut.bplaced.net/MinivMac/MinivMac_disks/System7.zip",
             "/System7.zip.download",
-            "Downloading System 7 disk...");
+            "Downloading System 7 disk...") &&
+            verified_download("/System7.zip.download", MACLOCK_SYSTEM7_ZIP_SHA256);
         if (downloaded)
             control_panel_queue_download_progress(
                 "Installing System 7 disk...", 100);
@@ -642,7 +665,7 @@ static void provision_minivmac_defaults()
         else if (extract_system7(
                      "/System7.zip.download", "/disk1.dsk.download"))
         {
-            if (LittleFS.rename(
+            if (!LittleFS.exists("/disk1.dsk") && LittleFS.rename(
                     "/disk1.dsk.download", "/disk1.dsk"))
                 Serial.println("[Mini vMac] System 7 disk installed");
             else
@@ -688,44 +711,21 @@ static void start_minivmac_bootstrap_impl(ControlPanelService &service)
     }
 }
 
-static void deliver_download_progress(ControlPanelService::State &state)
-{
-    char message[64] = "";
-    uint8_t progress = 0;
-    bool dirty = false;
-    bool hide = false;
-    if (state.progress_lock)
-        xSemaphoreTake(state.progress_lock, portMAX_DELAY);
-    dirty = state.progress_dirty;
-    hide = state.progress_hide_pending;
-    if (dirty)
-    {
-        strlcpy(message, state.progress_message, sizeof(message));
-        progress = state.progress_value;
-        state.progress_dirty = false;
-    }
-    if (hide)
-        state.progress_hide_pending = false;
-    if (state.progress_lock)
-        xSemaphoreGive(state.progress_lock);
-
-    if (dirty && state.events)
-        state.events->showControlPanelDownload(message, progress);
-    if (hide && state.events)
-        state.events->hideControlPanelDownload();
-}
+#endif
 
 void register_control_panel_minivmac_routes_impl(WebServer &server) {
+#if !defined(MACLOCK_LOCAL) && defined(MACLOCK_ROM_SHA256) && defined(MACLOCK_SYSTEM7_ZIP_SHA256)
+    maintenance_route(server, "/api/minivmac/provision", HTTP_POST, [] {
+        start_minivmac_bootstrap_impl(*active_control_panel);
+        send_result(active_control_panel->backgroundNetworkActive(),
+                    "Provision only missing media", active_control_panel->backgroundNetworkActive() ? 202 : 409);
+    });
+#endif
     server.on("/api/minivmac/files", HTTP_GET, send_minivmac_files);
-    server.on("/api/minivmac/download", HTTP_GET, download_minivmac_file);
-    server.on("/api/minivmac/upload", HTTP_POST, finish_minivmac_upload, receive_minivmac_upload);
+    maintenance_route(server, "/api/minivmac/download", HTTP_GET, download_minivmac_file);
+    maintenance_route(server, "/api/minivmac/upload", HTTP_POST, finish_minivmac_upload, receive_minivmac_upload);
 }
 } // namespace
-
-void start_minivmac_bootstrap(ControlPanelService &service)
-{
-    start_minivmac_bootstrap_impl(service);
-}
 
 void register_control_panel_minivmac_routes(WebServer &server)
 {

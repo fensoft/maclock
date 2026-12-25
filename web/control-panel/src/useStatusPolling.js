@@ -31,6 +31,7 @@ export function useStatusPolling(panelState, timerRemaining) {
       const revision = ++statusRevision;
       const status = await fetchStatus(controller.signal);
       if (revision !== statusRevision) return;
+      panelState.value.maintenanceAllowed = status.maintenanceAllowed;
       panelState.value.timer.active = status.timer.active;
       panelState.value.timer.remaining = status.timer.remaining;
       timerRemaining.value = status.timer.remaining || 0;

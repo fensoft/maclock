@@ -28,6 +28,7 @@ const translations = [
     launcherTouchHint: "Tap an icon to open it.",
     openApp: "Open {title}",
     closeWindow: "Close {title}",
+    maintenanceLocked: "For sensitive actions, select System → Wi-Fi → Web: 5 min on Maclock.",
     unsavedTitle: "Unsaved Changes",
     retrySave: "Retry",
     unsavedMessage:
@@ -266,6 +267,7 @@ const translations = [
     launcherTouchHint: "Touchez une icône pour l’ouvrir.",
     openApp: "Ouvrir {title}",
     closeWindow: "Fermer {title}",
+    maintenanceLocked: "Pour les opérations sensibles, sélectionnez Système → Wi-Fi → Web : 5 min sur Maclock.",
     unsavedTitle: "Modifications non enregistrées",
     retrySave: "Réessayer",
     unsavedMessage:
@@ -497,6 +499,7 @@ const translations = [
     launcherTouchHint: "Toca un icono para abrirlo.",
     openApp: "Abrir {title}",
     closeWindow: "Cerrar {title}",
+    maintenanceLocked: "Para acciones sensibles, pulsa Sistema → Wi-Fi → Web: 5 min en Maclock.",
     unsavedTitle: "Cambios sin guardar",
     retrySave: "Reintentar",
     unsavedMessage:
@@ -728,6 +731,7 @@ const translations = [
     launcherTouchHint: "Zum Öffnen auf ein Symbol tippen.",
     openApp: "{title} öffnen",
     closeWindow: "{title} schließen",
+    maintenanceLocked: "Für geschützte Aktionen am Maclock System → Wi-Fi → Web: 5 Min. wählen.",
     unsavedTitle: "Ungespeicherte Änderungen",
     retrySave: "Erneut versuchen",
     unsavedMessage:
@@ -959,6 +963,7 @@ const translations = [
     launcherTouchHint: "Tocca un’icona per aprirla.",
     openApp: "Apri {title}",
     closeWindow: "Chiudi {title}",
+    maintenanceLocked: "Per le operazioni protette scegli Sistema → Wi-Fi → Web: 5 min su Maclock.",
     unsavedTitle: "Modifiche non salvate",
     retrySave: "Riprova",
     unsavedMessage:

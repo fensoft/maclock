@@ -167,6 +167,8 @@ public:
     void tick(const WifiModeSnapshot &wifi);
     void stop();
     bool running() const;
+    bool maintenanceAllowed() const;
+    void toggleMaintenance();
     bool backgroundNetworkActive() const;
 
     State &state();

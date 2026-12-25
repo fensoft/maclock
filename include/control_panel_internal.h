@@ -1,6 +1,8 @@
 #pragma once
 
 #include "control_panel.h"
+#include "maintenance_access.h"
+#include <functional>
 
 #include <atomic>
 #include <ArduinoJson.h>
@@ -18,6 +20,8 @@ struct ControlPanelService::State
 {
     ControlPanelEventSink *events = nullptr;
     WebServer server{80};
+    MaintenanceAccess maintenance;
+    bool authorized_upload = false;
     bool routes_ready = false;
     bool server_running = false;
     bool mdns_running = false;
@@ -64,6 +68,8 @@ inline void send_result(bool ok, const char *message, int status = 200)
 
 void send_control_page();
 void register_control_panel_routes();
+void maintenance_route(WebServer &server, const char *path, HTTPMethod method,
+                       std::function<void()> handler, std::function<void()> upload = {});
 void register_control_panel_settings_routes(WebServer &server);
 String safe_clockface_name(const String &source);
 String safe_loading_name(const String &source);
@@ -73,5 +79,4 @@ void register_control_panel_screensaver_routes(WebServer &server);
 void register_control_panel_minivmac_routes(WebServer &server);
 void register_control_panel_update_routes(WebServer &server);
 void reset_control_firmware_upload();
-void start_minivmac_bootstrap(ControlPanelService &service);
 void append_update_json(JsonObject update, const UpdateSnapshot &snapshot);
