@@ -3,7 +3,7 @@
 #include <cassert>
 #include <ctime>
 
-static uint32_t ticks;
+static uint32_t ticks, reads;
 static bool present, ds1307, halted, fail_readback, reject_write;
 static uint8_t control;
 static DateTime hardware(2024, 2, 29, 23, 59, 59);
@@ -30,8 +30,8 @@ bool RTC_DS1307::begin(TwoWire *) { return true; }
 bool RTC_DS3231::begin(TwoWire *) { return true; }
 bool RTC_DS1307::isrunning() const { return !halted; }
 bool RTC_DS3231::lostPower() const { return halted; }
-DateTime RTC_DS1307::now() const { return hardware; }
-DateTime RTC_DS3231::now() const { return hardware; }
+DateTime RTC_DS1307::now() const { ++reads; return hardware; }
+DateTime RTC_DS3231::now() const { ++reads; return hardware; }
 void RTC_DS1307::adjust(const DateTime &d) { if (!reject_write) hardware = d; }
 void RTC_DS3231::adjust(const DateTime &d) { if (!reject_write) hardware = d; }
 
@@ -78,7 +78,17 @@ int main()
         assert(clock.begin());
         assert(clock.now().year() == 2000 && !clock.valid());
         halted = false;
+        ticks = UINT32_MAX - 100;
         assert(clock.now().year() == 2024 && clock.valid());
+        const uint32_t before = reads;
+        for (int frame = 0; frame < 10; ++frame)
+        {
+            clock.now();
+            ticks += 20;
+        }
+        assert(reads == before);
+        clock.now();
+        assert(reads == before + 1);
         const DateTime spring(2024, 3, 31, 3, 0);
         const DateTime autumn(2024, 10, 27, 2, 0);
         for (auto d : {spring, autumn, DateTime(autumn.unixtime() - 3600)})

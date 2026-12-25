@@ -85,6 +85,10 @@ uint32_t RtcService::ageSeconds() const
 DateTime RtcService::now()
 {
     const uint32_t tick = millis();
+    // A valid sample is shared by the hands, alarms and night schedule.
+    // begin() and adjust() clear source_ before probing or verifying a write.
+    if (source_ == Source::Hardware && tick - base_ms_ < 200)
+        return cached_sample_;
     if (source_ == Source::Software)
     {
         // Accumulate whole seconds and retain the fraction across millis wrap.
@@ -104,6 +108,7 @@ DateTime RtcService::now()
         {
             if (sample.year() < 2024)
                 return sample; // Editable, but never schedule against an unset RTC.
+            cached_sample_ = sample;
             source_ = Source::Hardware;
             base_ms_ = tick;
             software_age_ = 0;

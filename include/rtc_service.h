@@ -32,6 +32,7 @@ public:
 private:
     bool probeDs1307(bool &is_ds1307);
     Source source_ = Source::Unsynchronized;
+    DateTime cached_sample_{2000, 1, 1};
     uint32_t base_ms_ = 0;
     uint32_t software_epoch_ = 0;
     uint32_t software_age_ = 0;
