@@ -190,19 +190,7 @@ main {
 }
 
 [data-icon="appearance"] { --icon-column: 0; }
-[data-icon="location"] { --icon-column: 1; }
-[data-icon="mqtt"] { --icon-column: 2; }
-[data-icon="screensaver"] { --icon-column: 3; }
-[data-icon="timer"] { --icon-column: 4; }
 [data-icon="alarm"] { --icon-column: 5; }
-[data-icon="night"] { --icon-column: 6; }
-[data-icon="chime"] { --icon-column: 7; }
-[data-icon="sound"] { --icon-column: 8; }
-[data-icon="update"] { --icon-column: 9; }
-[data-icon="backup"] { --icon-column: 10; }
-[data-icon="minivmac"] { --icon-column: 11; }
-[data-icon="faceEditor"] { --icon-column: 12; }
-[data-icon="loadingEditor"] { --icon-column: 13; }
 [data-icon="home"] { --icon-column: 14; }
 [data-icon="soundFile"] { --icon-column: 15; }
 [data-icon="soundDrop"] { --icon-column: 16; }

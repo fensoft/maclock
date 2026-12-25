@@ -77,21 +77,22 @@ watch(iconSet, (value) => {
   }
 });
 
+// Sprite columns are shared by both icon sets.
 const launcherApps = [
-  { id: "appearance", titleKey: "appearance", icon: "appearance" },
-  { id: "location", titleKey: "location", icon: "location" },
-  { id: "mqtt", titleKey: "mqtt", icon: "mqtt" },
-  { id: "screensaver", titleKey: "screensaver", icon: "screensaver" },
-  { id: "timer", titleKey: "timer", icon: "timer" },
-  { id: "alarms", titleKey: "alarmClock", icon: "alarm" },
-  { id: "night", titleKey: "nightMode", icon: "night" },
-  { id: "chime", titleKey: "hourlyChime", icon: "chime" },
-  { id: "sounds", titleKey: "soundManager", icon: "sound" },
-  { id: "update", titleKey: "softwareUpdate", icon: "update" },
-  { id: "backup", titleKey: "configurationBackup", icon: "backup" },
-  { id: "minivmac", titleKey: "miniVmacFiles", icon: "minivmac" },
-  { id: "faceEditor", titleKey: "faceEditor", icon: "faceEditor" },
-  { id: "loadingEditor", titleKey: "loadingEditor", icon: "loadingEditor" },
+  { id: "appearance", titleKey: "appearance", icon: 0 },
+  { id: "location", titleKey: "location", icon: 1 },
+  { id: "mqtt", titleKey: "mqtt", icon: 2 },
+  { id: "screensaver", titleKey: "screensaver", icon: 3 },
+  { id: "timer", titleKey: "timer", icon: 4 },
+  { id: "alarms", titleKey: "alarmClock", icon: 5 },
+  { id: "night", titleKey: "nightMode", icon: 6 },
+  { id: "chime", titleKey: "hourlyChime", icon: 7 },
+  { id: "sounds", titleKey: "soundManager", icon: 8 },
+  { id: "update", titleKey: "softwareUpdate", icon: 9 },
+  { id: "backup", titleKey: "configurationBackup", icon: 10 },
+  { id: "minivmac", titleKey: "miniVmacFiles", icon: 11 },
+  { id: "faceEditor", titleKey: "faceEditor", icon: 12 },
+  { id: "loadingEditor", titleKey: "loadingEditor", icon: 13 },
 ];
 
 const panelState = ref(null);

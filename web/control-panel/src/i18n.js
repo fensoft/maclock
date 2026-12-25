@@ -1799,3 +1799,9 @@ export function translate(language, key, replacements = {}) {
   });
   return text;
 }
+
+export const translationKeys = new Set([
+  ...Object.keys(faceEditorTranslations),
+  ...[translations, updateTranslations, backupTranslations, mqttTranslations,
+    miniVmacTranslations, loadingTranslations].flatMap(group => group.flatMap(Object.keys)),
+]);
