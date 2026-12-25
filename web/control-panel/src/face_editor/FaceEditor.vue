@@ -1,4 +1,5 @@
 <script setup>
+import { editorHistory } from "./history";
 import { createImageCache, encodeChanges, missingModuleImage, nextLayerId, planProjectCopy, serializeProject } from "./projectAssets";
 import { projectOptions } from "./projectOptions";
 import { publishRevision } from "./projectRevision";
@@ -50,6 +51,7 @@ const project = ref({
   format: projectFormat.value, version: 1, name: isLoading.value ? "Untitled Loading Screen" : "Untitled Face",
   width: W, height: H, background: "#ffffff", random_interval_seconds: 60, translations: {}, objects: [],
 });
+const { resetHistory, undo, redo, canUndo, canRedo } = editorHistory(project, selected, drag, imageCache);
 const values = reactive({
   // An afternoon sample makes 12/24-hour changes visible in the preview.
   get time() { return this.show_time_seconds ? this.time_seconds : this.time_min; },
@@ -252,7 +254,7 @@ function ensureImage(item, context, cacheId = item.id) {
   const url = resolveImageUrl(item, context);
   const template = format(item.template || item.source || "", context);
   const image = imageCache.preview(cacheId, template, url, loadImage, render);
-  if (image) item.ratio = image.naturalWidth / image.naturalHeight;
+  // Decoding preview variants must not create edits or undo steps.
   return image;
 }
 function color(input) { const probe = document.createElement("canvas").getContext("2d"); probe.fillStyle = input; const hex = probe.fillStyle; const bits = hex.match(/[\da-f]{2}/gi); return bits ? bits.map((v) => parseInt(v, 16)) : [0, 0, 0]; }
@@ -450,6 +452,7 @@ async function openFromMaclock(name = selectedFace.value) {
     project.value = loaded;
     selectedFace.value = name;
     selected.value = loaded.objects.length ? 0 : -1;
+    resetHistory();
     rememberProject(name);
     status.value = t("faceEditorLoaded", { name });
     render();
@@ -470,6 +473,7 @@ function newProject() {
   selectedFace.value = "";
   rememberProject("");
   imageCache.clear();
+  resetHistory();
   status.value = t("faceEditorNewProject", { project: projectLabel.value });
   render();
 }
@@ -635,6 +639,7 @@ async function duplicateLoadingProject() {
       project.value = copy;
       selectedFace.value = name;
       imageCache.clear();
+      resetHistory();
       rememberProject(name);
     }
     status.value = t("faceEditorLoadingDuplicated");
@@ -677,8 +682,15 @@ function updatePreviewScale() {
 }
 function nudge(event) {
   const active = document.activeElement;
-  if (!object.value || event.defaultPrevented || active?.isContentEditable ||
+  if (event.defaultPrevented || active?.isContentEditable ||
       /^(INPUT|TEXTAREA|SELECT)$/.test(active?.tagName || "")) return;
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && /^[zy]$/i.test(event.key)) {
+    event.preventDefault();
+    if (event.shiftKey || event.key.toLowerCase() === "y") redo();
+    else undo();
+    return;
+  }
+  if (!object.value) return;
   const amount = event.shiftKey ? 10 : 1;
   const moves = { ArrowLeft: [-amount, 0], ArrowRight: [amount, 0], ArrowUp: [0, -amount], ArrowDown: [0, amount] };
   const move = moves[event.key];
@@ -733,7 +745,10 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'file'" @click="toggleMenu('file')">{{ t('file') }}</button><div v-if="openMenu === 'file'" class="face-editor__menu-popover" role="menu"><button type="button" role="menuitem" @click="runMenuCommand(newProject)">{{ t('faceEditorNew') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => saveToMaclock())">{{ t('save') }}</button><button type="button" role="menuitem" @click="runMenuCommand(saveAsToMaclock)">{{ t('faceEditorSaveAs') }}</button><template v-if="isLoading"><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(previewProject)">{{ t('previewLoadingScreen') }}</button><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(duplicateLoadingProject)">{{ t('faceEditorDuplicate') }}...</button><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(renameLoadingProject)">{{ t('rename') }}...</button><button type="button" role="menuitem" :disabled="!selectedFace || project.protected" @click="runMenuCommand(deleteLoadingProject)">{{ t('delete') }}</button></template><hr>
         <button type="button" role="menuitem" :disabled="!selectedFace || cleaning || project.protected" @click="runMenuCommand(cleanUnusedImages)">{{ t('unusedImages') }}</button>
         <button type="button" role="menuitem" @click="runMenuCommand(() => archiveUpload?.click())">{{ t('faceEditorImportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportArchive)" :disabled="!selectedFace">{{ t('faceEditorExportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(importJson)">{{ t('faceEditorImportJson') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportJson)">{{ t('faceEditorExportJson') }}</button></div></div>
-      <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'edit'" @click="toggleMenu('edit')">{{ t('edit') }}</button><div v-if="openMenu === 'edit'" class="face-editor__menu-popover" role="menu"><label class="face-editor__menu-label">{{ t('faceEditorNewObject') }}<select v-model="newObjectType"><option v-for="type in objectTypes" :key="type" :value="type">{{ objectTypeLabel(type) }}</option></select></label><button type="button" role="menuitem" @click="runMenuCommand(addSelectedObject)">{{ t('faceEditorAddObject') }}</button><hr><button type="button" role="menuitem" @click="runMenuCommand(() => moveObject(-1))" :disabled="!object || selected === 0">{{ t('faceEditorBringBack') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => moveObject(1))" :disabled="!object || selected === project.objects.length - 1">{{ t('faceEditorBringForward') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => toggleObjectFlag('locked'))" :disabled="!object">{{ object?.editor?.locked ? t('faceEditorUnlock') : t('faceEditorLock') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => toggleObjectFlag('hidden'))" :disabled="!object">{{ object?.editor?.hidden ? t('faceEditorShow') : t('faceEditorHide') }}</button><button type="button" role="menuitem" @click="runMenuCommand(duplicateObject)" :disabled="!object">{{ t('faceEditorDuplicate') }}</button><button type="button" role="menuitem" @click="runMenuCommand(removeObject)" :disabled="!object">{{ t('delete') }}</button></div></div>
+      <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'edit'" @click="toggleMenu('edit')">{{ t('edit') }}</button><div v-if="openMenu === 'edit'" class="face-editor__menu-popover" role="menu">
+        <button type="button" role="menuitem" :disabled="!canUndo" @click="runMenuCommand(undo)">{{ t('editorUndo') }} ⌘Z</button>
+        <button type="button" role="menuitem" :disabled="!canRedo" @click="runMenuCommand(redo)">{{ t('editorRedo') }} ⇧⌘Z</button>
+        <hr><label class="face-editor__menu-label">{{ t('faceEditorNewObject') }}<select v-model="newObjectType"><option v-for="type in objectTypes" :key="type" :value="type">{{ objectTypeLabel(type) }}</option></select></label><button type="button" role="menuitem" @click="runMenuCommand(addSelectedObject)">{{ t('faceEditorAddObject') }}</button><hr><button type="button" role="menuitem" @click="runMenuCommand(() => moveObject(-1))" :disabled="!object || selected === 0">{{ t('faceEditorBringBack') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => moveObject(1))" :disabled="!object || selected === project.objects.length - 1">{{ t('faceEditorBringForward') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => toggleObjectFlag('locked'))" :disabled="!object">{{ object?.editor?.locked ? t('faceEditorUnlock') : t('faceEditorLock') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => toggleObjectFlag('hidden'))" :disabled="!object">{{ object?.editor?.hidden ? t('faceEditorShow') : t('faceEditorHide') }}</button><button type="button" role="menuitem" @click="runMenuCommand(duplicateObject)" :disabled="!object">{{ t('faceEditorDuplicate') }}</button><button type="button" role="menuitem" @click="runMenuCommand(removeObject)" :disabled="!object">{{ t('delete') }}</button></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'object'" @click="toggleMenu('object')">{{ t('faceEditorObject') }}</button><div v-if="openMenu === 'object'" class="face-editor__menu-popover face-editor__object-list" role="menu"><button v-for="(item, index) in project.objects" :key="item.id" type="button" role="menuitem" :class="{ selected: selected === index }" @click="runMenuCommand(() => { selected = index; render(); })">{{ item.id }} <small>{{ objectTypeLabel(item.type) }}</small></button><span v-if="!project.objects.length" class="face-editor__menu-empty">{{ t('faceEditorNoObjects') }}</span></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'view'" @click="toggleMenu('view')">{{ t('view') }}</button><div v-if="openMenu === 'view'" class="face-editor__menu-popover" role="menu"><fieldset class="face-editor__availability"><legend>{{ t('faceEditorPreviewAvailability') }}</legend><label v-for="key in availabilityValues" :key="key"><input v-model="values[key]" type="checkbox" @change="render"> {{ valueLabel(key) }}</label><template v-if="isLoading"><strong>{{ t('faceEditorI2cModules') }}</strong><label v-for="(available, address) in values.i2c" :key="address"><input v-model="values.i2c[address]" type="checkbox" @change="render"> {{ address }}</label></template><label><input v-model="values.floppy_inserted" type="checkbox" @change="render"> {{ valueLabel('floppy_inserted') }}</label><label>{{ t('faceEditorWeather') }} <select :value="values.weather_asset" @change="setPreviewWeather($event.target.value)"><option value="sunny">{{ t('faceEditorWeather_sunny') }}</option><option value="cloudy">{{ t('faceEditorWeather_cloudy') }}</option><option value="rainy">{{ t('faceEditorWeather_rainy') }}</option></select></label>
           <label v-if="!isLoading">{{ t('hourFormat') }}

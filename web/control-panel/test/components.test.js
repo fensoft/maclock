@@ -773,3 +773,35 @@ test("loading labels translate once and keep clock tokens literal in pixels and 
   assert.deepEqual(points.slice(-2), [[1, 2], [2, 2]]);
   assert.equal(editor.format("plugin_{i2c}.png", { i2c: "0x38" }), "plugin_0x38.png");
 });
+
+test("editor history restores local images, groups drags and branches after undo", async t => {
+  const editor = await mount(t, Editor);
+  const image = {};
+  const layer = { id: "local", type: "image", template: "icon.png", x: 1, y: 1 };
+  editor.imageCache.setLocal(layer, image);
+  editor.project.objects.push(layer);
+  editor.selected = 0;
+  await nextTick();
+  editor.drag = {};
+  editor.object.x = 2;
+  await nextTick();
+  editor.object.x = 3;
+  editor.endDrag();
+  await nextTick();
+  editor.removeObject();
+  await nextTick();
+  editor.undo();
+  assert.equal(editor.object.x, 3);
+  assert.equal(editor.imageCache.capture(editor.project).get("local").image, image);
+  editor.undo();
+  assert.equal(editor.object.x, 1);
+  editor.redo();
+  assert.equal(editor.object.x, 3);
+  editor.undo();
+  editor.object.y = 5;
+  await nextTick();
+  assert.equal(editor.canRedo, false);
+  editor.newProject();
+  await nextTick();
+  assert.equal(editor.canUndo, false);
+});

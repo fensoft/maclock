@@ -55,6 +55,11 @@ export function createImageCache() {
   return {
     clear,
     capture,
+    snapshot: () => new Map(local),
+    restore(entries) {
+      clear();
+      for (const [id, entry] of entries) local.set(id, entry);
+    },
     matches(project, captured) {
       const current = capture(project);
       if (current.size !== captured.size) return false;
