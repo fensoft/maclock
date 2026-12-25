@@ -616,3 +616,45 @@ test("clipboard round trip keeps matching unsaved images but not replaced ones",
   editor.project.objects[1].template = "replace.png";
   assert.equal(editor.imageCache.capture(editor.project).has("replace"), false);
 });
+
+test("late post-delete fallback never clears a newer project", async t => {
+  let deleted = false, loads = 0, release;
+  const delayed = new Promise(resolve => { release = resolve; });
+  const editor = await mount(t, Editor, path => {
+    if (path === "/api/loading/delete") {
+      deleted = true;
+      return json({ ok: true });
+    }
+    if (path === "/api/loading/list") return json({ screens: deleted ? ["fallback"] : [] });
+    if (path === "/api/loading/project?name=fallback") {
+      if (++loads === 1) return json({ name: "fallback", objects: [] }); // catalog metadata
+      return delayed;
+    }
+  });
+  editor.selectedFace = "remove";
+  const removing = editor.deleteLoadingProject();
+  await flush();
+  assert.equal(loads, 2);
+  editor.newProject();
+  editor.makeObject("text");
+  const fresh = editor.project;
+  release(json({ name: "fallback", objects: [] }));
+  await removing;
+  assert.equal(editor.project, fresh);
+  assert.equal(editor.project.objects.length, 1);
+  assert.equal(editor.selectedFace, "");
+});
+
+test("in-place edits made while opening another project survive the response", async t => {
+  let release;
+  const delayed = new Promise(resolve => { release = resolve; });
+  const editor = await mount(t, Editor, path =>
+    path === "/api/loading/project?name=other" ? delayed : undefined);
+  editor.selectedFace = "here";
+  const opening = editor.openFromMaclock("other");
+  editor.project.name = "latest edit";
+  release(json({ name: "other", objects: [] }));
+  assert.equal(await opening, false);
+  assert.equal(editor.project.name, "latest edit");
+  assert.equal(editor.selectedFace, "here");
+});

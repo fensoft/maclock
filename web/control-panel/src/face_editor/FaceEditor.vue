@@ -393,14 +393,17 @@ async function refreshSavedFaces() {
     const result = isLoading.value ? await fetchLoadingScreens() : await fetchClockFaces();
     savedFaces.value = isLoading.value ? result.screens || [] : result.faces || [];
     savedFaceOptions.value = await projectOptions(savedFaces.value, loadProject, lifecycle.signal);
+    return true;
   } catch {
     status.value = t("faceEditorListFailed", { project: projectLabel.value });
+    return false;
   }
 }
 
 async function openFromMaclock(name = selectedFace.value) {
   const request = ++openGeneration;
   const previous = project.value;
+  const before = projectJson();
   const current = () => request === openGeneration && !lifecycle.signal.aborted && project.value === previous;
   try {
     const loaded = await loadProject(name, lifecycle.signal);
@@ -419,6 +422,7 @@ async function openFromMaclock(name = selectedFace.value) {
       item.ratio = image.naturalWidth / image.naturalHeight;
       prepared.push({ id: item.id, image, url });
     }
+    if (before !== projectJson()) return false;
     // Commit selection, manifest and pixels together only after decoding succeeds.
     imageCache.replace(prepared);
     project.value = loaded;
@@ -542,8 +546,33 @@ async function renameLoadingProject() {
   try { await renameLoadingScreen(selectedFace.value, safeFaceName(next)); selectedFace.value = safeFaceName(next); await refreshSavedFaces(); emit("project-changed"); status.value = t("faceEditorLoadingRenamed"); } catch { status.value = t("faceEditorLoadingRenameFailed"); }
 }
 async function deleteLoadingProject() {
-  if (!isLoading.value || !selectedFace.value || project.value.protected) { if (project.value.protected) status.value = t("faceEditorLoadingProtected"); return; }
-  try { await deleteLoadingScreen(selectedFace.value); selectedFace.value = ""; await refreshSavedFaces(); emit("project-changed"); if (!savedFaces.value.length || !await openFromMaclock(savedFaces.value[0])) newProject(); status.value = t("faceEditorLoadingDeleted"); } catch { status.value = t("faceEditorLoadingDeleteFailed"); }
+  const name = selectedFace.value;
+  const draft = project.value;
+  if (!isLoading.value || !name || draft.protected) {
+    if (draft.protected) status.value = t("faceEditorLoadingProtected");
+    return;
+  }
+  const request = ++openGeneration;
+  const before = projectJson();
+  const current = () => request === openGeneration && !lifecycle.signal.aborted && project.value === draft;
+  try {
+    await deleteLoadingScreen(name);
+    if (project.value === draft && selectedFace.value === name && !lifecycle.signal.aborted) {
+      selectedFace.value = "";
+      rememberProject("");
+    }
+    emit("project-changed");
+    if (!await refreshSavedFaces() || !current() || selectedFace.value || before !== projectJson()) return;
+    if (savedFaces.value.length) {
+      // A superseded or failed open must not reset the newer draft.
+      if (!await openFromMaclock(savedFaces.value[0])) return;
+    } else {
+      newProject();
+    }
+    status.value = t("faceEditorLoadingDeleted");
+  } catch {
+    if (current()) status.value = t("faceEditorLoadingDeleteFailed");
+  }
 }
 async function duplicateLoadingProject() {
   if (!isLoading.value || !selectedFace.value) return;
@@ -620,6 +649,7 @@ function runMenuCommand(command) { closeMenus(); return command(); }
 function closeMenuOnOutsideClick(event) { if (!menuBar.value?.contains(event.target)) closeMenus(); }
 function closeMenuOnEscape(event) { if (event.key === "Escape" && openMenu.value) { event.preventDefault(); closeMenus(); } }
 onMounted(async () => {
+  const initialDraft = projectJson();
   render();
   updatePreviewScale();
   window.addEventListener("resize", updatePreviewScale);
@@ -637,7 +667,8 @@ onMounted(async () => {
   let lastFace = "";
   try { lastFace = localStorage.getItem(lastProjectKey.value); } catch { /* private browsing */ }
   const preferred = [lastFace, isLoading.value ? "" : "compact_digital"].find(id => savedFaces.value.includes(id));
-  if (savedFaces.value.length && !openGeneration) await openFromMaclock(preferred || savedFaces.value[0]);
+  if (savedFaces.value.length && !openGeneration && initialDraft === projectJson())
+    await openFromMaclock(preferred || savedFaces.value[0]);
   if (lifecycle.signal.aborted) return;
   window.addEventListener("keydown", nudge);
   timer = window.setInterval(() => { tick.value = Math.floor(Date.now() / 1000); render(); }, 1000);
