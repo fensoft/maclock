@@ -1,4 +1,32 @@
-#ifdef MACLOCK_UPDATE_COMBINED_SOURCE
+#include "update_operations.h"
+#include "boot_health.h"
+#include "maclock_version.h"
+#ifndef MACLOCK_LOCAL
+#include "update_journal.h"
+#include <esp_heap_caps.h>
+#include <esp_ota_ops.h>
+#include <mbedtls/platform.h>
+namespace
+{
+void *tls_psram_calloc(size_t count, size_t size)
+{
+    void *memory = heap_caps_calloc(
+        count, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!memory)
+        memory = heap_caps_calloc(
+            count, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    return memory;
+}
+
+void tls_psram_free(void *memory)
+{
+    heap_caps_free(memory);
+}
+} // namespace
+#endif
+
+using namespace update_detail;
+
 #ifndef MACLOCK_LOCAL
 // Override Arduino's weak early confirmation hook, before setup() runs.
 extern "C" bool verifyRollbackLater() { return true; }
@@ -102,5 +130,3 @@ bool UpdateService::confirmBoot(bool display, bool input, bool audio)
 #endif
     return ready;
 }
-
-#endif

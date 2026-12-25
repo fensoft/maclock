@@ -25,7 +25,7 @@ static bool directory;
 static const char *running;
 #define MACLOCK_VERSION running
 #define MACLOCK_ASSET_SCHEMA 1
-#define MACLOCK_UPDATE_INSTALL_FRAGMENT
+#define MACLOCK_UPDATE_TEST_DOUBLES
 constexpr auto kAssetProbePath = "/base";
 static const struct { const char *path; } kBundledAssets[] = {{nullptr}};
 struct Log { void println(const char *) {} } logger;
@@ -98,6 +98,7 @@ bool hash_file(const char *p, String &out) {
 }
 bool equals_digest(const String &value, const char *expected) { return value == expected; }
 #include "../src/update_transaction.cpp"
+using namespace update_detail;
 
 enum class Scenario { Refresh, Corrupt, BadInventory, Rollback, Confirm, Discard };
 static unsigned trial(Scenario mode, unsigned cut)

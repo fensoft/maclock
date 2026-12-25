@@ -1,4 +1,11 @@
-#ifdef MACLOCK_UPDATE_COMBINED_SOURCE
+#ifndef MACLOCK_UPDATE_TEST_DOUBLES
+#include "update_operations.h"
+#ifndef MACLOCK_LOCAL
+#include <Update.h>
+#endif
+using namespace update_detail;
+#endif
+
 #ifndef MACLOCK_LOCAL
 namespace
 {
@@ -177,4 +184,3 @@ bool UpdateService::reboot()
     return true;
 #endif
 }
-#endif

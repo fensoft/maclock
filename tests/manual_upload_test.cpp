@@ -92,7 +92,7 @@ struct FakeUpdate
     const char *errorString() { return "SDK failure"; }
 } Update;
 
-#define MACLOCK_UPDATE_COMBINED_SOURCE
+#define MACLOCK_UPDATE_TEST_DOUBLES
 #include "../src/update_manual_upload.cpp"
 
 static uint8_t firmware[kAppSlotSize + 1] = {0xe9};

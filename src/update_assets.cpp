@@ -1,4 +1,226 @@
-#ifdef MACLOCK_UPDATE_INSTALL_FRAGMENT
+#ifndef MACLOCK_LOCAL
+#include "update_operations.h"
+#include "asset_inventory.h"
+#include "project_assets.h"
+#include "update_journal.h"
+#include <LittleFS.h>
+#include <SHA2Builder.h>
+#include <freertos/task.h>
+#include <esp_heap_caps.h>
+#include <miniz.h>
+
+namespace update_detail
+{
+class HashedStream
+{
+public:
+    using ProgressCallback =
+        void (*)(void *context, uint8_t progress);
+
+    HashedStream(
+        NetworkClient &client, size_t length,
+        ProgressCallback progress_callback = nullptr,
+        void *progress_context = nullptr)
+        : client_(client), remaining_(length), total_(length),
+          progress_callback_(progress_callback),
+          progress_context_(progress_context)
+    {
+        hash_.begin();
+    }
+
+    bool readExact(uint8_t *destination, size_t length)
+    {
+        if (length > remaining_)
+            return false;
+        size_t read = 0;
+        uint32_t idle_since = millis();
+        while (read < length)
+        {
+            const int count = client_.read(
+                destination + read, length - read);
+            if (count > 0)
+            {
+                hash_.add(destination + read, count);
+                read += static_cast<size_t>(count);
+                remaining_ -= static_cast<size_t>(count);
+                reportProgress();
+                idle_since = millis();
+                continue;
+            }
+            if (millis() - idle_since > kNetworkTimeoutMs)
+                return false;
+            vTaskDelay(pdMS_TO_TICKS(1));
+        }
+        return true;
+    }
+
+    bool discard(size_t length)
+    {
+        uint8_t buffer[1024];
+        while (length)
+        {
+            const size_t count =
+                min(length, sizeof(buffer));
+            if (!readExact(buffer, count))
+                return false;
+            length -= count;
+        }
+        return true;
+    }
+
+    String finish()
+    {
+        hash_.calculate();
+        return hash_.toString();
+    }
+
+    size_t remaining() const { return remaining_; }
+
+private:
+    void reportProgress()
+    {
+        if (!progress_callback_ || !total_)
+            return;
+        const uint8_t progress = static_cast<uint8_t>(
+            min<size_t>(99, (total_ - remaining_) * 100 / total_));
+        if (progress == last_progress_)
+            return;
+        last_progress_ = progress;
+        progress_callback_(progress_context_, progress);
+    }
+
+    NetworkClient &client_;
+    size_t remaining_;
+    size_t total_;
+    ProgressCallback progress_callback_;
+    void *progress_context_;
+    uint8_t last_progress_ = UINT8_MAX;
+    SHA256Builder hash_;
+};
+
+__attribute__((noinline))
+bool copy_stored_entry(
+    HashedStream &stream, fs::File &file,
+    size_t compressed_size, SHA256Builder &hash,
+    size_t &written)
+{
+    uint8_t buffer[4096];
+    written = 0;
+    while (compressed_size)
+    {
+        const size_t count =
+            min(compressed_size, sizeof(buffer));
+        if (!stream.readExact(buffer, count))
+            return false;
+        if (file.write(buffer, count) != count)
+            return false;
+        hash.add(buffer, count);
+        written += count;
+        compressed_size -= count;
+    }
+    return true;
+}
+
+__attribute__((noinline))
+bool inflate_entry(
+    HashedStream &stream, fs::File &file,
+    size_t compressed_size, SHA256Builder &hash,
+    size_t &written, size_t limit)
+{
+    auto allocate_ota_buffer = [](size_t size) -> void *
+    {
+        void *buffer = heap_caps_malloc(
+            size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        return buffer ? buffer : malloc(size);
+    };
+    auto *dictionary = static_cast<uint8_t *>(
+        allocate_ota_buffer(TINFL_LZ_DICT_SIZE));
+    auto *input = static_cast<uint8_t *>(
+        allocate_ota_buffer(4096));
+    auto *decompressor = static_cast<tinfl_decompressor *>(
+        allocate_ota_buffer(sizeof(tinfl_decompressor)));
+    if (!dictionary || !input || !decompressor)
+    {
+        free(decompressor);
+        free(input);
+        free(dictionary);
+        return false;
+    }
+    const auto release_buffers = [&]()
+    {
+        free(decompressor);
+        free(input);
+        free(dictionary);
+    };
+    size_t input_offset = 0;
+    size_t input_available = 0;
+    size_t compressed_remaining = compressed_size;
+    size_t output_offset = 0;
+    written = 0;
+    tinfl_init(decompressor);
+    tinfl_status status = TINFL_STATUS_NEEDS_MORE_INPUT;
+
+    while (status != TINFL_STATUS_DONE)
+    {
+        if (!input_available)
+        {
+            if (!compressed_remaining)
+            {
+                release_buffers();
+                return false;
+            }
+            input_available =
+                min(compressed_remaining, size_t(4096));
+            if (!stream.readExact(input, input_available))
+            {
+                release_buffers();
+                return false;
+            }
+            compressed_remaining -= input_available;
+            input_offset = 0;
+        }
+
+        size_t consumed = input_available;
+        size_t produced = TINFL_LZ_DICT_SIZE - output_offset;
+        const mz_uint32 flags =
+            compressed_remaining ? TINFL_FLAG_HAS_MORE_INPUT : 0;
+        status = tinfl_decompress(
+            decompressor, input + input_offset, &consumed,
+            dictionary, dictionary + output_offset, &produced,
+            flags);
+        input_offset += consumed;
+        input_available -= consumed;
+
+        if (produced)
+        {
+            if (produced > limit - written || file.write(
+                    dictionary + output_offset, produced) !=
+                produced)
+            {
+                release_buffers();
+                return false;
+            }
+            hash.add(dictionary + output_offset, produced);
+            written += produced;
+            output_offset += produced;
+            if (output_offset == TINFL_LZ_DICT_SIZE)
+                output_offset = 0;
+        }
+
+        if (status < TINFL_STATUS_DONE ||
+            (status == TINFL_STATUS_NEEDS_MORE_INPUT &&
+             !input_available && !compressed_remaining))
+        {
+            release_buffers();
+            return false;
+        }
+    }
+
+    const bool exact =
+        !input_available && !compressed_remaining;
+    release_buffers();
+    return exact;
+}
 #include "update_stream.h"
 static bool load_stock(Preferences &prefs, StockInventory &stock)
 {
@@ -299,4 +521,5 @@ bool install_assets(
     return true;
 }
 
+} // namespace update_detail
 #endif

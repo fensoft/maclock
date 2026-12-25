@@ -1,7 +1,6 @@
-#define MACLOCK_UPDATE_COMBINED_SOURCE
-#include "update_release_check.cpp"
-#include "update_install.cpp"
-} // namespace
+#include "update_operations.h"
+
+using namespace update_detail;
 
 void UpdateService::State::run(WorkerAction action)
 {
@@ -29,5 +28,69 @@ void UpdateService::State::run(WorkerAction action)
     }
 }
 
-#include "update_facade.cpp"
-#include "update_manual_upload.cpp"
+
+
+namespace update_detail
+{
+void copy_text(char *destination, size_t size, const String &text)
+{
+    if (!destination || !size)
+        return;
+    strlcpy(destination, text.c_str(), size);
+}
+
+void copy_text(
+    char *destination, size_t size, const char *text)
+{
+    if (!destination || !size)
+        return;
+    strlcpy(destination, text ? text : "", size);
+}
+
+void set_stage(
+    UpdateService::State &state, UpdateStage stage,
+    const char *message, uint8_t progress)
+{
+    portENTER_CRITICAL(&state.mux);
+    state.snapshot.stage = stage;
+    state.snapshot.busy =
+        stage == UpdateStage::Checking ||
+        stage == UpdateStage::DownloadingAssets ||
+        stage == UpdateStage::InstallingAssets ||
+        stage == UpdateStage::DownloadingFirmware ||
+        stage == UpdateStage::UploadingFirmware;
+    state.snapshot.progress = progress;
+    copy_text(
+        state.snapshot.message,
+        sizeof(state.snapshot.message), message);
+    portEXIT_CRITICAL(&state.mux);
+}
+
+void set_error(UpdateService::State &state, const String &error)
+{
+    portENTER_CRITICAL(&state.mux);
+    state.snapshot.stage = UpdateStage::Error;
+    state.snapshot.busy = false;
+    state.snapshot.progress = 0;
+    copy_text(
+        state.snapshot.message,
+        sizeof(state.snapshot.message), error);
+    portEXIT_CRITICAL(&state.mux);
+}
+
+void set_progress(
+    UpdateService::State &state, UpdateStage stage,
+    uint8_t progress, const char *message)
+{
+    portENTER_CRITICAL(&state.mux);
+    state.snapshot.stage = stage;
+    state.snapshot.busy = true;
+    state.snapshot.progress = progress;
+    copy_text(
+        state.snapshot.message,
+        sizeof(state.snapshot.message), message);
+    portEXIT_CRITICAL(&state.mux);
+}
+
+
+} // namespace update_detail

@@ -43,3 +43,6 @@ class UiSources(unittest.TestCase):
 
     def test_archive_units(self):
         self.check_service_units("configuration_archive")
+
+    def test_update_units(self):
+        self.check_service_units("update_")

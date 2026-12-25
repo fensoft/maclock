@@ -1,15 +1,22 @@
 #pragma once
 #include "asset_policy.h"
+#include <Arduino.h>
+#include <ArduinoJson.h>
+#include <algorithm>
 
-static constexpr char kFirmwareName[] =
+namespace update_detail
+{
+inline constexpr size_t kAppSlotSize = 3U * 1024U * 1024U;
+
+inline constexpr char kFirmwareName[] =
     "maclock-lolin-s3-firmware.bin";
-static constexpr char kAssetsName[] =
+inline constexpr char kAssetsName[] =
     "maclock-lolin-s3-assets.zip";
-static constexpr char kDownloadedPrefix[] = "/downloaded/";
-static constexpr char kScreensaverPrefix[] = "/screensaver/";
-static constexpr char kAssetTemporaryPath[] =
+inline constexpr char kDownloadedPrefix[] = "/downloaded/";
+inline constexpr char kScreensaverPrefix[] = "/screensaver/";
+inline constexpr char kAssetTemporaryPath[] =
     "/.maclock-asset.tmp";
-bool protected_user_path(const char *path)
+inline bool protected_user_path(const char *path)
 {
     if (!path)
         return false;
@@ -34,7 +41,7 @@ bool protected_user_path(const char *path)
            strcasecmp(path + 6, ".dsk") == 0;
 }
 
-bool valid_asset_path(const char *path)
+inline bool valid_asset_path(const char *path)
 {
     const size_t length = path ? strlen(path) : 0;
     if (!path || path[0] != '/' || path[1] == '\0' ||
@@ -51,13 +58,13 @@ bool valid_asset_path(const char *path)
     return true;
 }
 
-uint16_t read_u16(const uint8_t *data)
+inline uint16_t read_u16(const uint8_t *data)
 {
     return static_cast<uint16_t>(data[0]) |
            (static_cast<uint16_t>(data[1]) << 8);
 }
 
-uint32_t read_u32(const uint8_t *data)
+inline uint32_t read_u32(const uint8_t *data)
 {
     return static_cast<uint32_t>(data[0]) |
            (static_cast<uint32_t>(data[1]) << 8) |
@@ -65,7 +72,7 @@ uint32_t read_u32(const uint8_t *data)
            (static_cast<uint32_t>(data[3]) << 24);
 }
 
-bool equals_digest(const String &left, const char *right)
+inline bool equals_digest(const String &left, const char *right)
 {
     return right && left.length() == 64 &&
            left.equalsIgnoreCase(right);
@@ -83,9 +90,15 @@ struct ManifestEntry
 
 using ManifestIndex = std::vector<ManifestEntry>;
 
-static ManifestEntry *find_manifest_file(ManifestIndex &index, const char *path)
+inline ManifestEntry *find_manifest_file(ManifestIndex &index, const char *path)
 {
     auto it = std::lower_bound(index.begin(), index.end(), path,
         [](const ManifestEntry &entry, const char *key) { return strcmp(entry.path, key) < 0; });
     return it != index.end() && !strcmp(it->path, path) ? &*it : nullptr;
 }
+
+bool validate_manifest(
+    JsonDocument &manifest, const char *expected_version,
+    String &error, ManifestIndex &index);
+
+} // namespace update_detail

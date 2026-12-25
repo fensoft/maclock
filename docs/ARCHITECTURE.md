@@ -287,7 +287,14 @@ validation. It checks GitHub only after station Wi-Fi connects. Its immutable
 snapshot is consumed by both `MaclockApp` and `ControlPanelService`; neither
 the update worker nor HTTP callbacks touch LVGL.
 
-`src/update_worker.cpp` compiles independently and owns worker scheduling,
+Archive and update services compile as independent translation units. Archive
+requests share a per-service parser and upload state; the ZIP codec, settings,
+media, export, import and journal code link through private declarations.
+OTA release checks, manifest validation, staging, rollback and firmware writes
+likewise share explicit operations, not source-file inclusion. Only the device
+build enables firmware installation. Host fault tests inject storage and SDK doubles.
+
+`src/update_worker.cpp` owns worker scheduling,
 request admission and prompts. Checks, installs, refreshes and manual uploads
 share one generation gate. Failed recovery, pending boot verification and a
 required restart all block new writers. The worker reserves its generation

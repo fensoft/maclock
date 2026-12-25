@@ -1,12 +1,45 @@
-#ifdef MACLOCK_UPDATE_INSTALL_FRAGMENT
+#if !defined(MACLOCK_LOCAL) || defined(MACLOCK_UPDATE_TEST_DOUBLES)
+#include "update_journal.h"
+#ifndef MACLOCK_UPDATE_TEST_DOUBLES
+#include "update_operations.h"
+#include "project_assets.h"
+#include "maclock_version.h"
+#include <LittleFS.h>
+#include <SHA2Builder.h>
+#endif
+
+namespace update_detail
+{
+#ifndef MACLOCK_UPDATE_TEST_DOUBLES
+static constexpr char kAssetProbePath[] =
+    "/clockface/macintosh/clockface.json";
+static bool ensure_parent_directories(const char *path)
+{
+    if (!valid_asset_path(path))
+        return false;
+    char directory[192] = {};
+    strlcpy(directory, path, sizeof(directory));
+    for (char *cursor = directory + 1; *cursor; ++cursor)
+    {
+        if (*cursor != '/')
+            continue;
+        *cursor = '\0';
+        if (!LittleFS.exists(directory) &&
+            !LittleFS.mkdir(directory))
+        {
+            return false;
+        }
+        *cursor = '/';
+    }
+    return true;
+}
+
+#endif
 // Nothing in the live tree changes until the matching image actually boots.
 // Each old file is moved, not copied. The index is durable before PendingBoot.
 constexpr char kBatchDir[] = "/.ota";
-constexpr char kStockFile[] = "/.maclock-stock-v1";
-constexpr char kStagedStock[] = "/.ota/owners";
-
 // Do not infer ownership of a hidden file from its name alone.
-static bool matches_stock(const char *path, const String &expected)
+bool matches_stock(const char *path, const String &expected)
 {
     String actual;
     return expected.length() && hash_file(path, actual) && actual == expected;
@@ -28,17 +61,7 @@ static bool publish_stock(Preferences &prefs)
     return matches_stock(kStockFile, expected) &&
            prefs.putString("stockHash", expected) == expected.length();
 }
-// Keep the journal layout compatible: 0 = new, 1 = replace, 2 = retire.
-// Older rollback readers treat both nonzero operations as pre-existing.
-constexpr uint8_t kRetire = 2;
-struct AssetRecord
-{
-    char path[192];
-    char digest[65];
-    uint8_t existed;
-};
-
-String batch_path(size_t index, bool old = false)
+String batch_path(size_t index, bool old)
 {
     return String(old ? "/.ota/o" : "/.ota/n") + String(index);
 }
@@ -197,4 +220,6 @@ bool recover_batch(Preferences &prefs, bool pending)
     }
     return false;
 }
+
+} // namespace update_detail
 #endif

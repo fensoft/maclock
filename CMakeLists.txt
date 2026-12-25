@@ -229,6 +229,7 @@ set(MACLOCK_APPLICATION_SOURCES
     src/update_manual_upload.cpp
     src/update_ota.cpp
     src/update_release_check.cpp
+    src/update_transaction.cpp
     src/update_worker.cpp
     src/wifi_portal.cpp
     src/wifi_service.cpp
@@ -374,7 +375,7 @@ if(BUILD_TESTING)
     if(APPLE)
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
-            add_executable(maclock-release-stream-test tests/release_stream_test.cpp)
+            add_executable(maclock-release-stream-test tests/release_stream_test.cpp src/update_manifest.cpp)
             target_include_directories(maclock-release-stream-test PRIVATE desktop/compat/include include)
             target_link_libraries(maclock-release-stream-test PRIVATE ArduinoJson ZLIB::ZLIB)
             add_test(NAME maclock-release-stream

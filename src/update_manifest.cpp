@@ -1,5 +1,9 @@
-#ifdef MACLOCK_UPDATE_INSTALL_FRAGMENT
-bool valid_sha256(const char *text)
+#include "update_format.h"
+#include "maclock_version.h"
+
+namespace update_detail
+{
+static bool valid_sha256(const char *text)
 {
     return strlen(text) == 64 && strspn(text, "0123456789abcdefABCDEF") == 64;
 }
@@ -75,4 +79,4 @@ bool validate_manifest(
     return true;
 }
 
-#endif
+} // namespace update_detail

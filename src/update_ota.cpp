@@ -1,4 +1,12 @@
-#ifdef MACLOCK_UPDATE_INSTALL_FRAGMENT
+#ifndef MACLOCK_LOCAL
+#include "update_operations.h"
+#include "update_journal.h"
+#include <Update.h>
+#include <SHA2Builder.h>
+#include <freertos/task.h>
+
+namespace update_detail
+{
 bool install_firmware(
     UpdateService::State &state,
     JsonObjectConst firmware, String &error)
@@ -281,4 +289,6 @@ bool perform_asset_refresh(UpdateService::State &state)
     portEXIT_CRITICAL(&state.mux);
     return true;
 }
+
+} // namespace update_detail
 #endif

@@ -17,10 +17,8 @@ bool String::equalsIgnoreCase(const String &other) const
     return strcasecmp(c_str(), other.c_str()) == 0;
 }
 
-constexpr size_t kAppSlotSize = 0x300000;
-#define MACLOCK_UPDATE_INSTALL_FRAGMENT
 #include "../src/update_format.h"
-#include "../src/update_manifest.cpp"
+using namespace update_detail;
 #include "../src/update_stream.h"
 
 using Bytes = std::vector<uint8_t>;
