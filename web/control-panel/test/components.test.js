@@ -590,3 +590,29 @@ test("ZIP export and duplication include distinct draft pixels even with identic
   for (const item of manifest.objects) assert.equal(await copied.get(item.template).text(), item.id);
   assert.equal(copied.size, 3);
 });
+
+test("clipboard round trip keeps matching unsaved images but not replaced ones", async t => {
+  const editor = await mount(t, Editor);
+  const local = { naturalWidth: 10, naturalHeight: 8 };
+  editor.project.objects = ["keep", "replace"].map(id =>
+    ({ id, type: "image", template: id + ".png", x: 1, y: 1, width: 10, height: 8 }));
+  for (const layer of editor.project.objects) editor.imageCache.setLocal(layer, local);
+  const edited = JSON.parse(editor.projectJson());
+  edited.objects[0].x = 40;
+  edited.objects[1].template = "other.png";
+  const previous = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true, value: { readText: async () => JSON.stringify(edited) },
+  });
+  t.after(() => {
+    if (previous) Object.defineProperty(navigator, "clipboard", previous);
+    else delete navigator.clipboard;
+  });
+  await editor.importJson();
+  assert.equal(editor.project.objects[0].x, 40);
+  const captured = editor.imageCache.capture(editor.project);
+  assert.equal(captured.get("keep")?.image, local);
+  assert.equal(captured.has("replace"), false);
+  editor.project.objects[1].template = "replace.png";
+  assert.equal(editor.imageCache.capture(editor.project).has("replace"), false);
+});

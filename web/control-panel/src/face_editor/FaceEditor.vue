@@ -583,7 +583,26 @@ async function duplicateLoadingProject() {
 async function previewProject() {
   try { await previewLoadingScreen(selectedFace.value); status.value = t("loadingPreviewStarted"); } catch { status.value = t("faceEditorLoadingPreviewUnavailable"); }
 }
-async function importJson() { try { const parsed = JSON.parse(await navigator.clipboard.readText()); const error = projectError(parsed, isLoading.value); if (error) { status.value = error; return; } ++openGeneration; imageCache.clear(); project.value = parsed; selected.value = parsed.objects.length ? 0 : -1; status.value = t("faceEditorJsonImported"); render(); } catch { status.value = t("faceEditorClipboardInvalid", { project: projectLabel.value }); } }
+async function importJson() {
+  const request = ++openGeneration;
+  const draft = project.value;
+  const current = () => !lifecycle.signal.aborted && request === openGeneration && draft === project.value;
+  try {
+    const parsed = JSON.parse(await navigator.clipboard.readText());
+    if (!current()) return;
+    const error = projectError(parsed, isLoading.value);
+    if (error) { status.value = error; return; }
+    for (const layer of parsed.objects)
+      if (layer.type === "image") layer.template ||= layer.source || "";
+    imageCache.reconcile(parsed);
+    project.value = parsed;
+    selected.value = parsed.objects.length ? 0 : -1;
+    status.value = t("faceEditorJsonImported");
+    render();
+  } catch {
+    if (current()) status.value = t("faceEditorClipboardInvalid");
+  }
+}
 const lifecycle = new AbortController();
 let timer = 0;
 let previewResizeObserver = null;

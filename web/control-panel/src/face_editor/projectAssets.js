@@ -36,6 +36,12 @@ export function createImageCache() {
       local.set(layer.id, { template: layer.template, image });
       previews.delete(layer.id);
     },
+    reconcile(project) {
+      // Clipboard JSON carries references only, not the original PNG bytes.
+      const retained = capture(project);
+      clear();
+      for (const [id, entry] of retained) local.set(id, entry);
+    },
     replace(prepared) {
       clear();
       for (const { id, url, image } of prepared) previews.set(id, { url, image });
