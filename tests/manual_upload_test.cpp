@@ -25,7 +25,8 @@ struct UpdateService
         {
             UpdateStage stage = UpdateStage::Idle;
             bool busy = false, reboot_required = false;
-            int progress = 0;
+            bool assets_only = true, prompt_pending = true;
+            int progress = 88;
             uint16_t changed_assets = 8, project_conflicts = 2;
             char message[160] = {};
         } snapshot;
@@ -58,11 +59,6 @@ void set_error(UpdateService::State &state, const String &error)
     state.snapshot.stage = UpdateStage::Error;
     state.snapshot.busy = false;
     copy_text(state.snapshot.message, sizeof(state.snapshot.message), error);
-}
-void set_stage(UpdateService::State &state, UpdateStage stage, const char *)
-{
-    state.snapshot.stage = stage;
-    state.snapshot.busy = true;
 }
 bool validate_ota_partitions(size_t, String &) { return true; }
 bool validate_firmware_prefix(const uint8_t *p, size_t size, String &error)
@@ -184,7 +180,11 @@ int main()
         UpdateService service;
         Update = {};
         assert(service.beginManualFirmware("test.bin"));
-        assert(!service.state_->snapshot.changed_assets && !service.state_->snapshot.project_conflicts);
+        const auto started = service.snapshot();
+        assert(!started.changed_assets && !started.project_conflicts);
+        assert(started.busy && !started.assets_only && !started.prompt_pending);
+        assert(started.stage == UpdateStage::UploadingFirmware && started.progress == 0);
+        assert(!strcmp(started.message, "Uploading firmware"));
         if (length) assert(service.writeManualFirmware(firmware, length));
         assert(!service.finishManualFirmware());
         retry(service, length == kFirmwarePrefixSize ? 1 : 0);
@@ -194,7 +194,11 @@ int main()
         UpdateService service;
         Update = {};
         assert(service.beginManualFirmware("test.bin"));
-        assert(!service.state_->snapshot.changed_assets && !service.state_->snapshot.project_conflicts);
+        const auto started = service.snapshot();
+        assert(!started.changed_assets && !started.project_conflicts);
+        assert(started.busy && !started.assets_only && !started.prompt_pending);
+        assert(started.stage == UpdateStage::UploadingFirmware && started.progress == 0);
+        assert(!strcmp(started.message, "Uploading firmware"));
         if (scenario < 2)
         {
             Update.short_write = scenario + 1;

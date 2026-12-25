@@ -163,6 +163,9 @@ UpdateSnapshot UpdateService::snapshot() const
         return result;
     portENTER_CRITICAL(&state_->mux);
     result = state_->snapshot;
+    // A nested release check can finish before its enclosing asset refresh.
+    // Report busy until the owner actually releases the generation.
+    result.busy = result.busy || state_->admission.owner != 0;
     portEXIT_CRITICAL(&state_->mux);
     return result;
 }

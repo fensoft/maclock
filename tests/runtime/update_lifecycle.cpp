@@ -11,6 +11,7 @@ void *argument;
 uint32_t now;
 unsigned checks, installs, refreshes;
 UpdateService::State device;
+UpdateService *facade;
 
 void complete()
 {
@@ -37,6 +38,7 @@ BaseType_t xTaskCreatePinnedToCore(TaskFunction_t fn, const char *, uint32_t,
 size_t Preferences::putString(const char *, const char *value) { return strlen(value); }
 bool UpdateService::begin(Preferences &prefs, bool)
 {
+    facade = this;
     state_ = &device;
     state_->preferences = &prefs;
     return true;
@@ -57,6 +59,11 @@ void UpdateService::State::run(WorkerAction action)
     else if (action == WorkerAction::RefreshAssets)
     {
         ++refreshes;
+        // A nested release check has finished but the refresh still owns
+        // admission. Controls must not enable an operation it will refuse.
+        snapshot.stage = UpdateStage::UpToDate;
+        snapshot.busy = false;
+        assert(facade->snapshot().busy && !facade->requestCheck());
         snapshot.stage = UpdateStage::Error;
     }
     else

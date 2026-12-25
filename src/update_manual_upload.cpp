@@ -52,7 +52,13 @@ bool UpdateService::beginManualFirmware(const char *filename)
     state_->snapshot.changed_assets = 0;
     state_->snapshot.project_conflicts = 0;
     state_->manual_upload = true;
+    state_->snapshot.assets_only = false;
+    state_->snapshot.prompt_pending = false;
     state_->snapshot.busy = true;
+    state_->snapshot.stage = UpdateStage::UploadingFirmware;
+    state_->snapshot.progress = 0;
+    copy_text(state_->snapshot.message, sizeof(state_->snapshot.message),
+              "Uploading firmware");
     state_->manual_written = 0;
     state_->manual_update_started = false;
     state_->manual_prefix_length = 0;
@@ -62,9 +68,6 @@ bool UpdateService::beginManualFirmware(const char *filename)
     {
         return close_manual_upload(*state_, false, partition_error);
     }
-    set_stage(
-        *state_, UpdateStage::UploadingFirmware,
-        "Uploading firmware");
     return true;
 #endif
 }
