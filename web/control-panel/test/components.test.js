@@ -413,3 +413,30 @@ test("lean status preserves settings and refreshes changed release notes just on
   assert.equal(app.panelState.update.releaseNotes, "new");
   assert.equal(reads, 1);
 });
+
+test("version cleanup excludes the open draft and requires explicit confirmation", async t => {
+  const posted = [];
+  const orphan = "rev_" + "a".repeat(24) + "_0.png";
+  const draft = "rev_" + "b".repeat(24) + "_0.png";
+  const editor = await mount(t, Editor, (path, options) => {
+    if (path.startsWith("/api/project/orphans?")) return json({ images: [
+      { name: orphan, bytes: 42 }, { name: draft, bytes: 33 },
+    ] });
+    if (options?.method === "POST") posted.push(new URLSearchParams(options.body));
+  });
+  editor.selectedFace = "custom";
+  editor.project.objects = [{ type: "image", template: draft }];
+  window.confirm = text => {
+    assert.ok(text.includes(orphan));
+    assert.ok(!text.includes(draft));
+    return false;
+  };
+  await editor.cleanUnusedImages();
+  assert.equal(posted.length, 0);
+  window.confirm = () => true;
+  await editor.cleanUnusedImages();
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].get("confirm"), orphan);
+  assert.equal(posted[0].get("kind"), "loading");
+  assert.equal(posted[0].get("name"), "custom");
+});

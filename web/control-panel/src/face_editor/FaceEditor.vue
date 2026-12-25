@@ -5,6 +5,7 @@ import { publishRevision } from "./projectRevision";
 import { projectError } from "./projectContract";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { clockFaceAssetUrl, deleteLoadingScreen, fetchClockFaceFonts, fetchClockFaceGlyph, fetchClockFaces, fetchLoadingScreens, fetchState, listClockFaceAssets, listLoadingScreenAssets, loadClockFace, loadLoadingScreen, loadingScreenAssetUrl, previewLoadingScreen, renameLoadingScreen, saveClockFace, saveLoadingScreen, selectClockFace, uploadClockFaceAsset, uploadLoadingScreenAsset } from "../api";
+import { previewUnusedImages, removeUnusedImage } from "../api";
 import { translate } from "../i18n";
 
 const props = defineProps({ mode: { type: String, default: "face" } });
@@ -358,6 +359,37 @@ async function imagePng(image) {
   if (!blob?.size) throw new Error();
   return blob;
 }
+const cleaning = ref(false);
+async function cleanUnusedImages() {
+  const name = selectedFace.value;
+  if (!name || cleaning.value || project.value.protected) return;
+  const kind = isLoading.value ? "loading" : "clockface";
+  cleaning.value = true;
+  try {
+    const { images } = await previewUnusedImages(kind, name, lifecycle.signal);
+    if (lifecycle.signal.aborted || name !== selectedFace.value) return;
+    const inDraft = file => project.value.objects.some(item =>
+      [item.template, item.source, item.assetName].includes(file));
+    const unused = images.filter(image => !inDraft(image.name));
+    if (!unused.length) {
+      status.value = t("noUnusedImages");
+      return;
+    }
+    const list = unused.map(image => image.name + " (" + image.bytes + " B)").join("\n");
+    if (!window.confirm(t("removeUnusedImages", { name }) + "\n\n" + list)) return;
+    for (const image of unused) {
+      if (lifecycle.signal.aborted || name !== selectedFace.value || inDraft(image.name)) return;
+      await removeUnusedImage(kind, name, image);
+      freeStorage.value += image.bytes;
+    }
+    status.value = t("imagesRemoved", { count: unused.length });
+  } catch (error) {
+    status.value = error?.message || t("saveError");
+  } finally {
+    cleaning.value = false;
+  }
+}
+
 async function saveToMaclock(name) {
   const json = projectJson();
   const error = projectError(JSON.parse(json), isLoading.value, json);
@@ -510,7 +542,9 @@ watch(project, () => nextTick(render), { deep: true });
   <section class="face-editor">
     <Teleport to="#face-editor-menu-host">
     <nav ref="menuBar" class="face-editor__menu-bar" :aria-label="t('faceEditorMenus')">
-      <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'file'" @click="toggleMenu('file')">{{ t('file') }}</button><div v-if="openMenu === 'file'" class="face-editor__menu-popover" role="menu"><button type="button" role="menuitem" @click="runMenuCommand(newProject)">{{ t('faceEditorNew') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => saveToMaclock())">{{ t('save') }}</button><button type="button" role="menuitem" @click="runMenuCommand(saveAsToMaclock)">{{ t('faceEditorSaveAs') }}</button><template v-if="isLoading"><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(previewProject)">{{ t('previewLoadingScreen') }}</button><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(duplicateLoadingProject)">{{ t('faceEditorDuplicate') }}...</button><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(renameLoadingProject)">{{ t('rename') }}...</button><button type="button" role="menuitem" :disabled="!selectedFace || project.protected" @click="runMenuCommand(deleteLoadingProject)">{{ t('delete') }}</button></template><hr><button type="button" role="menuitem" @click="runMenuCommand(() => archiveUpload?.click())">{{ t('faceEditorImportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportArchive)" :disabled="!selectedFace">{{ t('faceEditorExportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(importJson)">{{ t('faceEditorImportJson') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportJson)">{{ t('faceEditorExportJson') }}</button></div></div>
+      <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'file'" @click="toggleMenu('file')">{{ t('file') }}</button><div v-if="openMenu === 'file'" class="face-editor__menu-popover" role="menu"><button type="button" role="menuitem" @click="runMenuCommand(newProject)">{{ t('faceEditorNew') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => saveToMaclock())">{{ t('save') }}</button><button type="button" role="menuitem" @click="runMenuCommand(saveAsToMaclock)">{{ t('faceEditorSaveAs') }}</button><template v-if="isLoading"><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(previewProject)">{{ t('previewLoadingScreen') }}</button><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(duplicateLoadingProject)">{{ t('faceEditorDuplicate') }}...</button><button type="button" role="menuitem" :disabled="!selectedFace" @click="runMenuCommand(renameLoadingProject)">{{ t('rename') }}...</button><button type="button" role="menuitem" :disabled="!selectedFace || project.protected" @click="runMenuCommand(deleteLoadingProject)">{{ t('delete') }}</button></template><hr>
+        <button type="button" role="menuitem" :disabled="!selectedFace || cleaning || project.protected" @click="runMenuCommand(cleanUnusedImages)">{{ t('unusedImages') }}</button>
+        <button type="button" role="menuitem" @click="runMenuCommand(() => archiveUpload?.click())">{{ t('faceEditorImportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportArchive)" :disabled="!selectedFace">{{ t('faceEditorExportArchive') }}</button><button type="button" role="menuitem" @click="runMenuCommand(importJson)">{{ t('faceEditorImportJson') }}</button><button type="button" role="menuitem" @click="runMenuCommand(exportJson)">{{ t('faceEditorExportJson') }}</button></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'edit'" @click="toggleMenu('edit')">{{ t('edit') }}</button><div v-if="openMenu === 'edit'" class="face-editor__menu-popover" role="menu"><label class="face-editor__menu-label">{{ t('faceEditorNewObject') }}<select v-model="newObjectType"><option v-for="type in objectTypes" :key="type" :value="type">{{ objectTypeLabel(type) }}</option></select></label><button type="button" role="menuitem" @click="runMenuCommand(addSelectedObject)">{{ t('faceEditorAddObject') }}</button><hr><button type="button" role="menuitem" @click="runMenuCommand(() => moveObject(-1))" :disabled="!object || selected === 0">{{ t('faceEditorBringBack') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => moveObject(1))" :disabled="!object || selected === project.objects.length - 1">{{ t('faceEditorBringForward') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => toggleObjectFlag('locked'))" :disabled="!object">{{ object?.editor?.locked ? t('faceEditorUnlock') : t('faceEditorLock') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => toggleObjectFlag('hidden'))" :disabled="!object">{{ object?.editor?.hidden ? t('faceEditorShow') : t('faceEditorHide') }}</button><button type="button" role="menuitem" @click="runMenuCommand(duplicateObject)" :disabled="!object">{{ t('faceEditorDuplicate') }}</button><button type="button" role="menuitem" @click="runMenuCommand(removeObject)" :disabled="!object">{{ t('delete') }}</button></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'object'" @click="toggleMenu('object')">{{ t('faceEditorObject') }}</button><div v-if="openMenu === 'object'" class="face-editor__menu-popover face-editor__object-list" role="menu"><button v-for="(item, index) in project.objects" :key="item.id" type="button" role="menuitem" :class="{ selected: selected === index }" @click="runMenuCommand(() => { selected = index; render(); })">{{ item.id }} <small>{{ objectTypeLabel(item.type) }}</small></button><span v-if="!project.objects.length" class="face-editor__menu-empty">{{ t('faceEditorNoObjects') }}</span></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'view'" @click="toggleMenu('view')">{{ t('view') }}</button><div v-if="openMenu === 'view'" class="face-editor__menu-popover" role="menu"><fieldset class="face-editor__availability"><legend>{{ t('faceEditorPreviewAvailability') }}</legend><label v-for="key in availabilityValues" :key="key"><input v-model="values[key]" type="checkbox" @change="render"> {{ valueLabel(key) }}</label><template v-if="isLoading"><strong>{{ t('faceEditorI2cModules') }}</strong><label v-for="(available, address) in values.i2c" :key="address"><input v-model="values.i2c[address]" type="checkbox" @change="render"> {{ address }}</label></template><label><input v-model="values.floppy_inserted" type="checkbox" @change="render"> {{ valueLabel('floppy_inserted') }}</label><label>{{ t('faceEditorWeather') }} <select :value="values.weather_asset" @change="setPreviewWeather($event.target.value)"><option value="sunny">{{ t('faceEditorWeather_sunny') }}</option><option value="cloudy">{{ t('faceEditorWeather_cloudy') }}</option><option value="rainy">{{ t('faceEditorWeather_rainy') }}</option></select></label><label>{{ t('language') }} <select v-model="previewLanguage"><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="de">Deutsch</option><option value="it">Italiano</option></select></label></fieldset></div></div>

@@ -1725,6 +1725,10 @@ const loadingTranslations = [
 
 // Face Editor strings are kept together because the editor is a self-contained tool.
 export const faceEditorTranslations = {
+  unusedImages: ["Review unused images…", "Examiner les images inutilisées…", "Revisar imágenes sin usar…", "Ungenutzte Bilder prüfen…", "Controlla immagini inutilizzate…"],
+  noUnusedImages: ["No unused revisions", "Aucune version inutilisée", "No hay versiones sin usar", "Keine ungenutzten Versionen", "Nessuna versione inutilizzata"],
+  removeUnusedImages: ["Delete these unused images from {name}? This cannot be undone.", "Supprimer ces images inutilisées de {name} ? Cette action est irréversible.", "¿Eliminar estas imágenes sin usar de {name}? No se puede deshacer.", "Diese ungenutzten Bilder aus {name} endgültig löschen?", "Eliminare definitivamente queste immagini inutilizzate da {name}?"],
+  imagesRemoved: ["Images deleted: {count}", "Images supprimées : {count}", "Imágenes eliminadas: {count}", "Gelöschte Bilder: {count}", "Immagini eliminate: {count}"],
   faceEditor: ["Clock Face Editor", "Éditeur de cadran", "Editor de esferas", "Zifferblatt-Editor", "Editor dei quadranti"],
   loadingEditor: ["Loading Screen Editor", "Éditeur d'écran de chargement", "Editor de pantallas de carga", "Ladebildschirm-Editor", "Editor delle schermate di caricamento"],
   faceEditorMenus: ["Face editor menus", "Menus de l'editeur de cadran", "Menus del editor de esferas", "Menues des Zifferblatt-Editors", "Menu dell'editor dei quadranti"],

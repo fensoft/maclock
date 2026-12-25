@@ -21,6 +21,8 @@ struct ControlPanelService::State
     ControlPanelEventSink *events = nullptr;
     WebServer server{80};
     MaintenanceAccess maintenance;
+    bool revision_upload_seen = false;
+    uint32_t revision_upload_ms = 0;
     bool authorized_upload = false;
     bool routes_ready = false;
     bool server_running = false;

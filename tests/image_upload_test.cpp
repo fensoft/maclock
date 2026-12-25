@@ -22,6 +22,7 @@ constexpr char project[] = "/loading/a/loading.json";
 }
 
 uint32_t micros() { return 0; }
+uint32_t millis() { return 0; }
 struct fs::File::State { std::string path; size_t position = 0; };
 fs::File::File() = default;
 fs::File::File(std::shared_ptr<State> state) : state_(state) {}

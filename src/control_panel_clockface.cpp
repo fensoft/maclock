@@ -8,6 +8,7 @@
 #include <NetworkClient.h>
 #include <WebServer.h>
 #include <lvgl.h>
+#include "src/misc/cache/instance/lv_image_cache.h"
 #include <vector>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -408,6 +409,11 @@ static void receive_clockface_asset_upload()
             LittleFS.mkdir((String("/clockface/") + project).c_str());
             const String directory = String("/clockface/") + project;
             target = directory + "/" + name;
+            if (name.startsWith("rev_"))
+            {
+                state.revision_upload_seen = true;
+                state.revision_upload_ms = millis();
+            }
             if ((state.server.arg("create") == "1" && LittleFS.exists((directory + "/clockface.json").c_str())) ||
                 (state.server.arg("fresh") == "1" && LittleFS.exists(target.c_str())))
                 target.clear();
@@ -444,7 +450,90 @@ static void send_clockface_asset()
     file.close();
 }
 
+// publishRevision emits exactly rev_<12 lowercase hex bytes>_<layer index>.png.
+// Do not infer ownership of other PNGs from their absence in a manifest.
+static bool revision_image(const String &name)
+{
+    const size_t n = name.length();
+    const char *s = name.c_str();
+    if ((n != 34 && n != 35) || !name.startsWith("rev_") ||
+        strspn(s + 4, "0123456789abcdef") != 24 || s[28] != '_' ||
+        strcmp(s + n - 4, ".png") || strspn(s + 29, "0123456789") != n - 33)
+        return false;
+    return (n == 34 || s[29] != '0') && atoi(s + 29) < int(ProjectContract::MaxObjects);
+}
+
+static bool unused_revision(const JsonDocument &project, const String &asset)
+{
+    return revision_image(asset) && ProjectContract::hasAssets(project, [&](const char *used) {
+        return strcasecmp(asset.c_str(), used) != 0;
+    });
+}
+
+static void project_orphans(bool remove)
+{
+    const String kind = g_server.arg("kind");
+    const bool loading = kind == "loading";
+    const String name = g_server.arg("name");
+    if ((!loading && kind != "clockface") || !name.length() ||
+        (loading ? safe_loading_name(name) : safe_clockface_name(name)) != name)
+        return send_result(false, "Invalid project", 400);
+
+    const auto &state = active_control_panel->state();
+    if (ConfigurationArchive::recoveryPending() || active_control_panel->backgroundNetworkActive() ||
+        (state.revision_upload_seen && uint32_t(millis() - state.revision_upload_ms) < 30000))
+        return send_result(false, "Transfer in progress; try again shortly", 409);
+
+    // Re-open the committed manifest on every POST, even after a successful preview.
+    const String root = String("/") + kind + "/" + name;
+    File manifest = LittleFS.open((root + "/" + kind + ".json").c_str(), "r");
+    JsonDocument project;
+    if (!manifest || manifest.isDirectory() || manifest.size() > ProjectContract::MaxBytes ||
+        deserializeJson(project, manifest) || !ProjectContract::valid(project, loading, manifest.size()) ||
+        (project["protected"] | false))
+        return send_result(false, "Invalid or protected project", 409);
+    manifest.close();
+    if (!ProjectContract::ready(project, root))
+        return send_result(false, "Incomplete project", 409);
+
+    if (remove)
+    {
+        const String asset = g_server.arg("confirm");
+        if (!unused_revision(project, asset))
+            return send_result(false, "Not an unused revision", 409);
+        const String path = root + "/" + asset;
+        File image = LittleFS.open(path.c_str(), "r");
+        if (!image || image.isDirectory() || String(image.size()) != g_server.arg("bytes"))
+            return send_result(false, "Image changed; preview again", 409);
+        image.close();
+        if (!LittleFS.remove(path.c_str()))
+            return send_result(false, "Image removal failed", 500);
+        lv_image_cache_drop((String("S:") + path).c_str());
+        return send_result(true, "Unused image removed");
+    }
+
+    File directory = LittleFS.open(root.c_str());
+    if (!directory || !directory.isDirectory()) return send_result(false, "Missing project", 404);
+    JsonDocument response;
+    JsonArray images = response["images"].to<JsonArray>();
+    for (File entry = directory.openNextFile(); entry; entry = directory.openNextFile())
+    {
+        if (entry.isDirectory()) continue;
+        const String path = entry.name();
+        const String asset = path.substring(path.lastIndexOf("/") + 1);
+        if (!unused_revision(project, asset)) continue;
+        if (images.size() >= 16) break; // Bound response memory and confirmation size.
+        JsonObject image = images.add<JsonObject>();
+        image["name"] = asset;
+        image["bytes"] = entry.size();
+    }
+    if (response.overflowed()) return send_result(false, "Preview unavailable", 503);
+    send_json(response);
+}
+
 void register_control_panel_clockface_routes_impl(WebServer &server) {
+    maintenance_route(server, "/api/project/orphans", HTTP_GET, [] { project_orphans(false); });
+    maintenance_route(server, "/api/project/orphans", HTTP_POST, [] { project_orphans(true); });
     server.on("/api/clockface/list", HTTP_GET, send_clockface_list);
     server.on("/api/clockface/fonts", HTTP_GET, send_clockface_fonts);
     server.on("/api/clockface/glyph", HTTP_GET, send_clockface_glyph);

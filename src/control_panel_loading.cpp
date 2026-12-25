@@ -180,6 +180,11 @@ void receive_loading_asset_upload()
             LittleFS.mkdir((String("/loading/") + project).c_str());
             const String directory = String("/loading/") + project;
             target = directory + "/" + name;
+            if (name.startsWith("rev_"))
+            {
+                state.revision_upload_seen = true;
+                state.revision_upload_ms = millis();
+            }
             if ((state.server.arg("create") == "1" && LittleFS.exists((directory + "/loading.json").c_str())) ||
                 (state.server.arg("fresh") == "1" && LittleFS.exists(target.c_str())))
                 target.clear();

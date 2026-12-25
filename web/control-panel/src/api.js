@@ -478,6 +478,15 @@ export async function fetchClockFaceGlyph(font, code) {
   return realFetch(`/api/clockface/glyph?spec=${encodeURIComponent(`${font}__${code}`)}`);
 }
 
+export function previewUnusedImages(kind, name, signal) {
+  if (import.meta.env.DEV) return { images: [] };
+  return realFetch("/api/project/orphans?" + new URLSearchParams({ kind, name }), signal);
+}
+
+export function removeUnusedImage(kind, name, image) {
+  return postForm("/api/project/orphans", { kind, name, confirm: image.name, bytes: image.bytes });
+}
+
 export function fetchAppearanceCatalog(signal) {
   if (!import.meta.env.DEV) return realFetch("/api/appearance/catalog", signal);
   const options = (ids, projects) => ids.map(id => ({ id, name: projects.get(id)?.name || id }));

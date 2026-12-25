@@ -107,6 +107,43 @@ class BackupTests(unittest.TestCase):
             self.restore({**self.archive, name: b"{}"}, 400)
             self.assertEqual(self.export(), self.archive)
 
+    def test_orphan_cleanup_rechecks_manifest_and_exact_revision_names(self):
+        endpoint = self.base.split("configuration/")[0] + "project/orphans"
+        for kind, name in (("clockface", "mine"), ("loading", "custom")):
+            root = self.live / kind / name
+            manifest = root / (kind + ".json")
+            before = manifest.read_bytes()
+            asset = "rev_" + "a" * 24 + "_0.png"
+            for filename in (asset, "rev_a.png", "rev_" + "b" * 24 + "_64.png"):
+                (root / filename).write_bytes(b"test")
+            args = dict(kind=kind, name=name)
+            with urlopen(endpoint + "?" + urlencode(args), timeout=5) as res:
+                self.assertEqual(json.load(res)["images"], [dict(name=asset, bytes=4)])
+            self.assertTrue((root / asset).exists())
+
+            def remove(confirm, expected):
+                body = urlencode(dict(args, confirm=confirm, bytes=4)).encode()
+                try:
+                    response = urlopen(endpoint, body, timeout=5)
+                except HTTPError as exc:
+                    response = exc
+                with response:
+                    self.assertEqual(response.status, expected, response.read())
+
+            remove("rev_a.png", 409)
+            remove("../" + asset, 409)
+            project = json.loads(before)
+            project["objects"] = [dict(type="image", template=asset, x=0, y=0, width=8, height=8)]
+            manifest.write_text(json.dumps(project))
+            remove(asset, 409)
+            manifest.write_bytes(b"{}")
+            remove(asset, 409)
+            self.assertTrue((root / asset).exists())
+            manifest.write_bytes(before)
+            remove(asset, 200)
+            self.assertFalse((root / asset).exists())
+            self.assertTrue((root / "rev_a.png").exists())
+
     def test_project_revision_and_selection_survive_restart(self):
         def post(path, status=200, **fields):
             url = self.base.split("configuration/")[0] + path
@@ -308,6 +345,7 @@ class BackupTests(unittest.TestCase):
         self.start({"MACLOCK_TEST_LOCK_PANEL": "1"})
         api = self.base.split("configuration/")[0]
         for path, body in (("configuration/export", None),
+                           ("project/orphans", None), ("project/orphans", b"confirm=test"),
                            ("minivmac/download?slot=disk2", None),
                            ("update/install", b""), ("update/reboot", b""),
                            ("mqtt", b"enabled=0&port=1883&clearPassword=1")):
