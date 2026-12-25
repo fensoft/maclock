@@ -9,11 +9,12 @@ struct ProjectAsset
     const char *digest;
 };
 
-enum class AssetAction : unsigned char { Keep, Add, Replace, Conflict, Held };
+enum class AssetAction : unsigned char { Keep, Add, Replace, Conflict, Held, Repair };
 
 inline bool writesAsset(AssetAction action)
 {
-    return action == AssetAction::Add || action == AssetAction::Replace;
+    return action == AssetAction::Add || action == AssetAction::Replace ||
+           action == AssetAction::Repair;
 }
 
 inline const char *projectDirectoryEnd(const char *path)
@@ -64,9 +65,15 @@ size_t preserveEditedProjects(Entries &entries)
         if (edited)
         {
             ++conflicts;
+            // An unchanged or newly repaired layout must not regain stock
+            // ownership while an edited sibling is absent from the receipt.
             for (auto it = first; it != last; ++it)
-                if (it->action == AssetAction::Replace)
+            {
+                if (it->action == AssetAction::Replace || it->action == AssetAction::Keep)
                     it->action = AssetAction::Held;
+                else if (it->action == AssetAction::Add)
+                    it->action = AssetAction::Repair;
+            }
         }
         first = last;
     }

@@ -282,8 +282,9 @@ Without an established baseline, matching files can be adopted and missing
 files added, but differing files cannot be overwritten. After successful activation the next
 preflight uses the installed inventory instead. The versioned list is staged
 in `/.ota/owners`, read back and checked against its SHA-256 digest. It lists
-only installed files and byte-identical matches, never withheld replacements
-or conflicts. Its size counts against staging space. Only a committed batch
+only installed files and byte-identical matches. Conflicting projects are
+omitted in full, even if some siblings were unchanged or repaired. Otherwise
+a later release could replace the layout after dropping an edited image. Its size counts against staging space. Only a committed batch
 can rename it to `/.maclock-stock-v1` and record `stockHash` in NVS. A reset
 between rename and NVS publication resumes the commit. An unrecognized file
 at the reserved destination blocks installation without overwriting it.

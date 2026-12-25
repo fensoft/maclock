@@ -8,6 +8,27 @@
 int main()
 {
     const char *sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    // A refresh of the same version must not claim the unchanged layout
+    // of an edited project. A later upgrade could omit the edited image.
+    for (auto layout : {AssetAction::Keep, AssetAction::Add, AssetAction::Replace})
+    {
+        struct Entry { const char *path; AssetAction action; };
+        std::vector<Entry> refresh = {
+            {"/clockface/mac/clockface.json", layout},
+            {"/clockface/mac/image.png", AssetAction::Conflict},
+            {"/clockface/mac2/clockface.json", AssetAction::Keep},
+        };
+        assert(preserveEditedProjects(refresh) == 1);
+        assert(writesAsset(refresh.front().action) == (layout == AssetAction::Add));
+        StockInventory receipt;
+        for (const auto &entry : refresh) receipt.append(entry.path, sha, entry.action);
+        assert(receipt.parse([](const char *) { return true; }));
+        assert(assetAction(refresh.front().path, sha, "new-layout", receipt.entries)
+               == AssetAction::Conflict);
+        assert(assetAction(refresh.back().path, sha, "new-layout", receipt.entries)
+               == AssetAction::Replace);
+    }
+
     StockInventory inventory;
     inventory.append("/clockface/a/clockface.json", sha, AssetAction::Keep);
     inventory.append("/clockface/b/image.png", sha, AssetAction::Conflict);

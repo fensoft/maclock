@@ -19,9 +19,10 @@ struct StockInventory
 
     void append(const char *path, const char *digest, AssetAction action)
     {
-        // A held sibling is still the old version: never claim it matches
-        // the incoming digest. Only verified matches and installs qualify.
-        if (action != AssetAction::Keep && !writesAsset(action)) return;
+        // Conflicted projects are omitted as a unit, including exact matches
+        // and repairs. A later release may no longer list the edited file.
+        if (action != AssetAction::Keep && action != AssetAction::Add &&
+            action != AssetAction::Replace) return;
         bytes.insert(bytes.end(), digest, digest + 64);
         bytes.push_back(' ');
         bytes.insert(bytes.end(), path, path + strlen(path));
