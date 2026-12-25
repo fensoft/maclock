@@ -731,7 +731,7 @@ void MaclockApp::setMqttBacklight(uint8_t level)
     input_service.setEncoderPosition(level);
     g_last_saved_encoder = level;
     last_encoder_save_ms_ = millis();
-    analogWrite(TFT_BL_VAR, brightness_to_pwm(level));
+    setBacklight(brightness_to_pwm(level));
 }
 
 void MaclockApp::stopMqttSound()

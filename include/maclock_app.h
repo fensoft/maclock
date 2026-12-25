@@ -38,6 +38,7 @@ public:
 
     void begin();
     void tick();
+    void setBacklight(uint8_t pwm);
 
     void requestState(UiState state) override;
     void adjustRtc(const DateTime &date_time) override;
@@ -191,6 +192,7 @@ private:
 
     unsigned long last_alarm_check_ms_ = 0;
     unsigned long last_encoder_save_ms_ = 0;
+    int last_backlight_pwm_ = -1;
     unsigned long full_brightness_until_ms_ = 0;
     unsigned long last_night_check_ms_ = 0;
     int screensaver_last_encoder_ = INT32_MIN;

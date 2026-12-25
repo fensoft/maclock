@@ -15,3 +15,14 @@ static inline uint8_t brightness_to_pwm(int level)
         level = kBrightnessMax;
     return curve[level];
 }
+
+// Resolve all sources before writing the shared PWM channel. User wake has
+// priority over the sunrise ramp, which overrides the clock-only night mode.
+inline uint8_t display_pwm(int level, bool awake, bool off, bool dimmed,
+                           bool sunrise, uint32_t elapsed_ms)
+{
+    if (awake) return 255;
+    if (sunrise) return elapsed_ms >= 60000 ? 255 : 16 + 239U * elapsed_ms / 60000U;
+    if (off) return 0;
+    return brightness_to_pwm(dimmed && level > 1 ? 1 : level);
+}

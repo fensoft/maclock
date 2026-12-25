@@ -153,6 +153,7 @@ bool MaclockApp::run_emulator()
     mqtt_service.stop(false);
     maclock_hal().emulatorModeChanged(true);
     emulator_result = minivmac();
+    last_backlight_pwm_ = -1; // emulator owns PWM while active
     maclock_hal().emulatorModeChanged(false);
     // Mini vMac restores the clock's I2S format itself.
     audio_service.resumeTask();

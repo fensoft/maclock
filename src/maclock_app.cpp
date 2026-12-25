@@ -995,6 +995,13 @@ static bool calib_axis_bounds(uint16_t near_a, uint16_t near_b,
     return true;
 }
 
+void MaclockApp::setBacklight(uint8_t pwm)
+{
+    if (last_backlight_pwm_ == pwm) return;
+    analogWrite(TFT_BL_VAR, pwm);
+    last_backlight_pwm_ = pwm;
+}
+
 static void apply_boot_brightness(BootBrightness choice, bool save_choice)
 {
     g_boot_brightness = choice;
@@ -1009,7 +1016,7 @@ static void apply_boot_brightness(BootBrightness choice, bool save_choice)
 
     input_service.setEncoderPosition(brightness);
     g_last_saved_encoder = brightness;
-    analogWrite(TFT_BL_VAR, brightness_to_pwm(brightness));
+    active_app->setBacklight(brightness_to_pwm(brightness));
 }
 
 static uint8_t adjusted_hour(uint8_t hour, int delta)

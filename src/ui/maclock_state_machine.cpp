@@ -4,7 +4,7 @@ void MaclockApp::begin()
     active_app = this;
     hal_.begin();
     Serial.begin(115200);
-    analogWrite(TFT_BL_VAR, 0);
+    setBacklight(0);
     settings_store.begin();
     app_settings = settings_store.load();
     hal_.overrideBootEmulator(
@@ -1107,35 +1107,14 @@ void MaclockApp::tick()
     if (!rotary_menu_active_ &&
         enc != input_service.encoderPosition())
         input_service.setEncoderPosition(enc);
-    if (current_state_ == UI_STATE_ALARM_RINGING &&
-        active_alarm_index_ >= 0 &&
-        alarm_service.settings(
-            (size_t)active_alarm_index_).sunrise)
-    {
-        static constexpr uint32_t kSunriseDurationMs = 60000;
-        const uint32_t elapsed = now - state_start_ms_;
-        const uint32_t clamped =
-            elapsed < kSunriseDurationMs
-                ? elapsed
-                : kSunriseDurationMs;
-        const int sunrise_pwm =
-            16 + static_cast<int>(
-                     (239ULL * clamped) /
-                     kSunriseDurationMs);
-        analogWrite(TFT_BL_VAR, sunrise_pwm);
-    }
-    const int32_t wake_remaining = (int32_t)(full_brightness_until_ms_ - now);
-    if (wake_remaining > 0) {
-        analogWrite(TFT_BL_VAR, 255);
-    } else if (current_state_ == UI_STATE_NORMAL &&
-               scheduled_display_state_ == NIGHT_DISPLAY_OFF) {
-        analogWrite(TFT_BL_VAR, 0);
-    } else if (current_state_ == UI_STATE_NORMAL &&
-               scheduled_display_state_ == NIGHT_DISPLAY_DIMMED) {
-        analogWrite(TFT_BL_VAR, brightness_to_pwm(min(enc, 1)));
-    } else {
-        analogWrite(TFT_BL_VAR, brightness_to_pwm(enc));
-    }
+    const bool sunrise = current_state_ == UI_STATE_ALARM_RINGING &&
+        active_alarm_index_ >= 0 && alarm_service.settings(active_alarm_index_).sunrise;
+    const bool normal = current_state_ == UI_STATE_NORMAL;
+    setBacklight(display_pwm(enc,
+        static_cast<int32_t>(full_brightness_until_ms_ - now) > 0,
+        normal && scheduled_display_state_ == NIGHT_DISPLAY_OFF,
+        normal && scheduled_display_state_ == NIGHT_DISPLAY_DIMMED,
+        sunrise, now - state_start_ms_));
 
     if (enc != g_last_saved_encoder && (now - last_encoder_save_ms_) >= 500)
     {
