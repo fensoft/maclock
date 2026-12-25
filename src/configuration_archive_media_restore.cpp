@@ -6,7 +6,7 @@ static void append_sound_warning(
 {
     // Keep an explicit built-in preference when the stock assets are
     // temporarily unavailable. A later asset refresh can restore that file.
-    if (!strcmp(path, fallback) && !LittleFS.exists(path))
+    if (SoundSelector::isStockPath(path) && !LittleFS.exists(path))
     {
         warnings.push_back(String(field) + " is unavailable; kept " + path);
         return;

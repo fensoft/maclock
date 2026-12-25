@@ -151,9 +151,14 @@ bool AlarmService::upcoming(const DateTime &now, UpcomingAlarm &upcoming_alarm, 
     return true;
 }
 
+const char *AlarmService::soundPreference(size_t alarm_index) const
+{
+    return alarm_index < kAlarmCount ? state_->alarm_sound_paths[alarm_index] : "/quack.mp3";
+}
+
 const char *AlarmService::soundPath(size_t alarm_index) const
 {
-    return SoundSelector::resolvePath(alarm_index < kAlarmCount ? state_->alarm_sound_paths[alarm_index] : "/quack.mp3", "/quack.mp3");
+    return SoundSelector::resolvePath(soundPreference(alarm_index), "/quack.mp3");
 }
 
 uint8_t AlarmService::volume(size_t alarm_index) const
@@ -181,7 +186,7 @@ bool AlarmService::configure(size_t alarm_index, const AlarmSettings &settings, 
     if (alarm_index >= kAlarmCount || !alarm_config_is_valid(settings) || !sound_path || !sound_path[0])
         return false;
     updateSchedule(alarm_index, settings);
-    strlcpy(state_->alarm_sound_paths[alarm_index], SoundSelector::resolvePath(sound_path, "/quack.mp3"), SOUND_SELECTOR_PATH_MAX);
+    strlcpy(state_->alarm_sound_paths[alarm_index], SoundSelector::preferencePath(sound_path, "/quack.mp3"), SOUND_SELECTOR_PATH_MAX);
     return alarm_storage_save();
 }
 

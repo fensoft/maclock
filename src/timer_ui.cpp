@@ -451,7 +451,7 @@ bool TimerService::configure(
     g_timer_volume = volume;
     strlcpy(
         g_timer_sound_path,
-        SoundSelector::resolvePath(sound_path, "/quack.mp3"),
+        SoundSelector::preferencePath(sound_path, "/quack.mp3"),
         sizeof(g_timer_sound_path));
     if (g_timer_preferences)
     {
@@ -466,6 +466,11 @@ bool TimerService::configure(
 uint16_t TimerService::selectedMinutes() const
 {
     return g_selected_minutes;
+}
+
+const char *TimerService::soundPreference() const
+{
+    return state_->sound_path;
 }
 
 const char *TimerService::soundPath() const

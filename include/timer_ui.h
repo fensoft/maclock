@@ -26,6 +26,7 @@ public:
     bool configure(
         uint16_t minutes, const char *sound_path, uint8_t volume);
     uint16_t selectedMinutes() const;
+    const char *soundPreference() const;
     const char *soundPath() const;
     uint8_t volume() const;
     uint8_t volumeIndex() const;

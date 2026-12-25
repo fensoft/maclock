@@ -598,10 +598,13 @@ Three storage mechanisms have different lifetimes:
 
 The NVS appearance record includes the selected custom clock face and
 `loading_screen`. Continuous Seconds uses the NVS-safe `cont_seconds` key.
-Configuration ZIP v3 includes settings, `/clockface`, `/loading`, `/screensaver`
-photos, `/downloaded` media, root disk images and the ROM. Imports also accept
-v2. Matching files are replaced; absent files are preserved. The parser stages
-all entries and checks CRCs before publishing a rollback journal under
+Configuration ZIP v3 includes settings (including non-secret MQTT preferences),
+`/clockface`, `/loading`, `/screensaver` photos, `/downloaded` media, root disk
+images and the ROM. Imports also accept v2. Backup and rollback use configured
+sound paths, not temporary playback substitutes for unavailable built-ins.
+Matching selected files are replaced; absent files are preserved. Preview
+checks the stream without writing. Import checks every CRC but stages only
+selected media before publishing a rollback journal under
 `/.maclock-restore`. Old files remain there until the settings and calibration
 writes succeed. Removing the journal commits the restore. A pending journal
 defers direct emulator launch so startup can roll back interrupted work.

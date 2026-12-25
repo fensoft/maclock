@@ -123,24 +123,30 @@ MaclockApp::controlPanelConfiguration()
     configuration.brightness = snapshot.brightness;
     strlcpy(
         configuration.startup_sound,
-        snapshot.startup_sound,
+        ui_.startup_sound_path,
         sizeof(configuration.startup_sound));
     configuration.startup_volume =
         snapshot.startup_volume;
     strlcpy(
         configuration.floppy_sound,
-        snapshot.floppy_sound,
+        ui_.floppy_sound_path,
         sizeof(configuration.floppy_sound));
     configuration.floppy_volume =
         snapshot.floppy_volume;
     strlcpy(
         configuration.chime_sound,
-        snapshot.chime_sound,
+        ui_.chime_sound_path,
         sizeof(configuration.chime_sound));
     memcpy(
         configuration.alarms, snapshot.alarms,
         sizeof(configuration.alarms));
     configuration.timer = snapshot.timer;
+    // Snapshots report playable sounds. Backups and rollback journals
+    // must keep the actual preferences even while stock files are absent.
+    for (size_t i = 0; i < kControlPanelAlarmCount && i < kAlarmCount; ++i)
+        strlcpy(configuration.alarms[i].sound, alarms().soundPreference(i),
+                sizeof(configuration.alarms[i].sound));
+    strlcpy(configuration.timer.sound, timer().soundPreference(), sizeof(configuration.timer.sound));
     configuration.timer.active = false;
     configuration.timer.remaining_seconds = 0;
     configuration.mqtt.present = true;
@@ -456,7 +462,7 @@ bool MaclockApp::applyControlChime(
     settings_.chime = chime;
     strlcpy(
         ui_.chime_sound_path,
-        SoundSelector::resolvePath(
+        SoundSelector::preferencePath(
             sound_path, "/quack.mp3"),
         sizeof(ui_.chime_sound_path));
     if (!this->settingsStore().saveChime(settings_.chime, ui_.chime_sound_path))
@@ -478,12 +484,12 @@ bool MaclockApp::applyControlSystemSounds(
     }
     strlcpy(
         ui_.startup_sound_path,
-        SoundSelector::resolvePath(
+        SoundSelector::preferencePath(
             startup_path, "/startup.mp3"),
         sizeof(ui_.startup_sound_path));
     strlcpy(
         ui_.floppy_sound_path,
-        SoundSelector::resolvePath(
+        SoundSelector::preferencePath(
             floppy_path, "/floppy.mp3"),
         sizeof(ui_.floppy_sound_path));
     ui_.startup_sound_volume = startup_volume;

@@ -210,12 +210,36 @@ class BackupTests(unittest.TestCase):
         post("loading/delete", name="renamed")
         self.assertEqual(json.loads(self.export()["configuration.json"])["settings"]["loadingScreen"], "")
 
+    def test_missing_stock_preferences_survive_asset_refresh(self):
+        config = json.loads(self.archive["configuration.json"])
+        settings = config["settings"]
+        settings["systemSounds"].update(startup="/startup.mp3", floppy="/floppy.mp3")
+        settings["chime"]["sound"] = "/quack.mp3"
+        settings["timer"]["sound"] = "/startup.mp3"
+        for alarm in config["alarms"]:
+            alarm["sound"] = "/quack.mp3"
+        config["mqtt"]["sound"] = "/floppy.mp3"
+        result = self.restore({"configuration.json": json.dumps(config)})
+        self.assertTrue(result["warnings"])
+        self.stop()
+        self.start()
+        self.assertEqual(json.loads(self.archive["configuration.json"]), config)
+        self.stop()
+        for name in ("startup.mp3", "quack.mp3", "floppy.mp3"):
+            (self.data / name).write_bytes(b"synthetic stock")
+        self.start()
+        self.assertEqual(json.loads(self.archive["configuration.json"]), config)
+
     def test_blank_profile_round_trip(self):
         config = json.loads(self.archive["configuration.json"])
         config["settings"].update(customClockFace="mine", loadingScreen="custom",
                                   brightness=3, showSeconds=True)
+        sound = "/downloaded/test.mp3"
+        config["settings"]["chime"]["sound"] = sound
+        config["settings"]["timer"]["sound"] = sound
+        config["settings"]["systemSounds"].update(startup=sound, floppy=sound)
         for i, alarm in enumerate(config["alarms"]):
-            alarm.update(label=f"Réveil {i + 1}", minute=10 + i)
+            alarm.update(label=f"Réveil {i + 1}", minute=10 + i, sound=sound)
         config["mqtt"].update(host="local.invalid", username="clock",
                               sound="/downloaded/test.mp3", doNotDisturb=True)
         self.restore({"configuration.json": json.dumps(config)})

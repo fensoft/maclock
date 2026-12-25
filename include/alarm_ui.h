@@ -42,6 +42,7 @@ public:
     bool upcoming(
         const DateTime &now, UpcomingAlarm &upcoming_alarm,
         uint32_t tick = millis()) const;
+    const char *soundPreference(size_t alarm_index) const;
     const char *soundPath(size_t alarm_index) const;
     uint8_t volume(size_t alarm_index) const;
     uint8_t ringingVolume(

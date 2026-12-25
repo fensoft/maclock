@@ -441,6 +441,17 @@ void SoundSelector::refreshLanguage()
     }
 }
 
+bool SoundSelector::isStockPath(const char *path)
+{
+    return path && (!strcmp(path, "/quack.mp3") || !strcmp(path, "/startup.mp3") ||
+                    !strcmp(path, "/floppy.mp3"));
+}
+
+const char *SoundSelector::preferencePath(const char *path, const char *fallback_path)
+{
+    return isStockPath(path) ? path : resolvePath(path, fallback_path);
+}
+
 const char *SoundSelector::resolvePath(
     const char *path, const char *fallback_path)
 {

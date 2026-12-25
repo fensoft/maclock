@@ -19,6 +19,9 @@ public:
     static void scan();
     static void setPreviewCallback(
         SoundSelectorPreviewCallback callback);
+    // Stock files can be temporarily absent during an asset refresh.
+    static bool isStockPath(const char *path);
+    static const char *preferencePath(const char *path, const char *fallback_path);
     static const char *resolvePath(
         const char *path, const char *fallback_path);
     static const char *displayName(const char *path);
