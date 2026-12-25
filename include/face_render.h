@@ -163,6 +163,35 @@ bool changed(T &previous, T next)
     return true;
 }
 
+class DmaTransfer
+{
+public:
+    template <typename Panel>
+    void start(Panel &panel, int x, int y, unsigned width, unsigned height, uint16_t *pixels)
+    {
+        finish(panel);
+        panel.startWrite();
+        panel.setAddrWindow(x, y + 16, width, height);
+        const bool swap = panel.getSwapBytes();
+        panel.setSwapBytes(true);
+        panel.pushPixelsDMA(pixels, width * height);
+        panel.setSwapBytes(swap);
+        pending_ = true;
+    }
+
+    template <typename Panel>
+    void finish(Panel &panel)
+    {
+        if (!pending_) return;
+        panel.dmaWait();
+        panel.endWrite();
+        pending_ = false;
+    }
+
+private:
+    bool pending_ = false;
+};
+
 // LVGL's PNG decoder needs a cache slot large enough for any accepted
 // upload (1 MiB decoded); below this headroom, leave caching disabled.
 constexpr uint32_t cacheBytes(size_t freePsram)

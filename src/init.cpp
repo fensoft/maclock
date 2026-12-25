@@ -141,6 +141,20 @@ void DisplayService::flush(
         self->display_cleared_ = true;
     }
 
+#ifdef MACLOCK_DISPLAY_DMA
+    if (self->second_buffer_)
+    {
+        self->transfer_.start(self->tft_, area->x1, area->y1, width, height,
+            reinterpret_cast<uint16_t *>(pixels));
+        // LVGL can draw into the other strip until its flush wait callback.
+        // Drain the final strip here: the next loop may hand SPI to Mini vMac.
+        if (!lv_display_flush_is_last(display)) return;
+        self->transfer_.finish(self->tft_);
+        runtime_metrics::visible();
+        lv_display_flush_ready(display);
+        return;
+    }
+#endif
     self->tft_.setAddrWindow(
         area->x1, area->y1 + 16, width, height);
     self->tft_.pushColors(
@@ -176,6 +190,27 @@ void DisplayService::beginLvgl()
         lv_image_cache_resize(cache_size, false);
     }
 
+#ifdef MACLOCK_DISPLAY_DMA
+    // Opt-in prototype: two 16-row internal strips, below TFT_eSPI's
+    // blocking split threshold. Keep the original PSRAM path on failure.
+    constexpr size_t strip_bytes = 304U * 16U * sizeof(uint16_t);
+    if (!display_buffer_)
+    {
+        const auto caps = MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+        auto *first = static_cast<uint8_t *>(heap_caps_malloc(strip_bytes, caps));
+        auto *second = static_cast<uint8_t *>(heap_caps_malloc(strip_bytes, caps));
+        if (first && second && tft_.initDMA())
+        {
+            display_buffer_ = first;
+            second_buffer_ = second;
+        }
+        else
+        {
+            heap_caps_free(first);
+            heap_caps_free(second);
+        }
+    }
+#endif
     if (!display_buffer_)
     {
         display_buffer_ = static_cast<uint8_t *>(
@@ -195,6 +230,18 @@ void DisplayService::beginLvgl()
     lv_display_set_user_data(display_, this);
     lv_display_set_flush_cb(display_, flush);
     lv_display_set_antialiasing(display_, false);
+#ifdef MACLOCK_DISPLAY_DMA
+    if (second_buffer_)
+    {
+        lv_display_set_flush_wait_cb(display_, [](lv_display_t *display) {
+            auto *self = static_cast<DisplayService *>(lv_display_get_user_data(display));
+            self->transfer_.finish(self->tft_);
+        });
+        lv_display_set_buffers(display_, display_buffer_, second_buffer_,
+            strip_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+        return;
+    }
+#endif
     lv_display_set_buffers(
         display_,
         display_buffer_,

@@ -45,4 +45,22 @@ int main()
     assert(face_render::cacheBytes(0) == 0);
     assert(face_render::cacheBytes(2u << 20) == 0);
     assert(face_render::cacheBytes(8u << 20) == (1u << 20));
+    struct Panel {
+        int starts = 0, waits = 0, ends = 0;
+        bool swap = false;
+        void startWrite() { ++starts; }
+        void setAddrWindow(int x, int y, int w, int h) { assert(x == 2 && y == 19 && w == 4 && h == 5); }
+        bool getSwapBytes() { return swap; }
+        void setSwapBytes(bool value) { swap = value; }
+        void pushPixelsDMA(uint16_t *, unsigned n) { assert(swap && n == 20); }
+        void dmaWait() { ++waits; }
+        void endWrite() { ++ends; }
+    } panel;
+    face_render::DmaTransfer transfer;
+    uint16_t pixels[20]{};
+    transfer.start(panel, 2, 3, 4, 5, pixels);
+    assert(!panel.swap && panel.waits == 0);
+    transfer.finish(panel);
+    transfer.finish(panel);
+    assert(panel.starts == 1 && panel.waits == 1 && panel.ends == 1);
 }

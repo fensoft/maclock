@@ -8,6 +8,10 @@
 
 #include "AudioOutputI2S.h"
 #include "es8311.h"
+#if defined(MACLOCK_LVGL_DMA) && MACLOCK_LVGL_DMA && !defined(MACLOCK_LOCAL)
+#include "face_render.h"
+#define MACLOCK_DISPLAY_DMA 1
+#endif
 
 class DisplayService
 {
@@ -47,6 +51,10 @@ private:
     es8311_handle_t codec_ = nullptr;
     AudioOutputI2S *audio_output_ = nullptr;
     bool display_cleared_ = false;
+#ifdef MACLOCK_DISPLAY_DMA
+    face_render::DmaTransfer transfer_;
+    uint8_t *second_buffer_ = nullptr;
+#endif
 };
 
 class EmulatorHardwareBridge
