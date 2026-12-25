@@ -1,0 +1,16 @@
+#include <cassert>
+#include "face_render.h"
+
+int main()
+{
+    int probes = 0;
+    auto exists = [&](const char *name) {
+        ++probes;
+        return !strcmp(name, "/new.png");
+    };
+    assert(!face_render::changedImage("S:/old.png", "S:/old.png", exists));
+    assert(probes == 0);
+    assert(!face_render::changedImage("S:/old.png", "S:/missing.png", exists));
+    assert(face_render::changedImage("S:/old.png", "S:/new.png", exists));
+    assert(probes == 2);
+}

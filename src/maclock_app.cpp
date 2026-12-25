@@ -1,3 +1,4 @@
+#include "face_render.h"
 #include "runtime_metrics.h"
 #define MACLOCK_COMBINED_SOURCE
 

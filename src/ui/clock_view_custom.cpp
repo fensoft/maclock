@@ -1231,12 +1231,11 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
             continue;
         const String asset_path = String("/clockface/") +
             custom_loaded_name + "/" + asset;
-        if (!LittleFS.exists(asset_path.c_str()))
-            continue;
         char path[128];
         snprintf(path, sizeof(path), "S:%s", asset_path.c_str());
         char *stored_path = custom_image_paths[image.path_index];
-        if (strcmp(stored_path, path))
+        if (face_render::changedImage(stored_path, path,
+                [](const char *name) { return LittleFS.exists(name); }))
         {
             strlcpy(stored_path, path,
                 sizeof(custom_image_paths[image.path_index]));
