@@ -303,6 +303,9 @@ int HTTPClient::GET()
         return -1;
     std::string response;
     curl_easy_setopt(curl, CURLOPT_URL, url_.c_str());
+    // The local HAL fixture must stay on loopback even with a system proxy.
+    if (url_.startsWith("http://127.0.0.1:") || url_.startsWith("https://127.0.0.1:"))
+        curl_easy_setopt(curl, CURLOPT_NOPROXY, "127.0.0.1");
     curl_easy_setopt(
         curl, CURLOPT_CONNECTTIMEOUT_MS,
         static_cast<long>(connect_timeout_ms_));

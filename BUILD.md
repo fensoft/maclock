@@ -312,7 +312,9 @@ Run `python3 -B -m unittest discover -s tests -k rotary_seconds -v` to
 exercise the panel → restart → encoder → restart → panel path for both
 Continuous Seconds values. It starts the simulator without the FT6336 and
 drives GPIO 2 and encoder counts, not direct LVGL events. The rotary self-test
-changes preferences; keep its state and data directories disposable.
+changes preferences and only reopens a test profile marked by its Python
+harness. The sessions and alerts fixtures require a new state directory.
+Use the test commands above instead of pointing any fixture at a real profile.
 
 For **disposable profiles only**, setting `MACLOCK_TEST_FREE_BYTES=512` at
 simulator startup caps logical file growth to 512 bytes above the initial

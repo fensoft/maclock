@@ -10,6 +10,7 @@
 #include <csignal>
 #include <cstring>
 #include <iostream>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -237,14 +238,24 @@ int main(int argc, char **argv)
     }
     if (self_test == SelfTestMode::Rotary)
     {
+        // This fixture alone must reopen a populated profile. Its harness
+        // marks a disposable folder before handing it to the simulator.
+        std::error_code error;
         if (options.state_directory.empty() || options.data_directory.empty() ||
-            !options.touch_disconnected) return 2;
+            !options.touch_disconnected || options.reset_state ||
+            !std::filesystem::is_regular_file(maclock_host_path(options.state_directory) /
+                                              ".rotary-fixture", error))
+            return 2;
         options.startup = LocalStartupMode::Config;
     }
     if (self_test == SelfTestMode::Alerts || self_test == SelfTestMode::Sessions)
     {
         options.probe_sessions = self_test == SelfTestMode::Sessions;
-        if (options.state_directory.empty() || options.data_directory.empty()) return 2;
+        // Claim a fresh directory before HAL initialization can write preferences.
+        std::error_code error;
+        if (options.state_directory.empty() || options.data_directory.empty() ||
+            options.reset_state || !std::filesystem::create_directory(
+                maclock_host_path(options.state_directory), error)) return 2;
         options.startup = LocalStartupMode::Clock;
         options.probe_pcm = true;
     }

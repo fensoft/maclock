@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import hashlib
 import sys
+import subprocess
 import tempfile
 import unittest
 from urllib.parse import unquote, urlsplit
@@ -67,6 +68,26 @@ class Visual(unittest.TestCase):
                 frames = {self.read_frame(directory / f"{language}-{page}.ppm")
                           for language in LANGUAGES.values()}
                 self.assertGreater(len(frames), 1, f"untranslated page {page}")
+
+    def test_fault_fixtures_refuse_existing_profiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / "data"
+            data.mkdir()
+            (data / "vMac.ROM").write_bytes(b"fixture")
+            (data / "disk1.dsk").write_bytes(b"fixture")
+            for mode in ("sessions", "alerts", "rotary"):
+                with self.subTest(mode=mode):
+                    state = root / mode
+                    state.mkdir()
+                    marker = state / "keep"
+                    marker.write_bytes(b"untouched")
+                    result = subprocess.run([SIMULATOR, "--self-test", mode, "--touch-disconnected",
+                                             "--data-dir", data, "--state-dir", state],
+                                            timeout=20, capture_output=True)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertEqual(list(state.iterdir()), [marker])
+                    self.assertEqual(marker.read_bytes(), b"untouched")
 
     def test_emulator_repeated_short_rom_exit(self):
         with tempfile.TemporaryDirectory() as tmp:

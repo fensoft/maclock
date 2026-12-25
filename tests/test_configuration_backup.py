@@ -740,6 +740,7 @@ class BackupTests(unittest.TestCase):
         self.assertFalse(list(self.live.glob(".maclock-upload-*")))
 
     def test_rotary_seconds_round_trip_without_touchscreen(self):
+        (self.live.parent / '.rotary-fixture').touch()
         for enabled in (1, 0):
             api = self.base.split("configuration/")[0]
             values = dict(language=0, brightness=12, hourFormat=0, showSeconds=1,
