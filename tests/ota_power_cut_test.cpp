@@ -73,19 +73,28 @@ struct File {
 };
 }
 struct Volume {
+    std::string blocked;
+    bool reject(const char *path) {
+        if (blocked != path) return false;
+        blocked.clear();
+        return true;
+    }
     bool exists(const char *key) { return bool(fs::File{key}); }
     fs::File open(const char *key) { return {key}; }
     bool rename(const char *from, const char *to) {
-        if (!files.count(from)) return false;
+        if (reject(from) || !files.count(from)) return false;
         files[to] = files.at(from);
         files.erase(from); durable(); return true;
     }
     bool remove(const char *key) {
-        if (!files.erase(key)) return false;
+        if (reject(key) || !files.erase(key)) return false;
         durable(); return true;
     }
     bool mkdir(const char *) { directory = true; durable(); return true; }
-    bool rmdir(const char *) { directory = false; durable(); return true; }
+    bool rmdir(const char *path) {
+        if (reject(path)) return false;
+        directory = false; durable(); return true;
+    }
 } LittleFS;
 bool valid_asset_path(const char *p) {
     return !strcmp(p,"/base") || !strcmp(p,"/added") || !strcmp(p,"/retired") ||
@@ -254,8 +263,76 @@ static void mixed_volume(bool refresh)
     assert(files == expected);
 }
 
+// Keep one Preferences namespace and one volume across both upgrades.
+// Fail a cleanup operation once, rather than resetting after a successful write.
+static void upgrade_chain(bool rollback, const char *blocked)
+{
+    operations = interrupt_at = 0;
+    directory = false;
+    running = "1";
+    Preferences prefs;
+    prefs.values = {{"assetVer", "1"}, {"stockHash", "inventory1"}};
+    files = {{"/base", "v1"}, {kStockFile, "inventory1"}, {"/personal", "keep"},
+             {"/disk1.dsk", "synthetic"}, {"/edited", "custom"}};
+
+    auto stage = [&](const char *target, const char *contents, const char *inventory) {
+        String error;
+        assert(begin_batch(prefs, false, target, "manifest", error));
+        assert(prefs.values.at("otaSource") == running);
+        AssetRecord entry = {"/base", {}, 1};
+        strcpy(entry.digest, contents);
+        files[kBatchIndex] = std::string(reinterpret_cast<const char *>(&entry), sizeof(entry));
+        prefs.bytes = sizeof(entry);
+        files["/.ota/n0"] = contents;
+        files[kStagedStock] = inventory;
+        prefs.putString("otaOwners", inventory);
+        assert(set_phase(prefs, AssetPhase::Staged));
+        assert(set_phase(prefs, AssetPhase::PendingBoot));
+        running = target;
+        assert(recover_batch(prefs, true));
+        assert(files.at("/base") == contents);
+    };
+    stage("2", "v2", "inventory2");
+    assert(commit_batch(prefs));
+    assert(recover_batch(prefs, false));
+    assert(!directory && prefs.values.at("assetVer") == "2");
+    const auto previous = files;
+    stage("3", "v3", "inventory3");
+    assert(files.at("/.ota/o0") == "v2");
+    assert(files.at(kStockFile) == "inventory2");
+    LittleFS.blocked = blocked;
+    if (rollback)
+    {
+        running = "2";
+        assert(!recover_batch(prefs, false));
+    }
+    else assert(!commit_batch(prefs));
+    assert(LittleFS.blocked.empty());
+    assert(prefs.getUChar("otaPhase", 0) != 0);
+    String error;
+    assert(!begin_batch(prefs, false, "4", "manifest", error));
+    assert(recover_batch(prefs, false));
+    assert(recover_batch(prefs, false));
+    auto expected = previous;
+    if (!rollback)
+    {
+        expected["/base"] = "v3";
+        expected[kStockFile] = "inventory3";
+    }
+    assert(!directory && files == expected);
+    assert(prefs.values.at("assetVer") == running);
+    assert(prefs.values.at("stockHash") == files.at(kStockFile));
+    assert(prefs.getUChar("otaPhase", 1) == 0);
+}
+
 int main()
 {
+    for (auto path : {kBatchIndex, "/.ota", "/.ota/o0", kStagedStock})
+    {
+        upgrade_chain(false, path);
+        upgrade_chain(true, path);
+    }
+    std::cout << "8 chained upgrade failure and retry cases passed\n";
     mixed_volume(false);
     mixed_volume(true);
     unsigned total = 0;

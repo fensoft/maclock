@@ -303,6 +303,12 @@ variable for normal operation. This models payload size, not flash blocks,
 wear or LittleFS metadata. Run the disk preservation and retry test with
 `python3 -B -m unittest discover -s tests -k virtual_flash -v`.
 
+The CTest target `maclock-power-cut` runs both the reset sweep and eight
+two-upgrade sequences (1 → 2 → 3). The second update either commits or
+returns to version 2. A simulated filesystem operation fails once in each
+case; retries must converge without overwriting user files. The simulator
+models the bootloader decision, not an actual change of firmware slots.
+
 For the longer restore-interruption matrix, keep the same simulator variable
 and run `python3 -B tests/restore_power_cuts.py --jobs 4`. Use `--trace-only`
 for a reference pass without interruptions. The script starts only disposable
