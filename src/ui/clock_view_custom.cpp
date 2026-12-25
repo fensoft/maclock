@@ -1233,7 +1233,7 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
             custom_loaded_name + "/" + asset;
         if (!LittleFS.exists(asset_path.c_str()))
             continue;
-        char path[96];
+        char path[128];
         snprintf(path, sizeof(path), "S:%s", asset_path.c_str());
         char *stored_path = custom_image_paths[image.path_index];
         if (strcmp(stored_path, path))

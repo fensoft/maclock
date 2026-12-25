@@ -202,6 +202,10 @@ int main(int argc, char **argv)
     short_write = false;
     save_loading_project();
     assert(succeeded && files.at(project) == json.c_str() && files.size() == 2);
+    const auto committed = files.at(project);
+    json = R"({"format":"maclock-loading-screen","version":1,"width":304,"height":224,"objects":[{"type":"image","x":0,"y":0,"width":1,"height":1,"template":"missing.png"}]})";
+    save_loading_project();
+    assert(!succeeded && files.at(project) == committed);
     // One grey 8x8 MCU: a unit quantizer, one zero DC and one end-of-block code.
     std::string jpeg("\xff\xd8\xff\xdb\0\x43\0", 7);
     jpeg.append(64, '\1');

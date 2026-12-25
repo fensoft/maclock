@@ -495,13 +495,13 @@ export async function listClockFaceAssets(name) {
   return realFetch(`/api/clockface/assets?name=${encodeURIComponent(name)}`);
 }
 
-export async function saveClockFace(name, json) {
+export async function saveClockFace(name, json, create = false) {
   if (import.meta.env.DEV) {
     demoClockFaceProjects.set(name, clone(JSON.parse(json)));
     if (!demoClockFaces.includes(name)) demoClockFaces.push(name);
     return { ok: true, message: "Clock face saved" };
   }
-  return postForm("/api/clockface/project", { name, json });
+  return postForm("/api/clockface/project", { name, json, create: Number(create) });
 }
 
 export async function selectClockFace(name, clear = false) {
@@ -509,11 +509,11 @@ export async function selectClockFace(name, clear = false) {
   return postForm("/api/clockface/select", clear ? { clear: 1 } : { name });
 }
 
-export async function uploadClockFaceAsset(face, name, blob) {
+export async function uploadClockFaceAsset(face, name, blob, mode = "") {
   if (import.meta.env.DEV) return { ok: true, message: "Clock-face asset saved" };
   const body = new FormData();
   body.append("file", blob, name);
-  const response = await fetch(`/api/clockface/asset/upload?name=${encodeURIComponent(face)}`, { method: "POST", body });
+  const response = await fetch(`/api/clockface/asset/upload?name=${encodeURIComponent(face)}&create=${Number(mode === "create")}&fresh=${Number(mode === "fresh")}`, { method: "POST", body });
   return parseResponse(response);
 }
 
@@ -545,20 +545,20 @@ export async function listLoadingScreenAssets(name) {
   return realFetch(`/api/loading/assets?name=${encodeURIComponent(name)}`);
 }
 
-export async function saveLoadingScreen(name, json) {
+export async function saveLoadingScreen(name, json, create = false) {
   if (import.meta.env.DEV) {
     demoLoadingProjects.set(name, clone(JSON.parse(json)));
     if (!demoLoadingScreens.includes(name)) demoLoadingScreens.push(name);
     return { ok: true, message: "Loading screen saved" };
   }
-  return postForm("/api/loading/project", { name, json });
+  return postForm("/api/loading/project", { name, json, create: Number(create) });
 }
 
-export async function uploadLoadingScreenAsset(screen, name, blob) {
+export async function uploadLoadingScreenAsset(screen, name, blob, mode = "") {
   if (import.meta.env.DEV) return { ok: true, message: "Loading-screen asset saved" };
   const body = new FormData();
   body.append("file", blob, name);
-  const response = await fetch(`/api/loading/asset/upload?name=${encodeURIComponent(screen)}`, { method: "POST", body });
+  const response = await fetch(`/api/loading/asset/upload?name=${encodeURIComponent(screen)}&create=${Number(mode === "create")}&fresh=${Number(mode === "fresh")}`, { method: "POST", body });
   return parseResponse(response);
 }
 

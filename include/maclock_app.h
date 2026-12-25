@@ -78,6 +78,8 @@ public:
         const char *city, const char *country) override;
     bool previewControlSound(
         const char *sound_path, uint8_t volume) override;
+    void clockProjectCommitted(const char *name) override;
+    bool moveLoadingSelection(const char *from, const char *to) override;
     bool previewControlLoadingScreen(const char *screen) override;
     void beginControlPanelNetworkTransfer() override;
     void endControlPanelNetworkTransfer() override;

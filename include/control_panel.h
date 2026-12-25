@@ -134,6 +134,8 @@ public:
         const char *city, const char *country) = 0;
     virtual bool previewControlSound(
         const char *sound_path, uint8_t volume) = 0;
+    virtual void clockProjectCommitted(const char *name) = 0;
+    virtual bool moveLoadingSelection(const char *from, const char *to) = 0;
     virtual bool previewControlLoadingScreen(const char *screen) = 0;
     virtual void beginControlPanelNetworkTransfer() = 0;
     virtual void endControlPanelNetworkTransfer() = 0;

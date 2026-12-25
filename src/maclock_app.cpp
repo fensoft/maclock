@@ -488,7 +488,7 @@ public:
     lv_obj_t *custom_face;
     lv_obj_t *custom_error;
     char custom_loaded_name[AppSettings::kCustomClockFaceNameMax];
-    char custom_image_paths[64][96];
+    char custom_image_paths[64][128];
     lv_point_precise_t custom_line_points[64][2];
     CustomFaceWidget custom_widgets[8];
     size_t custom_widget_count = 0;

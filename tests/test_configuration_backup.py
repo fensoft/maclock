@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import zipfile
 
@@ -101,6 +102,42 @@ class BackupTests(unittest.TestCase):
         for name in ["clockface/mine/clockface.json", "loading/custom/loading.json"]:
             self.restore({**self.archive, name: b"{}"}, 400)
             self.assertEqual(self.export(), self.archive)
+
+    def test_project_revision_and_selection_survive_restart(self):
+        def post(path, status=200, **fields):
+            url = self.base.split("configuration/")[0] + path
+            try:
+                response = urlopen(url, urlencode(fields).encode(), timeout=5)
+            except HTTPError as exc:
+                response = exc
+            with response:
+                self.assertEqual(response.status, status, response.read())
+
+        previous = self.archive["loading/custom/loading.json"]
+        revision = json.loads(previous)
+        revision["objects"] = [dict(id="icon", type="image", template="rev_a.png",
+                                    x=0, y=0, width=8, height=8)]
+        (self.live / "loading/custom/rev_unpublished.png").write_bytes(b"partial revision")
+        post("loading/project", 409, name="custom", json=json.dumps(revision))
+        self.assertEqual(self.export()["loading/custom/loading.json"], previous)
+        self.stop()
+        self.start()
+        self.assertEqual(self.archive["loading/custom/loading.json"], previous)
+        shutil.copyfile(self.data / "loading/macintosh/boot.png", self.live / "loading/custom/rev_a.png")
+        post("loading/project", name="custom", json=json.dumps(revision))
+        config = json.loads(self.archive["configuration.json"])
+        config["settings"]["loadingScreen"] = "custom"
+        self.restore({"configuration.json": json.dumps(config)})
+        # Applying Wi-Fi settings reconnects the station; verify persisted selection.
+        self.stop()
+        self.start()
+        post("loading/rename", name="custom", to="renamed")
+        self.stop()
+        self.start()
+        self.assertEqual(json.loads(self.archive["loading/renamed/loading.json"]), revision)
+        self.assertEqual(json.loads(self.archive["configuration.json"])["settings"]["loadingScreen"], "renamed")
+        post("loading/delete", name="renamed")
+        self.assertEqual(json.loads(self.export()["configuration.json"])["settings"]["loadingScreen"], "")
 
     def test_round_trip(self):
         for name in ["clockface/mine/image.png", "screensaver/photo.jpg",

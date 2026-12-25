@@ -1,4 +1,4 @@
-#include "project_file.h"
+#include "project_references.h"
 #include "control_panel_internal.h"
 
 namespace
@@ -136,7 +136,7 @@ void save_loading_project()
     WebServer &server = active_control_panel->state().server;
     String name;
     const String json = server.arg("json");
-    if (!requested_loading_name(name) || !json.length() || json.length() > ProjectContract::MaxBytes)
+    if (!requested_loading_name(name) || name.length() >= AppSettings::kLoadingScreenNameMax || !json.length() || json.length() > ProjectContract::MaxBytes)
     {
         send_result(false, "Invalid loading screen project", 400);
         return;
@@ -149,6 +149,13 @@ void save_loading_project()
     }
     LittleFS.mkdir("/loading");
     LittleFS.mkdir((String("/loading/") + name).c_str());
+    const String directory = String("/loading/") + name;
+    if ((server.arg("create") == "1" && LittleFS.exists((directory + "/loading.json").c_str())) ||
+        !ProjectContract::ready(document, directory))
+    {
+        send_result(false, "Project exists or a referenced asset is missing", 409);
+        return;
+    }
     if (!ControlPanelUpload::saveJson(
             String("/loading/") + name + "/loading.json", json))
     {
@@ -171,7 +178,11 @@ void receive_loading_asset_upload()
         {
             LittleFS.mkdir("/loading");
             LittleFS.mkdir((String("/loading/") + project).c_str());
-            target = String("/loading/") + project + "/" + name;
+            const String directory = String("/loading/") + project;
+            target = directory + "/" + name;
+            if ((state.server.arg("create") == "1" && LittleFS.exists((directory + "/loading.json").c_str())) ||
+                (state.server.arg("fresh") == "1" && LittleFS.exists(target.c_str())))
+                target.clear();
         }
         state.loading_upload.begin(target, ControlPanelUpload::Type::Png);
     }
@@ -212,8 +223,11 @@ void remove_loading_tree(const String &path)
     for (File file = directory.openNextFile(); file;
          file = directory.openNextFile())
     {
-        const String child = file.name();
-        if (file.isDirectory()) remove_loading_tree(child);
+        const String entry = file.name();
+        const String child = path + "/" + entry.substring(entry.lastIndexOf("/") + 1);
+        const bool subdir = file.isDirectory();
+        file.close();
+        if (subdir) remove_loading_tree(child);
         else LittleFS.remove(child.c_str());
     }
     directory.close();
@@ -229,7 +243,23 @@ void delete_loading_project()
         send_result(false, "Loading screen not found", 404);
         return;
     }
-    remove_loading_tree(String("/loading/") + name);
+    // Hide the entire directory before cleanup. Empty selection tells the
+    // loader to choose the first remaining valid project, then legacy boot.
+    const String source = String("/loading/") + name;
+    const String retired = String("/.retired-loading-") + name;
+    auto *events = active_control_panel->state().events;
+    if (!events || LittleFS.exists(retired.c_str()) || !LittleFS.rename(source.c_str(), retired.c_str()))
+    {
+        send_result(false, "Could not retire loading screen", 409);
+        return;
+    }
+    if (!events->moveLoadingSelection(name.c_str(), ""))
+    {
+        const bool restored = LittleFS.rename(retired.c_str(), source.c_str());
+        send_result(false, restored ? "Selection unchanged" : "Could not restore loading screen", 500);
+        return;
+    }
+    remove_loading_tree(retired);
     send_result(true, "Loading screen deleted");
 }
 
@@ -250,6 +280,13 @@ void rename_loading_project()
         !LittleFS.rename(source.c_str(), destination.c_str()))
     {
         send_result(false, "Loading screen could not be renamed", 409);
+        return;
+    }
+    auto *events = active_control_panel->state().events;
+    if (!events || !events->moveLoadingSelection(from.c_str(), to.c_str()))
+    {
+        const bool restored = LittleFS.rename(destination.c_str(), source.c_str());
+        send_result(false, restored ? "Selection unchanged" : "Could not restore loading screen", 500);
         return;
     }
     send_result(true, "Loading screen renamed");

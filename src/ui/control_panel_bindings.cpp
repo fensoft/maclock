@@ -510,6 +510,24 @@ bool MaclockApp::previewControlSound(
     return true;
 }
 
+void MaclockApp::clockProjectCommitted(const char *name)
+{
+    if (strcmp(clock_view.custom_loaded_name, name)) return;
+    clock_view.custom_loaded_name[0] = '\0';
+    clock_view.custom_loaded = false;
+    if (current_state_ == UiState::Normal && !clock_view.screensaver_active)
+        clock_view.showCustomFace(make_clock_snapshot(millis()));
+}
+
+bool MaclockApp::moveLoadingSelection(const char *from, const char *to)
+{
+    if (strcmp(app_settings.loading_screen, from)) return true;
+    if (strlen(to) >= sizeof(app_settings.loading_screen) || !settings_store.saveLoadingScreen(to))
+        return false;
+    strlcpy(app_settings.loading_screen, to, sizeof(app_settings.loading_screen));
+    return true;
+}
+
 bool MaclockApp::previewControlLoadingScreen(const char *screen)
 {
     if (current_state_ != UiState::Normal || !screen || !screen[0])

@@ -1,4 +1,5 @@
 <script setup>
+import { publishRevision } from "./projectRevision";
 import { projectError } from "./projectContract";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { clockFaceAssetUrl, deleteLoadingScreen, fetchClockFaceFonts, fetchClockFaceGlyph, fetchClockFaces, fetchLoadingScreens, fetchState, listClockFaceAssets, listLoadingScreenAssets, loadClockFace, loadLoadingScreen, loadingScreenAssetUrl, previewLoadingScreen, renameLoadingScreen, saveClockFace, saveLoadingScreen, selectClockFace, uploadClockFaceAsset, uploadLoadingScreenAsset } from "../api";
@@ -101,8 +102,8 @@ function makeObject(type) {
 function assetUrl(projectName, asset) { return isLoading.value ? loadingScreenAssetUrl(projectName, asset) : clockFaceAssetUrl(projectName, asset); }
 function listAssets(projectName) { return isLoading.value ? listLoadingScreenAssets(projectName) : listClockFaceAssets(projectName); }
 function loadProject(projectName) { return isLoading.value ? loadLoadingScreen(projectName) : loadClockFace(projectName); }
-function saveProject(projectName, json) { return isLoading.value ? saveLoadingScreen(projectName, json) : saveClockFace(projectName, json); }
-function uploadAsset(projectName, asset, blob) { return isLoading.value ? uploadLoadingScreenAsset(projectName, asset, blob) : uploadClockFaceAsset(projectName, asset, blob); }
+function saveProject(projectName, json, create) { return isLoading.value ? saveLoadingScreen(projectName, json, create) : saveClockFace(projectName, json, create); }
+function uploadAsset(projectName, asset, blob, mode) { return isLoading.value ? uploadLoadingScreenAsset(projectName, asset, blob, mode) : uploadClockFaceAsset(projectName, asset, blob, mode); }
 function addSelectedObject() {
   if (!objectTypes.value.includes(newObjectType.value)) return;
   if (newObjectType.value === "image") upload.value?.click();
@@ -277,7 +278,7 @@ async function addImage(event) {
   if (file.size > freeStorage.value) { status.value = t("faceEditorImageStorageFull"); event.target.value = ""; return; }
   const data = await fileToDataUrl(file); const image = await loadImage(data); const ratio = image.naturalWidth / image.naturalHeight;
   const scale = Math.min(1, 240 / image.naturalWidth, 160 / image.naturalHeight);
-  const item = { id: `image_${project.value.objects.length + 1}`, type: "image", template: file.name.replace(/\.[^.]+$/, "") + ".png", x: 20, y: 20, width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale), keep_ratio: true, visible_if: "" };
+  const item = { id: `image_${project.value.objects.length + 1}`, type: "image", template: safeFaceName(file.name.replace(/\.[^.]+$/, "")).slice(0, 60) + ".png", x: 20, y: 20, width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale), keep_ratio: true, visible_if: "" };
   item.assetName = item.template; item.ratio = ratio; images.set(item.id, image); imageUrls.set(item.id, data); localImageTemplates.set(item.id, item.template); project.value.objects.push(item); selected.value = project.value.objects.length - 1; event.target.value = ""; render();
 }
 function resizeImage(axis) { const item = object.value; if (item?.type === "image" && item.keep_ratio && item.ratio) { if (axis === "height") item.width = Math.round(Number(item.height) * item.ratio); else item.height = Math.round(Number(item.width) / item.ratio); } render(); }
@@ -299,7 +300,31 @@ function zipEntries(entries) { const encoder = new TextEncoder(); const chunks =
 function unzipEntries(buffer) { const data = new Uint8Array(buffer); const view = new DataView(buffer); const decoder = new TextDecoder(); const files = new Map(); let offset = 0; while (offset + 4 <= data.length && view.getUint32(offset, true) === 0x04034B50) { const method = view.getUint16(offset + 8, true); const size = view.getUint32(offset + 18, true); const nameLength = view.getUint16(offset + 26, true); const extraLength = view.getUint16(offset + 28, true); if (method !== 0) throw new Error(t("faceEditorCompressedZipUnsupported")); const start = offset + 30 + nameLength + extraLength; files.set(decoder.decode(data.slice(offset + 30, offset + 30 + nameLength)), data.slice(start, start + size)); offset = start + size; } return files; }
 async function exportJson() { try { await navigator.clipboard.writeText(projectJson()); status.value = t("faceEditorJsonCopied"); } catch { status.value = t("faceEditorClipboardExportUnavailable"); } }
 async function exportArchive() { if (!selectedFace.value) { status.value = t("faceEditorOpenSavedBeforeExport", { project: projectLabel.value }); return; } try { const assets = (await listAssets(selectedFace.value)).assets || []; const entries = [{ name: projectFilename.value, data: new TextEncoder().encode(projectJson()) }]; for (const asset of assets) { const response = await fetch(assetUrl(selectedFace.value, asset)); if (!response.ok) throw new Error(); entries.push({ name: asset, data: new Uint8Array(await response.arrayBuffer()) }); } download(`${selectedFace.value}.zip`, zipEntries(entries)); status.value = t("faceEditorArchiveExported", { count: entries.length }); } catch { status.value = t("faceEditorArchiveExportFailed", { project: projectLabel.value }); } }
-async function importArchive(event) { const file = event.target.files?.[0]; if (!file) return; if (file.size > freeStorage.value) { status.value = t("faceEditorArchiveStorageFull"); event.target.value = ""; return; } try { const entries = unzipEntries(await file.arrayBuffer()); const json = entries.get(projectFilename.value); if (!json) throw new Error(); const parsed = JSON.parse(new TextDecoder().decode(json)); const error = projectError(parsed, isLoading.value); if (error) { status.value = error; return; } const name = window.prompt(t("faceEditorImportAs", { project: projectLabel.value }), safeFaceName(parsed.name)); if (name === null) return; const face = safeFaceName(name); await saveProject(face, JSON.stringify(parsed)); for (const [asset, data] of entries) if (asset !== projectFilename.value && asset.endsWith(".png")) await uploadAsset(face, asset, new Blob([data], { type: "image/png" })); await refreshSavedFaces(); selectedFace.value = face; await openFromMaclock(); status.value = t("faceEditorArchiveImported", { count: entries.size }); } catch { status.value = t("faceEditorArchiveUnsupported", { project: projectLabel.value }); } finally { event.target.value = ""; } }
+async function importArchive(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > freeStorage.value) { status.value = t("faceEditorArchiveStorageFull"); return; }
+    const entries = unzipEntries(await file.arrayBuffer());
+    const parsed = JSON.parse(new TextDecoder().decode(entries.get(projectFilename.value)));
+    const error = projectError(parsed, isLoading.value);
+    if (error) { status.value = error; return; }
+    const name = window.prompt(t("faceEditorImportAs", { project: projectLabel.value }), safeFaceName(parsed.name));
+    if (name === null) return;
+    const face = safeFaceName(name);
+    if (face.length >= (isLoading.value ? 48 : 40) || savedFaces.value.includes(face)) throw new Error();
+    for (const [asset, data] of entries) {
+      if (!/\.png$/i.test(asset)) continue;
+      const result = await uploadAsset(face, asset, new Blob([data], { type: "image/png" }), "create");
+      if (result?.ok !== true) throw new Error();
+    }
+    if ((await saveProject(face, JSON.stringify(parsed), true))?.ok !== true) throw new Error();
+    await refreshSavedFaces();
+    selectedFace.value = face;
+    if (await openFromMaclock()) status.value = t("faceEditorArchiveImported", { count: entries.size });
+  } catch { status.value = t("faceEditorArchiveUnsupported", { project: projectLabel.value }); }
+  finally { event.target.value = ""; }
+}
 async function refreshSavedFaces() { try { const result = isLoading.value ? await fetchLoadingScreens() : await fetchClockFaces(); savedFaces.value = isLoading.value ? result.screens || [] : result.faces || []; savedFaceOptions.value = await Promise.all(savedFaces.value.map(async (id) => { const face = await loadProject(id); return { id, name: face.name || id }; })); if (!savedFaces.value.includes(selectedFace.value) && savedFaces.value.length) selectedFace.value = savedFaces.value[0]; } catch { status.value = t("faceEditorListFailed", { project: projectLabel.value }); } }
 async function openFromMaclock() {
   try {
@@ -338,14 +363,43 @@ async function saveToMaclock(name) {
   const json = projectJson();
   const error = projectError(JSON.parse(json), isLoading.value, json);
   if (error) { status.value = error; return; }
-  const face = safeFaceName(typeof name === "string" ? name : (selectedFace.value || project.value.name));
+  const source = selectedFace.value;
+  const face = typeof name === "string" ? safeFaceName(name) : source || safeFaceName(project.value.name);
+  const create = face !== source;
   try {
-    for (const item of project.value.objects.filter((entry) => entry.type === "image")) {
-      const image = images.get(item.id);
-      if (!image) continue;
-      await uploadAsset(face, item.assetName || item.template || `${item.id}.png`, await imagePng(image));
+    if (face.length >= (isLoading.value ? 48 : 40) || (create && savedFaces.value.includes(face))) throw new Error();
+    const snapshot = JSON.parse(json);
+    const changed = new Map();
+    for (const item of snapshot.objects) {
+      if (item.type === "image" && localImageTemplates.get(item.id) === item.template)
+        changed.set(item.id, await imagePng(images.get(item.id)));
     }
-    localImageTemplates.clear(); await saveProject(face, json); await refreshSavedFaces(); selectedFace.value = face; localStorage.setItem(lastProjectKey.value, face); if (isLoading.value) emit("project-changed"); status.value = t("faceEditorSaved", { path: `/${isLoading.value ? "loading" : "clockface"}/${face}/${projectFilename.value}` }); render();
+    if (create && source) {
+      // Save As must retain unpreviewed weather and module variants too.
+      for (const asset of (await listAssets(source)).assets) {
+        const response = await fetch(assetUrl(source, asset));
+        if (!response.ok || (await uploadAsset(face, asset, await response.blob(), "create"))?.ok !== true)
+          throw new Error();
+      }
+    }
+    const revision = await publishRevision({
+      project: snapshot, loading: isLoading.value, changed,
+      upload: (asset, blob) => uploadAsset(face, asset, blob, "fresh"),
+      commit: data => saveProject(face, data, create),
+    });
+    if (source !== selectedFace.value) return;
+    for (const item of revision.objects) {
+      if (!changed.has(item.id)) continue;
+      const layer = project.value.objects.find(layer => layer.id === item.id);
+      if (!layer || layer.template !== localImageTemplates.get(item.id)) continue;
+      layer.template = layer.assetName = item.template;
+      localImageTemplates.delete(item.id);
+    }
+    selectedFace.value = face;
+    localStorage.setItem(lastProjectKey.value, face);
+    await refreshSavedFaces();
+    if (isLoading.value) emit("project-changed");
+    status.value = t("faceEditorSaved", { path: `/${isLoading.value ? "loading" : "clockface"}/${face}/${projectFilename.value}` }); render();
   } catch { status.value = t("faceEditorSaveFailed", { project: projectLabel.value }); }
 }
 async function saveAsToMaclock() {
@@ -382,7 +436,7 @@ async function duplicateLoadingProject() {
   try {
     const copy = JSON.parse(projectJson());
     if (copy.format !== projectFormat.value || copy.version !== 1 || copy.width !== W || copy.height !== H ||
-        name === source || name.length > 48 || !next.trim()) throw new Error();
+        name === source || name.length >= 48 || !next.trim()) throw new Error();
     copy.name = `${copy.name} Copy`;
     copy.protected = false;
     const error = projectError(copy, true);
@@ -405,7 +459,7 @@ async function duplicateLoadingProject() {
     // A project is visible only once its JSON exists. Publish it last.
     async function copyAsset(asset, blob) {
       if (!blob.size) throw new Error();
-      const result = await uploadLoadingScreenAsset(name, asset, blob);
+      const result = await uploadLoadingScreenAsset(name, asset, blob, "create");
       if (result.ok !== true) throw new Error();
     }
     for (const asset of assets) {
@@ -416,7 +470,7 @@ async function duplicateLoadingProject() {
     }
     for (const [asset, image] of local)
       await copyAsset(asset, await imagePng(image));
-    const saved = await saveLoadingScreen(name, JSON.stringify(copy));
+    const saved = await saveLoadingScreen(name, JSON.stringify(copy), true);
     if (saved.ok !== true) throw new Error();
     project.value = copy;
     selectedFace.value = name;

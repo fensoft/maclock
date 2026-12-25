@@ -714,8 +714,8 @@ static void preview_sound()
 static void preview_loading_screen()
 {
     const String screen = safe_loading_name(g_server.arg("screen"));
-    if (!screen.length() || !LittleFS.exists(
-            (String("/loading/") + screen + "/loading.json").c_str()))
+    if (!screen.length() || !ProjectContract::validFile(
+            String("/loading/") + screen + "/loading.json", true))
     {
         send_result(false, "Loading screen not found", 404);
         return;

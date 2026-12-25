@@ -333,7 +333,7 @@ static void save_clockface_project()
 {
     String name;
     const String json = g_server.arg("json");
-    if (!requested_clockface_name(name) || !json.length() ||
+    if (!requested_clockface_name(name) || name.length() >= AppSettings::kCustomClockFaceNameMax || !json.length() ||
         json.length() > ProjectContract::MaxBytes)
     {
         send_result(false, "Invalid clock face project", 400);
@@ -348,12 +348,20 @@ static void save_clockface_project()
     }
     LittleFS.mkdir("/clockface");
     LittleFS.mkdir((String("/clockface/") + name).c_str());
+    const String directory = String("/clockface/") + name;
+    if ((g_server.arg("create") == "1" && LittleFS.exists((directory + "/clockface.json").c_str())) ||
+        !ProjectContract::ready(document, directory))
+    {
+        send_result(false, "Project exists or a referenced asset is missing", 409);
+        return;
+    }
     if (!ControlPanelUpload::saveJson(
             String("/clockface/") + name + "/clockface.json", json))
     {
         send_result(false, "Could not save clock face", 500);
         return;
     }
+    if (g_events) g_events->clockProjectCommitted(name.c_str());
     send_result(true, "Clock face saved");
 }
 
@@ -398,7 +406,11 @@ static void receive_clockface_asset_upload()
         {
             LittleFS.mkdir("/clockface");
             LittleFS.mkdir((String("/clockface/") + project).c_str());
-            target = String("/clockface/") + project + "/" + name;
+            const String directory = String("/clockface/") + project;
+            target = directory + "/" + name;
+            if ((state.server.arg("create") == "1" && LittleFS.exists((directory + "/clockface.json").c_str())) ||
+                (state.server.arg("fresh") == "1" && LittleFS.exists(target.c_str())))
+                target.clear();
         }
         state.clockface_upload.begin(target, ControlPanelUpload::Type::Png);
     }

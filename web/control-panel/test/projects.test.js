@@ -39,3 +39,32 @@ test("tracked projects and boundary fixtures match the firmware contract", () =>
     assert.deepEqual(result.stdout.trim().split("\n").map(Number), fixtures.map(f => f[2]));
   }
 });
+
+test("failed replacement at either image or manifest leaves the old revision readable after reopen", async () => {
+  const { publishRevision } = await import("../src/face_editor/projectRevision.js");
+  const original = {
+    format: "maclock-clock-face", version: 1, width: 304, height: 224,
+    objects: ["a", "b"].map(id => ({ id, type: "image", x: 0, y: 0, width: 2, height: 2, template: id + ".png" })),
+  };
+  for (const fail of [1, 2, 3, 0]) {
+    const disk = { "a.png": "old a", "b.png": "old b", manifest: JSON.stringify(original) };
+    let operation = 0;
+    async function write(key, value) {
+      if (++operation === fail) return { ok: false };
+      disk[key] = value;
+      return { ok: true };
+    }
+    const save = publishRevision({
+      project: original, loading: false,
+      changed: new Map([["a", "new a"], ["b", "new b"]]),
+      upload: write, commit: json => write("manifest", json),
+    });
+    if (fail) await assert.rejects(save); else await save;
+    assert.equal(operation, fail || 3);
+    for (const fs of [disk, JSON.parse(JSON.stringify(disk))]) {
+      const current = JSON.parse(fs.manifest);
+      for (const item of current.objects) assert.equal(fs[item.template], (fail ? "old " : "new ") + item.id);
+    }
+    assert.equal(original.objects[0].template, "a.png");
+  }
+});
