@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <atomic>
 #include <cassert>
 #include <cstring>
@@ -54,12 +56,15 @@ namespace fs {
 enum SeekMode { SeekSet };
 struct File
 {
-    uint8_t bytes[12500];
+    uint8_t bytes[65536];
+    size_t read_calls = 0, bytes_read = 0;
     size_t pos;
     bool seek(size_t at, SeekMode) { pos = at; return at <= sizeof(bytes); }
     size_t read(uint8_t *dst, size_t n)
     {
         n = std::min(n, sizeof(bytes) - pos);
+        ++read_calls;
+        bytes_read += n;
         memcpy(dst, bytes + pos, n);
         pos += n;
         return n;
@@ -75,6 +80,9 @@ struct File
 }
 static void xSemaphoreTake(int *, int) {}
 static void xSemaphoreGive(int *) {}
+static bool simulate_oom = false;
+static constexpr int MALLOC_CAP_SPIRAM = 1;
+static void *heap_caps_malloc(size_t size, int) { return simulate_oom ? nullptr : malloc(size); }
 #include "../../src/minivmac_disk.inc"
 
 int main()
@@ -90,10 +98,10 @@ int main()
             assert(waits == 700);
     }
     ArduinoFileState state{};
-    uint8_t expected[12500], actual[8192];
+    uint8_t expected[sizeof(state.File.bytes)], actual[8192];
     for (size_t i = 0; i < sizeof(expected); ++i)
         expected[i] = state.File.bytes[i] = (i * 13 + i / 4096) & 255;
-    for (unsigned offset : {0, 4095, 4096, 8190, 12288})
+    for (unsigned offset : {0, 4095, 4096, 8190, 12288, 65530})
     {
         for (size_t n : {3, 4095, 4096, 6000})
         {
@@ -111,4 +119,24 @@ int main()
         assert(ArduinoAPI_read(actual, 1, 4, &state) == 4);
         assert(!memcmp(expected + offset, actual, 4));
     }
+
+    for (bool sequential : {true, false})
+    {
+        ArduinoFileState trace{};
+        memcpy(trace.File.bytes, expected, sizeof(expected));
+        for (size_t i = 0; i < 128; ++i)
+        {
+            const size_t offset = (sequential ? i : ((i * 37) % 128)) * 512;
+            trace.Position = offset;
+            assert(ArduinoAPI_read(actual, 1, 512, &trace) == 512);
+            assert(!memcmp(expected + offset, actual, 512));
+        }
+        printf("limit=%dKiB cache=%zu trace=%s reads=%zu bytes=%zu\n", MINIVMAC_CACHE_KIB, trace.capacity(),
+               sequential ? "sequential" : "scattered", trace.File.read_calls, trace.File.bytes_read);
+        assert(trace.File.bytes_read == (sequential ? sizeof(expected) : 128 * 4096));
+        assert(trace.File.read_calls == (sequential ? 1 + (61440 + trace.capacity() - 1) / trace.capacity() : 128));
+    }
+    simulate_oom = true;
+    ArduinoFileState fallback{};
+    assert(fallback.capacity() == 4096);
 }

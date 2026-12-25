@@ -1,4 +1,9 @@
 // LittleFS disk I/O, included by the Arduino bridge and byte-array regression.
+#ifndef MINIVMAC_CACHE_KIB
+#define MINIVMAC_CACHE_KIB 16
+#endif
+static_assert(MINIVMAC_CACHE_KIB == 4 || MINIVMAC_CACHE_KIB == 8 || MINIVMAC_CACHE_KIB == 16,
+              "Select a 4, 8 or 16 KiB Mini vMac cache");
 static constexpr size_t kDiskCacheSize = 4096;
 
 struct ArduinoFileState
@@ -8,7 +13,23 @@ struct ArduinoFileState
     uint32_t CacheStart;
     size_t CacheLength;
     bool CacheValid;
-    uint8_t Cache[kDiskCacheSize];
+    uint8_t Local[kDiskCacheSize];
+    uint8_t *Cache = Local;
+    bool attempted = false;
+
+    ArduinoFileState() = default;
+    ArduinoFileState(const ArduinoFileState &) = delete;
+    ArduinoFileState &operator=(const ArduinoFileState &) = delete;
+    ~ArduinoFileState() { if (Cache != Local) free(Cache); }
+
+    size_t capacity() const { return Cache == Local ? kDiskCacheSize : MINIVMAC_CACHE_KIB * 1024; }
+    void expand()
+    {
+        if (attempted || MINIVMAC_CACHE_KIB == 4) return;
+        attempted = true;
+        if (auto *data = static_cast<uint8_t *>(heap_caps_malloc(MINIVMAC_CACHE_KIB * 1024, MALLOC_CAP_SPIRAM)))
+            Cache = data;
+    }
 };
 
 size_t ArduinoAPI_read(void *Buffer, size_t Size, size_t Nmemb, ArduinoFile Handle)
@@ -74,13 +95,18 @@ size_t ArduinoAPI_read(void *Buffer, size_t Size, size_t Nmemb, ArduinoFile Hand
             continue;
         }
 
+        // Expand only on a contiguous miss. Cold/random seeks keep the
+        // original read amplification, and large requests still bypass.
+        const bool contiguous = State->CacheValid &&
+            State->Position == State->CacheStart + State->CacheLength;
         const uint32_t CacheStart =
             State->Position - (State->Position % kDiskCacheSize);
         if (!State->File.seek(CacheStart, fs::SeekSet))
             break;
 
+        if (contiguous) State->expand();
         State->CacheStart = CacheStart;
-        State->CacheLength = State->File.read(State->Cache, kDiskCacheSize);
+        State->CacheLength = State->File.read(State->Cache, contiguous ? State->capacity() : kDiskCacheSize);
 #ifdef MINIVMAC_PROFILE
         ProfileFilesystemReadBytes += State->CacheLength;
         ++ProfileCacheMisses;

@@ -2,5 +2,7 @@
 set -eu
 binary=$(mktemp)
 trap 'rm -f "$binary"' EXIT
-c++ -std=c++17 -Iinclude tests/runtime/emulator.cpp -o "$binary"
-"$binary"
+for kib in 4 8 16; do
+    c++ -std=c++17 -DMINIVMAC_CACHE_KIB="$kib" -Iinclude tests/runtime/emulator.cpp -o "$binary"
+    "$binary"
+done
