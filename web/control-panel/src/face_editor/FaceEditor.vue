@@ -669,7 +669,19 @@ function updatePreviewScale() {
   const availableHeight = Math.max(H, window.innerHeight - 210);
   previewScale.value = Math.max(1, Math.min(4, Math.floor(Math.min(availableWidth / W, availableHeight / H))));
 }
-function nudge(event) { if (!object.value || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "")) return; const amount = event.shiftKey ? 10 : 1; const moves = { ArrowLeft: [-amount, 0], ArrowRight: [amount, 0], ArrowUp: [0, -amount], ArrowDown: [0, amount] }; const move = moves[event.key]; if (!move) return; event.preventDefault(); object.value.x = Number(object.value.x) + move[0]; object.value.y = Number(object.value.y) + move[1]; render(); }
+function nudge(event) {
+  const active = document.activeElement;
+  if (!object.value || event.defaultPrevented || active?.isContentEditable ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(active?.tagName || "")) return;
+  const amount = event.shiftKey ? 10 : 1;
+  const moves = { ArrowLeft: [-amount, 0], ArrowRight: [amount, 0], ArrowUp: [0, -amount], ArrowDown: [0, amount] };
+  const move = moves[event.key];
+  if (!move) return;
+  event.preventDefault();
+  object.value.x = Number(object.value.x) + move[0];
+  object.value.y = Number(object.value.y) + move[1];
+  render();
+}
 function toggleMenu(menu) { openMenu.value = openMenu.value === menu ? null : menu; }
 function closeMenus() { openMenu.value = null; }
 function runMenuCommand(command) { closeMenus(); return command(); }

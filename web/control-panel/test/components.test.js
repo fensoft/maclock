@@ -736,3 +736,23 @@ test("random text preview matches firmware bucket boundaries including a zero in
     }
   }
 });
+
+test("arrow keys edit native controls without moving the selected layer", async t => {
+  const editor = await mount(t, Editor);
+  editor.makeObject("text");
+  const y = editor.object.y;
+  const down = () => Object.assign(new Event("keydown", { cancelable: true }), { key: "ArrowDown" });
+  for (const tagName of ["SELECT", "INPUT", "TEXTAREA"]) {
+    document.activeElement = { tagName };
+    assert.equal(window.dispatchEvent(down()), true, tagName);
+  }
+  document.activeElement = { isContentEditable: true };
+  assert.equal(window.dispatchEvent(down()), true);
+  document.activeElement = { tagName: "CANVAS" };
+  const handled = down();
+  handled.preventDefault();
+  window.dispatchEvent(handled);
+  assert.equal(editor.object.y, y);
+  assert.equal(window.dispatchEvent(down()), false);
+  assert.equal(editor.object.y, y + 1);
+});

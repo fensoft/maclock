@@ -100,6 +100,17 @@ class PanelBrowser(unittest.TestCase):
         expect(page.locator(".face-editor__status")).to_contain_text("Loaded macintosh")
         page.locator(".face-editor__menu > button").nth(3).click()
         menu = page.locator(".face-editor__availability")
+        hour_format = menu.locator('select:has(option[value="1"])')
+        # Native select navigation differs on macOS. Check that the editor
+        # leaves both keys to the browser, regardless of how it opens the popup.
+        hour_format.focus()
+        for key in ("ArrowDown", "ArrowUp"):
+            self.assertTrue(hour_format.evaluate("""(select, key) =>
+                select.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, cancelable: true}))
+            """, key))
+        hour_format.select_option("1")
+        expect(hour_format).to_have_value("1")
+        hour_format.select_option("0")
         available = menu.get_by_role("checkbox", name="Weather available")
         available.uncheck()
         # Compose each expected crop from the actual background with the
