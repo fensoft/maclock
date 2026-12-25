@@ -298,20 +298,37 @@ private:
         return false;
     }
 
-    void include_media(const String &path)
+    bool include_media(const String &path)
     {
+        bool existed = false;
+        if (!restore_file_target(path, existed))
+            return false;
         budget_.add(entry_size_, 64 + 2 * path.length());
-        if (LittleFS.exists(path.c_str()))
-            return;
+        if (existed)
+            return true;
+        // An earlier entry may have reserved this path as a directory.
+        if (std::find(missing_parents_.begin(), missing_parents_.end(), path) != missing_parents_.end())
+            return false;
         for (const char *slash = strchr(path.c_str() + 1, '/'); slash; slash = strchr(slash + 1, '/'))
         {
             const String parent = path.substring(0, slash - path.c_str());
-            if (std::find(missing_parents_.begin(), missing_parents_.end(), parent) !=
-                    missing_parents_.end() || LittleFS.exists(parent.c_str()))
+            if (std::find(missing_parents_.begin(), missing_parents_.end(), parent) != missing_parents_.end())
                 continue;
+            if (LittleFS.exists(parent.c_str()))
+            {
+                auto directory = LittleFS.open(parent.c_str(), "r");
+                if (!directory || !directory.isDirectory())
+                    return false;
+                continue;
+            }
+            // Conversely, a preceding entry may already supply a file
+            // where the current entry needs a new directory.
+            if (std::find(media_.begin(), media_.end(), parent.substring(1)) != media_.end())
+                return false;
             missing_parents_.push_back(parent);
             budget_.directory();
         }
+        return true;
     }
 
     bool check_project()
@@ -397,7 +414,11 @@ private:
                     project_json_.reserve(entry_size_);
                 }
             }
-            include_media(destination);
+            if (!include_media(destination))
+            {
+                fail("A backup file conflicts with a directory");
+                return false;
+            }
             if (preview_)
             {
                 media_.push_back(name_);

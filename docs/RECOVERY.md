@@ -41,6 +41,8 @@ count. Neither deletes files. Empty project PNGs are rejected. An unavailable
 selected project is a warning, not a reason to block settings-only restore:
 include its category or restore its files separately to make it usable. The estimate
 is not a reservation: import repeats validation and recalculates free space.
+A selected file cannot replace a directory or be used as a parent folder
+for another file. Resolve the name conflict or exclude that category.
 The limit is 256 entries including the configuration (at most 64 KiB).
 If space is tight, restore fewer groups rather than deleting the only copy.
 

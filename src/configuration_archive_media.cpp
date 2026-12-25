@@ -88,6 +88,19 @@ static String transaction_file(const char *prefix, size_t index)
     return String(kRestoreRoot) + "/" + prefix + String(static_cast<unsigned>(index));
 }
 
+// Preview and journal preparation must agree on what can be replaced.
+// Check again when preparing the journal: a preview reserves nothing.
+static bool restore_file_target(const String &path, bool &exists)
+{
+    if (!path.length())
+        return false;
+    exists = LittleFS.exists(path.c_str());
+    if (!exists)
+        return true;
+    File file = LittleFS.open(path.c_str(), "r");
+    return file && !file.isDirectory();
+}
+
 static String restore_destination(const String &name)
 {
     if (name.length() >= 160 || name.length() != strlen(name.c_str()) ||

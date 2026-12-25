@@ -330,15 +330,22 @@ class BackupTests(unittest.TestCase):
         self.assertEqual((self.live / "downloaded/test.mp3").read_bytes(), b"original")
         self.assertEqual((self.live / "downloaded/new.mp3").read_bytes(), b"new")
 
-    def test_failed_install_keeps_originals(self):
-        # A regular file blocks the second destination directory.
+    def test_restore_destination_conflicts(self):
         (self.live / "loading/blocked").write_bytes(b"keep")
-        self.restore({"configuration.json": self.archive["configuration.json"],
-                      "downloaded/test.mp3": b"replacement",
-                      "loading/blocked/image.png": b"new"}, 500)
-        self.assertEqual((self.live / "downloaded/test.mp3").read_bytes(), b"original")
-        self.assertEqual((self.live / "loading/blocked").read_bytes(), b"keep")
-        self.assertEqual((self.live / "disk2.dsk").read_bytes(), b"original")
+        before = self.export()
+        base = {"configuration.json": before["configuration.json"],
+                "downloaded/test.mp3": b"replacement"}
+        overlap = {"loading/new": b"file", "loading/new/image.png": b"child"}
+        for conflict in ({"loading/custom": b"would replace a directory"},
+                         {"loading/blocked/image.png": b"blocked by a file"},
+                         overlap, dict(reversed(list(overlap.items())))):
+            for preview in (True, False):
+                with self.subTest(paths=list(conflict), preview=preview):
+                    self.restore({**base, **conflict}, 400, preview=preview)
+                    self.assertEqual(self.export(), before)
+                    self.assertFalse((self.live / ".maclock-restore").exists())
+            result = self.restore({**base, **conflict}, query="?parts=2", preview=True)
+            self.assertEqual(result["replace"], ["/downloaded/test.mp3"])
 
     def test_interrupted_restore_recovers_on_restart(self):
         previous = json.loads(self.archive["configuration.json"])

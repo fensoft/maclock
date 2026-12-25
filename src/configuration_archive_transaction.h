@@ -18,15 +18,9 @@ static bool prepare_restore(const std::vector<String> &media,
     for (const String &name : media)
     {
         const String path = restore_destination(name);
-        if (!path.length())
+        bool existed = false;
+        if (!restore_file_target(path, existed))
             return false;
-        const bool existed = LittleFS.exists(path.c_str());
-        if (existed)
-        {
-            File file = LittleFS.open(path.c_str(), "r");
-            if (!file || file.isDirectory())
-                return false;
-        }
         JsonObject item = files.add<JsonObject>();
         item["name"] = name;
         item["existed"] = existed;
