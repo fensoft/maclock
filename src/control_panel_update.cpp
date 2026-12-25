@@ -44,14 +44,6 @@ LV_FONT_DECLARE(lv_font_seven_segment_96);
 namespace
 {
 
-#define g_events (active_control_panel->state().events)
-#define g_server (active_control_panel->state().server)
-#define g_routes_ready (active_control_panel->state().routes_ready)
-#define g_server_running (active_control_panel->state().server_running)
-#define g_mdns_running (active_control_panel->state().mdns_running)
-#define g_sound_library (active_control_panel->state().sound_library)
-#define g_configuration_archive (active_control_panel->state().configuration_archive)
-
 static const char *update_stage_name(UpdateStage stage)
 {
     switch (stage)
@@ -106,91 +98,93 @@ static void append_update_json_impl(
     if (!compact) update["releaseNotes"] = snapshot.release_notes;
     update["message"] = snapshot.message;
 }
-static void send_update_status()
+static void send_update_status(ControlPanelService &panel)
 {
-    if (!g_events)
+    if (!panel.state().events)
     {
-        send_result(false, "Control service is unavailable", 503);
+        send_result(panel, false, "Control service is unavailable", 503);
         return;
     }
     const ControlPanelSnapshot snapshot =
-        g_events->controlPanelSnapshot();
+        panel.state().events->controlPanelSnapshot();
     JsonDocument document;
     append_update_json_impl(
         document["update"].to<JsonObject>(), snapshot.update);
-    send_json(document);
+    send_json(panel, document);
 }
 
-static void request_update_check()
+static void request_update_check(ControlPanelService &panel)
 {
     const bool requested =
-        g_events && g_events->requestControlUpdateCheck();
-    send_result(
+        panel.state().events && panel.state().events->requestControlUpdateCheck();
+    send_result(panel,
         requested,
         requested ? "Update check requested"
                   : "Update check could not be started",
         requested ? 202 : 409);
 }
 
-static void request_update_install()
+static void request_update_install(ControlPanelService &panel)
 {
     const bool requested =
-        g_events && g_events->requestControlUpdateInstall();
-    send_result(
+        panel.state().events && panel.state().events->requestControlUpdateInstall();
+    send_result(panel,
         requested,
         requested ? "Update installation started"
                   : "Update installation could not be started",
         requested ? 202 : 409);
 }
 
-static void dismiss_update()
+static void dismiss_update(ControlPanelService &panel)
 {
-    const String action = g_server.arg("action");
-    if (!g_events ||
+    const String action = panel.state().server.arg("action");
+    if (!panel.state().events ||
         (action != "later" && action != "ignore"))
     {
-        send_result(false, "Invalid update dismissal", 400);
+        send_result(panel, false, "Invalid update dismissal", 400);
         return;
     }
-    g_events->dismissControlUpdate(action == "ignore");
-    send_result(true, "Update notification dismissed");
+    panel.state().events->dismissControlUpdate(action == "ignore");
+    send_result(panel, true, "Update notification dismissed");
 }
 
-static void receive_firmware_upload()
+static void receive_firmware_upload(ControlPanelService &panel)
 {
-    auto &state = active_control_panel->state();
+    auto &state = panel.state();
     if (state.events)
         state.firmware_upload.receive(*state.events, state.server.upload());
 }
 
-static void finish_firmware_upload()
+static void finish_firmware_upload(ControlPanelService &panel)
 {
-    const char *error = active_control_panel->state().firmware_upload.finish();
-    send_result(!error, error ? error : "Firmware uploaded; reboot to finish",
+    const char *error = panel.state().firmware_upload.finish();
+    send_result(panel, !error, error ? error : "Firmware uploaded; reboot to finish",
                 error ? 400 : 201);
 }
 
-static void reboot_after_update()
+static void reboot_after_update(ControlPanelService &panel)
 {
-    if (!g_events)
+    if (!panel.state().events)
     {
-        send_result(false, "Control service is unavailable", 503);
+        send_result(panel, false, "Control service is unavailable", 503);
         return;
     }
-    g_server.send(
+    panel.state().server.send(
         200, "application/json",
         "{\"ok\":true,\"message\":\"Rebooting Maclock\"}");
     delay(100);
-    g_events->rebootAfterControlUpdate();
+    panel.state().events->rebootAfterControlUpdate();
 }
 
-void register_control_panel_update_routes_impl(WebServer &server) {
-    server.on("/api/update/status", HTTP_GET, send_update_status);
-    server.on("/api/update/check", HTTP_POST, request_update_check);
-    maintenance_route(server, "/api/update/install", HTTP_POST, request_update_install);
-    server.on("/api/update/dismiss", HTTP_POST, dismiss_update);
-    maintenance_route(server, "/api/update/reboot", HTTP_POST, reboot_after_update);
-    maintenance_route(server, "/api/update/firmware", HTTP_POST, finish_firmware_upload, receive_firmware_upload);
+void register_control_panel_update_routes_impl(ControlPanelService &panel)
+{
+    auto &server = panel.state().server;
+    server.on("/api/update/status", HTTP_GET, panel_handler<send_update_status>(panel));
+    server.on("/api/update/check", HTTP_POST, panel_handler<request_update_check>(panel));
+    maintenance_route(panel, "/api/update/install", HTTP_POST, panel_handler<request_update_install>(panel));
+    server.on("/api/update/dismiss", HTTP_POST, panel_handler<dismiss_update>(panel));
+    maintenance_route(panel, "/api/update/reboot", HTTP_POST, panel_handler<reboot_after_update>(panel));
+    maintenance_route(panel, "/api/update/firmware", HTTP_POST, panel_handler<finish_firmware_upload>(panel), panel_handler<receive_firmware_upload>(panel));
 }
 } // namespace
 
@@ -199,7 +193,7 @@ void append_update_json(JsonObject update, const UpdateSnapshot &snapshot, bool 
     append_update_json_impl(update, snapshot, compact);
 }
 
-void register_control_panel_update_routes(WebServer &server)
+void register_control_panel_update_routes(ControlPanelService &panel)
 {
-    register_control_panel_update_routes_impl(server);
+    register_control_panel_update_routes_impl(panel);
 }

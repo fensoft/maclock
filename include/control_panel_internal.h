@@ -45,42 +45,38 @@ struct ControlPanelService::State
     ControlPanelUpload loading_upload;
 };
 
-extern ControlPanelService *active_control_panel;
-
-void control_panel_send_json(JsonDocument &document, int status = 200);
-void control_panel_send_result(bool ok, const char *message, int status = 200);
-void control_panel_queue_download_progress(const char *message, uint8_t progress);
-void control_panel_queue_download_hide();
-
-inline void send_json(JsonDocument &document, int status = 200)
-{
-    control_panel_send_json(document, status);
-}
-
-inline void send_result(bool ok, const char *message, int status = 200)
-{
-    control_panel_send_result(ok, message, status);
-}
+void send_json(ControlPanelService &panel, JsonDocument &document, int status = 200);
+void send_result(ControlPanelService &panel, bool ok, const char *message, int status = 200);
+void control_panel_queue_download_progress(ControlPanelService &panel, const char *message, uint8_t progress);
+void control_panel_queue_download_hide(ControlPanelService &panel);
 
 // Do not accept a save that the already-staged update could overwrite.
 // Status, exports, reads and the reboot route must remain available.
-inline bool allow_project_write()
+inline bool allow_project_write(ControlPanelService &panel)
 {
     if (!LittleFS.exists(kBatchIndex)) return true;
-    control_panel_send_result(false, kProjectUpdatePending, 409);
+    send_result(panel, false, kProjectUpdatePending, 409);
     return false;
 }
 
-void send_control_page();
-void register_control_panel_routes();
-void maintenance_route(WebServer &server, const char *path, HTTPMethod method,
+// Routes live in the service-owned server. Capture only that service,
+// never the stack frame used during route registration.
+template<void (*Handler)(ControlPanelService &)>
+auto panel_handler(ControlPanelService &panel)
+{
+    return [&panel] { Handler(panel); };
+}
+
+void send_control_page(ControlPanelService &panel);
+void register_control_panel_routes(ControlPanelService &panel);
+void maintenance_route(ControlPanelService &panel, const char *path, HTTPMethod method,
                        std::function<void()> handler, std::function<void()> upload = {});
-void register_control_panel_settings_routes(WebServer &server);
+void register_control_panel_settings_routes(ControlPanelService &panel);
 String safe_clockface_name(const String &source);
 String safe_loading_name(const String &source);
-void register_control_panel_clockface_routes(WebServer &server);
-void register_control_panel_loading_routes(WebServer &server);
-void register_control_panel_screensaver_routes(WebServer &server);
-void register_control_panel_minivmac_routes(WebServer &server);
-void register_control_panel_update_routes(WebServer &server);
+void register_control_panel_clockface_routes(ControlPanelService &panel);
+void register_control_panel_loading_routes(ControlPanelService &panel);
+void register_control_panel_screensaver_routes(ControlPanelService &panel);
+void register_control_panel_minivmac_routes(ControlPanelService &panel);
+void register_control_panel_update_routes(ControlPanelService &panel);
 void append_update_json(JsonObject update, const UpdateSnapshot &snapshot, bool compact = false);

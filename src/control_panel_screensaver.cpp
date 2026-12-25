@@ -44,14 +44,6 @@ LV_FONT_DECLARE(lv_font_seven_segment_96);
 namespace
 {
 
-#define g_events (active_control_panel->state().events)
-#define g_server (active_control_panel->state().server)
-#define g_routes_ready (active_control_panel->state().routes_ready)
-#define g_server_running (active_control_panel->state().server_running)
-#define g_mdns_running (active_control_panel->state().mdns_running)
-#define g_sound_library (active_control_panel->state().sound_library)
-#define g_configuration_archive (active_control_panel->state().configuration_archive)
-
 static bool is_jpeg_name(const String &name)
 {
     const size_t length = name.length();
@@ -72,7 +64,7 @@ static String safe_photo_name(const String &source)
     return is_jpeg_name(name) ? name : String();
 }
 
-static void send_screensaver_photos()
+static void send_screensaver_photos(ControlPanelService &panel)
 {
     JsonDocument document;
     JsonArray photos = document["photos"].to<JsonArray>();
@@ -92,52 +84,52 @@ static void send_screensaver_photos()
         }
         directory.close();
     }
-    send_json(document);
+    send_json(panel, document);
 }
 
-static bool requested_photo_path(String &path)
+static bool requested_photo_path(ControlPanelService &panel, String &path)
 {
-    if (!g_server.hasArg("name"))
+    if (!panel.state().server.hasArg("name"))
         return false;
-    const String name = safe_photo_name(g_server.arg("name"));
+    const String name = safe_photo_name(panel.state().server.arg("name"));
     if (!name.length())
         return false;
     path = String("/screensaver/") + name;
     return true;
 }
 
-static void send_screensaver_photo()
+static void send_screensaver_photo(ControlPanelService &panel)
 {
     String path;
-    if (!requested_photo_path(path) || !LittleFS.exists(path.c_str()))
+    if (!requested_photo_path(panel, path) || !LittleFS.exists(path.c_str()))
     {
-        send_result(false, "Photo not found", 404);
+        send_result(panel, false, "Photo not found", 404);
         return;
     }
     File file = LittleFS.open(path.c_str(), "r");
     if (!file)
     {
-        send_result(false, "Photo could not be opened", 500);
+        send_result(panel, false, "Photo could not be opened", 500);
         return;
     }
-    g_server.sendHeader("Cache-Control", "no-store");
-    g_server.setContentLength(file.size());
-    g_server.send(200, "image/jpeg", "");
+    panel.state().server.sendHeader("Cache-Control", "no-store");
+    panel.state().server.setContentLength(file.size());
+    panel.state().server.send(200, "image/jpeg", "");
     uint8_t buffer[1024];
     while (file.position() < file.size())
     {
         const size_t count = file.read(buffer, sizeof(buffer));
         if (!count)
             break;
-        g_server.sendContent(
+        panel.state().server.sendContent(
             reinterpret_cast<const char *>(buffer), count);
     }
     file.close();
 }
 
-static void receive_screensaver_photo_upload()
+static void receive_screensaver_photo_upload(ControlPanelService &panel)
 {
-    auto &state = active_control_panel->state();
+    auto &state = panel.state();
     HTTPUpload &upload = state.server.upload();
     if (upload.status == UPLOAD_FILE_START)
     {
@@ -154,34 +146,36 @@ static void receive_screensaver_photo_upload()
         state.photo_upload.receive(upload);
 }
 
-static void finish_screensaver_photo_upload()
+static void finish_screensaver_photo_upload(ControlPanelService &panel)
 {
-    const char *error = active_control_panel->state().photo_upload.finish();
-    send_result(!error, error ? error : "Photo uploaded", error ? 400 : 200);
+    const char *error = panel.state().photo_upload.finish();
+    send_result(panel, !error, error ? error : "Photo uploaded", error ? 400 : 200);
 }
 
-static void delete_screensaver_photo()
+static void delete_screensaver_photo(ControlPanelService &panel)
 {
     String path;
-    if (!requested_photo_path(path) || !LittleFS.exists(path.c_str()))
+    if (!requested_photo_path(panel, path) || !LittleFS.exists(path.c_str()))
     {
-        send_result(false, "Photo not found", 404);
+        send_result(panel, false, "Photo not found", 404);
         return;
     }
-    send_result(
+    send_result(panel,
         LittleFS.remove(path.c_str()),
         "Photo deleted");
 }
 
-void register_control_panel_screensaver_routes_impl(WebServer &server) {
-    server.on("/api/screensaver/photos", HTTP_GET, send_screensaver_photos);
-    server.on("/api/screensaver/photo", HTTP_GET, send_screensaver_photo);
-    server.on("/api/screensaver/photo/upload", HTTP_POST, finish_screensaver_photo_upload, receive_screensaver_photo_upload);
-    server.on("/api/screensaver/photo/delete", HTTP_POST, delete_screensaver_photo);
+void register_control_panel_screensaver_routes_impl(ControlPanelService &panel)
+{
+    auto &server = panel.state().server;
+    server.on("/api/screensaver/photos", HTTP_GET, panel_handler<send_screensaver_photos>(panel));
+    server.on("/api/screensaver/photo", HTTP_GET, panel_handler<send_screensaver_photo>(panel));
+    server.on("/api/screensaver/photo/upload", HTTP_POST, panel_handler<finish_screensaver_photo_upload>(panel), panel_handler<receive_screensaver_photo_upload>(panel));
+    server.on("/api/screensaver/photo/delete", HTTP_POST, panel_handler<delete_screensaver_photo>(panel));
 }
 } // namespace
 
-void register_control_panel_screensaver_routes(WebServer &server)
+void register_control_panel_screensaver_routes(ControlPanelService &panel)
 {
-    register_control_panel_screensaver_routes_impl(server);
+    register_control_panel_screensaver_routes_impl(panel);
 }

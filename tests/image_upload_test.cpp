@@ -82,14 +82,18 @@ void WebServer::send(int, const char *, const char *) {}
 void WebServer::sendContent(const char *, size_t) {}
 void WebServer::on(const char *, HTTPMethod, std::function<void()>) {}
 void WebServer::on(const char *, HTTPMethod, std::function<void()>, std::function<void()>) {}
-void control_panel_send_result(bool ok, const char *, int) { succeeded = ok; }
-void control_panel_send_json(JsonDocument &, int) {}
+ControlPanelService *responder = nullptr;
+void send_result(ControlPanelService &panel, bool ok, const char *, int)
+{
+    responder = &panel;
+    succeeded = ok;
+}
+void send_json(ControlPanelService &, JsonDocument &, int) {}
 ControlPanelService service;
-ControlPanelService *active_control_panel = &service;
 ControlPanelService::State &ControlPanelService::state()
 {
-    static State state;
-    return state;
+    static State first, second;
+    return this == &service ? first : second;
 }
 
 static void init_decoder()
@@ -132,25 +136,36 @@ int main(int argc, char **argv)
         request = {};
         request.status = UPLOAD_FILE_START;
         request.filename = name;
-        receive_loading_asset_upload();
+        receive_loading_asset_upload(service);
     };
     auto write = [](std::string bytes) {
         request.status = UPLOAD_FILE_WRITE;
         request.currentSize = bytes.size();
         request.buf = reinterpret_cast<uint8_t *>(bytes.data());
-        receive_loading_asset_upload();
+        receive_loading_asset_upload(service);
         request.totalSize += bytes.size();
     };
     auto finish = [&](bool ok, HTTPUploadStatus status = UPLOAD_FILE_END) {
         request.status = status;
-        receive_loading_asset_upload();
+        receive_loading_asset_upload(service);
         succeeded = !ok;
-        finish_loading_asset_upload();
+        finish_loading_asset_upload(service);
         assert(succeeded == ok);
         assert(files.size() == 1 && files.at(target) == png);
-        finish_loading_asset_upload();
+        finish_loading_asset_upload(service);
         assert(!succeeded);
     };
+    ControlPanelService other;
+    auto first = panel_handler<finish_loading_asset_upload>(service);
+    auto second = panel_handler<finish_loading_asset_upload>(other);
+    start();
+    write(png);
+    second();
+    assert(!succeeded && responder == &other);
+    request.status = UPLOAD_FILE_END;
+    receive_loading_asset_upload(service);
+    first();
+    assert(succeeded && responder == &service);
     start();
     write(png.substr(0, 9));
     write(png.substr(9));
@@ -199,14 +214,14 @@ int main(int argc, char **argv)
     files[project] = "original";
     json = R"({"format":"maclock-loading-screen","version":1,"width":304,"height":224,"objects":[]})";
     short_write = true;
-    save_loading_project();
+    save_loading_project(service);
     assert(!succeeded && files.at(project) == "original" && files.size() == 2);
     short_write = false;
-    save_loading_project();
+    save_loading_project(service);
     assert(succeeded && files.at(project) == json.c_str() && files.size() == 2);
     const auto committed = files.at(project);
     json = R"({"format":"maclock-loading-screen","version":1,"width":304,"height":224,"objects":[{"type":"image","x":0,"y":0,"width":1,"height":1,"template":"missing.png"}]})";
-    save_loading_project();
+    save_loading_project(service);
     assert(!succeeded && files.at(project) == committed);
     // Streamed sound imports use the same staged writer without HTTPUpload.
     const uint8_t sample[] = {'I', 'D', '3', 0, 0};

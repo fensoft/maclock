@@ -47,14 +47,6 @@ LV_FONT_DECLARE(lv_font_seven_segment_96);
 namespace
 {
 
-#define g_events (active_control_panel->state().events)
-#define g_server (active_control_panel->state().server)
-#define g_routes_ready (active_control_panel->state().routes_ready)
-#define g_server_running (active_control_panel->state().server_running)
-#define g_mdns_running (active_control_panel->state().mdns_running)
-#define g_sound_library (active_control_panel->state().sound_library)
-#define g_configuration_archive (active_control_panel->state().configuration_archive)
-
 static bool minivmac_slot(
     const String &slot, String &path, String &display_name)
 {
@@ -75,10 +67,10 @@ static bool minivmac_slot(
     return true;
 }
 
-static void send_minivmac_files()
+static void send_minivmac_files(ControlPanelService &panel)
 {
     JsonDocument document;
-    document["provisioning"] = active_control_panel->backgroundNetworkActive();
+    document["provisioning"] = panel.backgroundNetworkActive();
     JsonArray files = document["files"].to<JsonArray>();
     for (int index = 0; index <= 6; ++index)
     {
@@ -100,36 +92,36 @@ static void send_minivmac_files()
         else
             entry["size"] = 0;
     }
-    send_json(document);
+    send_json(panel, document);
 }
-static void download_minivmac_file()
+static void download_minivmac_file(ControlPanelService &panel)
 {
     String path;
     String name;
-    if (!g_server.hasArg("slot") ||
-        !minivmac_slot(g_server.arg("slot"), path, name))
+    if (!panel.state().server.hasArg("slot") ||
+        !minivmac_slot(panel.state().server.arg("slot"), path, name))
     {
-        send_result(false, "Invalid Mini vMac file slot", 400);
+        send_result(panel, false, "Invalid Mini vMac file slot", 400);
         return;
     }
     File file = LittleFS.open(path.c_str(), "r");
     if (!file)
     {
-        send_result(false, "Mini vMac file not found", 404);
+        send_result(panel, false, "Mini vMac file not found", 404);
         return;
     }
-    g_server.sendHeader(
+    panel.state().server.sendHeader(
         "Content-Disposition",
         String("attachment; filename=\"") + name + "\"");
-    g_server.sendHeader("Cache-Control", "no-store");
-    if (!g_events)
+    panel.state().server.sendHeader("Cache-Control", "no-store");
+    if (!panel.state().events)
     {
-        send_result(false, "Control service unavailable", 503);
+        send_result(panel, false, "Control service unavailable", 503);
         return;
     }
-    TransferSlices slices(g_server, *g_events);
-    g_server.setContentLength(file.size());
-    g_server.send(200, "application/octet-stream", "");
+    TransferSlices slices(panel.state().server, *panel.state().events);
+    panel.state().server.setContentLength(file.size());
+    panel.state().server.send(200, "application/octet-stream", "");
     uint8_t buffer[1024];
     while (file.position() < file.size())
     {
@@ -137,7 +129,7 @@ static void download_minivmac_file()
         if (!count || !slices.sendData(buffer, count))
         {
 #ifndef MACLOCK_LOCAL
-            g_server.client().stop();
+            panel.state().server.client().stop();
 #endif
             break;
         }
@@ -145,28 +137,28 @@ static void download_minivmac_file()
     file.close();
 }
 
-static void receive_minivmac_upload()
+static void receive_minivmac_upload(ControlPanelService &panel)
 {
-    auto &state = active_control_panel->state();
-    const HTTPUpload &part = g_server.upload();
+    auto &state = panel.state();
+    const HTTPUpload &part = panel.state().server.upload();
     if (part.status != UPLOAD_FILE_START)
         return state.minivmac_upload.receive(part);
     if (state.provisioning.active())
         return state.minivmac_upload.fail("Provisioning in progress - try again");
     String target, name;
-    if (!g_server.hasArg("slot") || !minivmac_slot(g_server.arg("slot"), target, name))
+    if (!panel.state().server.hasArg("slot") || !minivmac_slot(panel.state().server.arg("slot"), target, name))
         return state.minivmac_upload.fail("Invalid Mini vMac file slot");
     state.minivmac_upload.begin(target, target == "/vMac.ROM"
         ? ControlPanelUpload::Type::Rom : ControlPanelUpload::Type::Disk);
 }
 
-static void finish_minivmac_upload()
+static void finish_minivmac_upload(ControlPanelService &panel)
 {
-    auto &state = active_control_panel->state();
+    auto &state = panel.state();
     if (state.provisioning.active())
         state.minivmac_upload.fail("Provisioning in progress - try again");
     const char *error = state.minivmac_upload.finish();
-    send_result(!error, error ? error : "Mini vMac file installed", error ? 400 : 200);
+    send_result(panel, !error, error ? error : "Mini vMac file installed", error ? 400 : 200);
 }
 
 // Standard builds only accept owner-supplied media. Optional provisioning
@@ -190,12 +182,12 @@ static bool verified_download(const media_provision::Session &session, const cha
     return digest.toString().equalsIgnoreCase(expected);
 }
 
-static bool download_to_littlefs(
+static bool download_to_littlefs(ControlPanelService &panel,
     const media_provision::Session &session,
     const char *url, const char *path,
     const char *progress_message)
 {
-    control_panel_queue_download_progress(progress_message, 0);
+    control_panel_queue_download_progress(panel, progress_message, 0);
     WiFiClient client;
     HTTPClient http;
     http.setConnectTimeout(5000);
@@ -275,7 +267,7 @@ static bool download_to_littlefs(
         if (progress != last_progress)
         {
             last_progress = progress;
-            control_panel_queue_download_progress(
+            control_panel_queue_download_progress(panel,
                 progress_message, static_cast<uint8_t>(progress));
         }
         delay(0);
@@ -487,11 +479,11 @@ static bool extract_system7(
     return true;
 }
 
-static void provision_minivmac_defaults(media_provision::Session &session)
+static void provision_minivmac_defaults(ControlPanelService &panel, media_provision::Session &session)
 {
     const bool ok = media_provision::provision(session, LittleFS,
         [&](const char *path, bool rom) {
-            return download_to_littlefs(session,
+            return download_to_littlefs(panel, session,
                 rom ? "http://psychonaut.bplaced.net/MinivMac/vMac.ROM"
                     : "http://psychonaut.bplaced.net/MinivMac/MinivMac_disks/System7.zip",
                 path, rom ? "Downloading Macintosh ROM..." : "Downloading System 7 disk...");
@@ -500,7 +492,7 @@ static void provision_minivmac_defaults(media_provision::Session &session)
             return verified_download(session, path, rom ? MACLOCK_ROM_SHA256 : MACLOCK_SYSTEM7_ZIP_SHA256);
         },
         [&](const char *archive, const char *disk) {
-            control_panel_queue_download_progress("Installing System 7 disk...", 100);
+            control_panel_queue_download_progress(panel, "Installing System 7 disk...", 100);
             return extract_system7(session, archive, disk);
         });
     if (!ok) Serial.println("[Mini vMac] Media installation incomplete");
@@ -510,8 +502,8 @@ static void minivmac_bootstrap_task(void *context)
 {
     auto *service = static_cast<ControlPanelService *>(context);
     auto &session = service->state().provisioning;
-    provision_minivmac_defaults(session);
-    control_panel_queue_download_hide();
+    provision_minivmac_defaults(*service, session);
+    control_panel_queue_download_hide(*service);
     session.release();
     vTaskDelete(nullptr);
 }
@@ -531,26 +523,28 @@ static bool start_minivmac_bootstrap_impl(ControlPanelService &service)
 
 #endif
 
-void register_control_panel_minivmac_routes_impl(WebServer &server) {
+void register_control_panel_minivmac_routes_impl(ControlPanelService &panel)
+{
+    auto &server = panel.state().server;
 #if !defined(MACLOCK_LOCAL) && defined(MACLOCK_ROM_SHA256) && defined(MACLOCK_SYSTEM7_ZIP_SHA256)
-    maintenance_route(server, "/api/minivmac/provision", HTTP_POST, [] {
-        const bool started = start_minivmac_bootstrap_impl(*active_control_panel);
-        send_result(started, started ? "Provision only missing media" : "Cannot start provisioning",
+    maintenance_route(panel, "/api/minivmac/provision", HTTP_POST, [&panel] {
+        const bool started = start_minivmac_bootstrap_impl(panel);
+        send_result(panel, started, started ? "Provision only missing media" : "Cannot start provisioning",
                     started ? 202 : 409);
     });
-    maintenance_route(server, "/api/minivmac/provision/cancel", HTTP_POST, [] {
-        const bool accepted = active_control_panel->state().provisioning.cancel();
-        send_result(accepted, accepted ? "Cancellation requested" : "No provisioning in progress",
+    maintenance_route(panel, "/api/minivmac/provision/cancel", HTTP_POST, [&panel] {
+        const bool accepted = panel.state().provisioning.cancel();
+        send_result(panel, accepted, accepted ? "Cancellation requested" : "No provisioning in progress",
                     accepted ? 202 : 409);
     });
 #endif
-    server.on("/api/minivmac/files", HTTP_GET, send_minivmac_files);
-    maintenance_route(server, "/api/minivmac/download", HTTP_GET, download_minivmac_file);
-    maintenance_route(server, "/api/minivmac/upload", HTTP_POST, finish_minivmac_upload, receive_minivmac_upload);
+    server.on("/api/minivmac/files", HTTP_GET, panel_handler<send_minivmac_files>(panel));
+    maintenance_route(panel, "/api/minivmac/download", HTTP_GET, panel_handler<download_minivmac_file>(panel));
+    maintenance_route(panel, "/api/minivmac/upload", HTTP_POST, panel_handler<finish_minivmac_upload>(panel), panel_handler<receive_minivmac_upload>(panel));
 }
 } // namespace
 
-void register_control_panel_minivmac_routes(WebServer &server)
+void register_control_panel_minivmac_routes(ControlPanelService &panel)
 {
-    register_control_panel_minivmac_routes_impl(server);
+    register_control_panel_minivmac_routes_impl(panel);
 }

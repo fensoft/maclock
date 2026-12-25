@@ -43,21 +43,10 @@ LV_FONT_DECLARE(lv_font_seven_segment_96);
 
 #include "control_panel_internal.h"
 
-
-#define g_events (active_control_panel->state().events)
-#define g_server (active_control_panel->state().server)
-#define g_routes_ready (active_control_panel->state().routes_ready)
-#define g_server_running (active_control_panel->state().server_running)
-#define g_mdns_running (active_control_panel->state().mdns_running)
-#define g_sound_library (active_control_panel->state().sound_library)
-#define g_configuration_archive (active_control_panel->state().configuration_archive)
-
-ControlPanelService *active_control_panel = nullptr;
-
-void control_panel_queue_download_progress(
+void control_panel_queue_download_progress(ControlPanelService &panel,
     const char *message, uint8_t progress)
 {
-    auto &state = active_control_panel->state();
+    auto &state = panel.state();
     if (state.progress_lock)
         xSemaphoreTake(state.progress_lock, portMAX_DELAY);
     strlcpy(
@@ -70,9 +59,9 @@ void control_panel_queue_download_progress(
         xSemaphoreGive(state.progress_lock);
 }
 
-void control_panel_queue_download_hide()
+void control_panel_queue_download_hide(ControlPanelService &panel)
 {
-    auto &state = active_control_panel->state();
+    auto &state = panel.state();
     if (state.progress_lock)
         xSemaphoreTake(state.progress_lock, portMAX_DELAY);
     state.progress_hide_pending = true;
@@ -81,34 +70,34 @@ void control_panel_queue_download_hide()
         xSemaphoreGive(state.progress_lock);
 }
 
-void control_panel_send_json(JsonDocument &document, int status)
+void send_json(ControlPanelService &panel, JsonDocument &document, int status)
 {
     String response;
     serializeJson(document, response);
-    g_server.sendHeader("Cache-Control", "no-store");
-    g_server.send(status, "application/json", response);
+    panel.state().server.sendHeader("Cache-Control", "no-store");
+    panel.state().server.send(status, "application/json", response);
 }
 
-void control_panel_send_result(
+void send_result(ControlPanelService &panel,
     bool ok, const char *message, int status)
 {
     JsonDocument document;
     document["ok"] = ok;
     document["message"] = message;
-    control_panel_send_json(document, status);
+    send_json(panel, document, status);
 }
 
-void send_control_page()
+void send_control_page(ControlPanelService &panel)
 {
-    g_server.sendHeader("Cache-Control", "private, no-cache");
-    g_server.sendHeader("ETag", kControlPanelETag);
-    if (g_server.header("If-None-Match") == kControlPanelETag)
+    panel.state().server.sendHeader("Cache-Control", "private, no-cache");
+    panel.state().server.sendHeader("ETag", kControlPanelETag);
+    if (panel.state().server.header("If-None-Match") == kControlPanelETag)
     {
-        g_server.send(304, "text/html", "");
+        panel.state().server.send(304, "text/html", "");
         return;
     }
-    g_server.sendHeader("Content-Encoding", "gzip");
-    g_server.send_P(
+    panel.state().server.sendHeader("Content-Encoding", "gzip");
+    panel.state().server.send_P(
         200, "text/html",
         reinterpret_cast<PGM_P>(kControlPanelPageGzip),
         kControlPanelPageGzipLength);
@@ -148,18 +137,17 @@ void ControlPanelService::begin(ControlPanelEventSink &events)
 {
     if (!state_)
         state_ = new State();
-    active_control_panel = this;
     if (!state_->progress_lock)
         state_->progress_lock = xSemaphoreCreateMutex();
-    g_events = &events;
-    g_configuration_archive.begin(events);
+    state_->events = &events;
+    state_->configuration_archive.begin(events);
 #ifdef MACLOCK_LOCAL
     // Exercise normal route admission with the real reservation held,
     // without enabling a network provisioner or accessing any live media.
     if (std::getenv("MACLOCK_TEST_PROVISIONING"))
         state_->provisioning.start();
 #endif
-    register_control_panel_routes();
+    register_control_panel_routes(*this);
 }
 
 static void discard_unfinished_uploads(ControlPanelService::State &state)
@@ -180,24 +168,24 @@ void ControlPanelService::tick(const WifiModeSnapshot &wifi)
     deliver_download_progress(*state_);
     if (!wifi.enabled || !wifi.connected || wifi.portal_active)
     {
-        if (g_server_running || g_mdns_running)
+        if (state_->server_running || state_->mdns_running)
             stop();
         return;
     }
 
-    if (!g_server_running)
+    if (!state_->server_running)
     {
-        g_server.begin();
-        g_server_running = true;
-        g_mdns_running = MDNS.begin("maclock");
-        if (g_mdns_running)
+        state_->server.begin();
+        state_->server_running = true;
+        state_->mdns_running = MDNS.begin("maclock");
+        if (state_->mdns_running)
             MDNS.addService("http", "tcp", 80);
         Serial.printf(
             "[Control] http://%s/ or http://maclock.local/\n",
             wifi.ip_address);
     }
     runtime_metrics::Scope profile(runtime_metrics::Metric::HttpPoll);
-    g_server.handleClient();
+    state_->server.handleClient();
     // Multipart callbacks are synchronous. A disconnected client may not
     // reach the final request handler.
     discard_unfinished_uploads(*state_);
@@ -209,16 +197,16 @@ void ControlPanelService::stop()
         return;
     state_->provisioning.cancel();
     discard_unfinished_uploads(*state_);
-    if (g_server_running)
+    if (state_->server_running)
     {
         state_->maintenance.lock();
-        g_server.stop();
-        g_server_running = false;
+        state_->server.stop();
+        state_->server_running = false;
     }
-    if (g_mdns_running)
+    if (state_->mdns_running)
     {
         MDNS.end();
-        g_mdns_running = false;
+        state_->mdns_running = false;
     }
 }
 

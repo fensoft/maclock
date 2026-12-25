@@ -53,3 +53,10 @@ class UiSources(unittest.TestCase):
                 source = unit.read_text()
                 for marker in ["active_alarm_service","active_timer_service","active_datetime_editor","#define g_"]:
                     self.assertFalse(marker in source, f"{unit.name}: {marker}")
+
+    def test_panel_contexts(self):
+        for pattern in ["src/control_panel_*.cpp","include/control_panel_internal.h","src/control_panel_runtime.inc"]:
+            for unit in ROOT.glob(pattern):
+                source = unit.read_text()
+                for marker in ["active_control_panel","#define g_"]:
+                    self.assertFalse(marker in source, f"{unit.name}: {marker}")

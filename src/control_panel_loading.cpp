@@ -32,20 +32,20 @@ String safe_loading_asset_name(const String &source)
         ? name : String();
 }
 
-bool requested_loading_name(String &name)
+bool requested_loading_name(ControlPanelService &panel, String &name)
 {
-    if (!active_control_panel->state().server.hasArg("screen") &&
-        !active_control_panel->state().server.hasArg("name"))
+    if (!panel.state().server.hasArg("screen") &&
+        !panel.state().server.hasArg("name"))
         return false;
-    name = safe_loading_name_impl(active_control_panel->state().server.hasArg("screen")
-        ? active_control_panel->state().server.arg("screen")
-        : active_control_panel->state().server.arg("name"));
+    name = safe_loading_name_impl(panel.state().server.hasArg("screen")
+        ? panel.state().server.arg("screen")
+        : panel.state().server.arg("name"));
     return name.length() > 0;
 }
 
-void send_loading_file(File &file, const char *mime)
+void send_loading_file(ControlPanelService &panel, File &file, const char *mime)
 {
-    WebServer &server = active_control_panel->state().server;
+    WebServer &server = panel.state().server;
     server.sendHeader("Cache-Control", "no-store");
     server.setContentLength(file.size());
     server.send(200, mime, "");
@@ -58,7 +58,7 @@ void send_loading_file(File &file, const char *mime)
     }
 }
 
-void send_loading_list()
+void send_loading_list(ControlPanelService &panel)
 {
     LittleFS.mkdir("/loading");
     JsonDocument document;
@@ -83,30 +83,30 @@ void send_loading_list()
         }
         directory.close();
     }
-    send_json(document);
+    send_json(panel, document);
 }
 
-void send_loading_project()
+void send_loading_project(ControlPanelService &panel)
 {
     String name;
-    const String path = requested_loading_name(name)
+    const String path = requested_loading_name(panel, name)
         ? String("/loading/") + name + "/loading.json" : String();
     File file = path.length() ? LittleFS.open(path.c_str(), "r") : File();
     if (!file)
     {
-        send_result(false, "Loading screen not found", 404);
+        send_result(panel, false, "Loading screen not found", 404);
         return;
     }
-    send_loading_file(file, "application/json");
+    send_loading_file(panel, file, "application/json");
     file.close();
 }
 
-void send_loading_assets()
+void send_loading_assets(ControlPanelService &panel)
 {
     String name;
-    if (!requested_loading_name(name))
+    if (!requested_loading_name(panel, name))
     {
-        send_result(false, "Loading screen not found", 404);
+        send_result(panel, false, "Loading screen not found", 404);
         return;
     }
     JsonDocument document;
@@ -114,7 +114,7 @@ void send_loading_assets()
     File directory = LittleFS.open((String("/loading/") + name).c_str());
     if (!directory || !directory.isDirectory())
     {
-        send_result(false, "Loading screen not found", 404);
+        send_result(panel, false, "Loading screen not found", 404);
         return;
     }
     for (File file = directory.openNextFile(); file;
@@ -128,24 +128,24 @@ void send_loading_assets()
         if (asset.length()) assets.add(asset);
     }
     directory.close();
-    send_json(document);
+    send_json(panel, document);
 }
 
-void save_loading_project()
+void save_loading_project(ControlPanelService &panel)
 {
-    if (!allow_project_write()) return;
-    WebServer &server = active_control_panel->state().server;
+    if (!allow_project_write(panel)) return;
+    WebServer &server = panel.state().server;
     String name;
     const String json = server.arg("json");
-    if (!requested_loading_name(name) || name.length() >= AppSettings::kLoadingScreenNameMax || !json.length() || json.length() > ProjectContract::MaxBytes)
+    if (!requested_loading_name(panel, name) || name.length() >= AppSettings::kLoadingScreenNameMax || !json.length() || json.length() > ProjectContract::MaxBytes)
     {
-        send_result(false, "Invalid loading screen project", 400);
+        send_result(panel, false, "Invalid loading screen project", 400);
         return;
     }
     JsonDocument document;
     if (deserializeJson(document, json) || !ProjectContract::valid(document, true, json.length()))
     {
-        send_result(false, "Invalid loading screen JSON", 400);
+        send_result(panel, false, "Invalid loading screen JSON", 400);
         return;
     }
     LittleFS.mkdir("/loading");
@@ -154,21 +154,21 @@ void save_loading_project()
     if ((server.arg("create") == "1" && LittleFS.exists((directory + "/loading.json").c_str())) ||
         !ProjectContract::ready(document, directory))
     {
-        send_result(false, "Project exists or a referenced asset is missing", 409);
+        send_result(panel, false, "Project exists or a referenced asset is missing", 409);
         return;
     }
     if (!ControlPanelUpload::saveJson(
             String("/loading/") + name + "/loading.json", json))
     {
-        send_result(false, "Could not save loading screen", 500);
+        send_result(panel, false, "Could not save loading screen", 500);
         return;
     }
-    send_result(true, "Loading screen saved");
+    send_result(panel, true, "Loading screen saved");
 }
 
-void receive_loading_asset_upload()
+void receive_loading_asset_upload(ControlPanelService &panel)
 {
-    auto &state = active_control_panel->state();
+    auto &state = panel.state();
     HTTPUpload &upload = state.server.upload();
     if (upload.status == UPLOAD_FILE_START)
     {
@@ -181,7 +181,7 @@ void receive_loading_asset_upload()
         String target;
         String project;
         const String name = safe_loading_asset_name(upload.filename);
-        if (requested_loading_name(project) && name.length() && name == upload.filename)
+        if (requested_loading_name(panel, project) && name.length() && name == upload.filename)
         {
             LittleFS.mkdir("/loading");
             LittleFS.mkdir((String("/loading/") + project).c_str());
@@ -202,34 +202,34 @@ void receive_loading_asset_upload()
         state.loading_upload.receive(upload);
 }
 
-void finish_loading_asset_upload()
+void finish_loading_asset_upload(ControlPanelService &panel)
 {
-    if (!allow_project_write())
+    if (!allow_project_write(panel))
     {
-        active_control_panel->state().loading_upload.reset();
+        panel.state().loading_upload.reset();
         return;
     }
-    const char *error = active_control_panel->state().loading_upload.finish();
-    send_result(!error, error ? error : "Loading-screen asset saved", error ? 400 : 200);
+    const char *error = panel.state().loading_upload.finish();
+    send_result(panel, !error, error ? error : "Loading-screen asset saved", error ? 400 : 200);
 }
 
-void send_loading_asset()
+void send_loading_asset(ControlPanelService &panel)
 {
-    WebServer &server = active_control_panel->state().server;
+    WebServer &server = panel.state().server;
     String name;
     const String asset = safe_loading_asset_name(server.arg("name"));
-    if (!requested_loading_name(name) || !asset.length())
+    if (!requested_loading_name(panel, name) || !asset.length())
     {
-        send_result(false, "Loading-screen asset not found", 404);
+        send_result(panel, false, "Loading-screen asset not found", 404);
         return;
     }
     File file = LittleFS.open((String("/loading/") + name + "/" + asset).c_str(), "r");
     if (!file)
     {
-        send_result(false, "Loading-screen asset not found", 404);
+        send_result(panel, false, "Loading-screen asset not found", 404);
         return;
     }
-    send_loading_file(file, "image/png");
+    send_loading_file(panel, file, "image/png");
     file.close();
 }
 
@@ -251,40 +251,40 @@ void remove_loading_tree(const String &path)
     LittleFS.rmdir(path.c_str());
 }
 
-void delete_loading_project()
+void delete_loading_project(ControlPanelService &panel)
 {
-    if (!allow_project_write()) return;
+    if (!allow_project_write(panel)) return;
     String name;
-    if (!requested_loading_name(name) || !LittleFS.exists(
+    if (!requested_loading_name(panel, name) || !LittleFS.exists(
             (String("/loading/") + name + "/loading.json").c_str()))
     {
-        send_result(false, "Loading screen not found", 404);
+        send_result(panel, false, "Loading screen not found", 404);
         return;
     }
     // Hide the entire directory before cleanup. Empty selection tells the
     // loader to choose the first remaining valid project, then legacy boot.
     const String source = String("/loading/") + name;
     const String retired = String("/.retired-loading-") + name;
-    auto *events = active_control_panel->state().events;
+    auto *events = panel.state().events;
     if (!events || LittleFS.exists(retired.c_str()) || !LittleFS.rename(source.c_str(), retired.c_str()))
     {
-        send_result(false, "Could not retire loading screen", 409);
+        send_result(panel, false, "Could not retire loading screen", 409);
         return;
     }
     if (!events->moveLoadingSelection(name.c_str(), ""))
     {
         const bool restored = LittleFS.rename(retired.c_str(), source.c_str());
-        send_result(false, restored ? "Selection unchanged" : "Could not restore loading screen", 500);
+        send_result(panel, false, restored ? "Selection unchanged" : "Could not restore loading screen", 500);
         return;
     }
     remove_loading_tree(retired);
-    send_result(true, "Loading screen deleted");
+    send_result(panel, true, "Loading screen deleted");
 }
 
-void rename_loading_project()
+void rename_loading_project(ControlPanelService &panel)
 {
-    if (!allow_project_write()) return;
-    WebServer &server = active_control_panel->state().server;
+    if (!allow_project_write(panel)) return;
+    WebServer &server = panel.state().server;
     const String from = safe_loading_name_impl(server.arg("name"));
     const String to = safe_loading_name_impl(server.arg("to"));
     const String source = String("/loading/") + from;
@@ -292,37 +292,38 @@ void rename_loading_project()
     if (!from.length() || !to.length() || from == to ||
         !LittleFS.exists((source + "/loading.json").c_str()))
     {
-        send_result(false, "Invalid loading screen name", 400);
+        send_result(panel, false, "Invalid loading screen name", 400);
         return;
     }
     if (LittleFS.exists(destination.c_str()) ||
         !LittleFS.rename(source.c_str(), destination.c_str()))
     {
-        send_result(false, "Loading screen could not be renamed", 409);
+        send_result(panel, false, "Loading screen could not be renamed", 409);
         return;
     }
-    auto *events = active_control_panel->state().events;
+    auto *events = panel.state().events;
     if (!events || !events->moveLoadingSelection(from.c_str(), to.c_str()))
     {
         const bool restored = LittleFS.rename(destination.c_str(), source.c_str());
-        send_result(false, restored ? "Selection unchanged" : "Could not restore loading screen", 500);
+        send_result(panel, false, restored ? "Selection unchanged" : "Could not restore loading screen", 500);
         return;
     }
-    send_result(true, "Loading screen renamed");
+    send_result(panel, true, "Loading screen renamed");
 }
 } // namespace
 
-void register_control_panel_loading_routes(WebServer &server)
+void register_control_panel_loading_routes(ControlPanelService &panel)
 {
-    server.on("/api/loading/list", HTTP_GET, send_loading_list);
-    server.on("/api/loading/project", HTTP_GET, send_loading_project);
-    server.on("/api/loading/assets", HTTP_GET, send_loading_assets);
-    server.on("/api/loading/project", HTTP_POST, save_loading_project);
-    server.on("/api/loading/asset", HTTP_GET, send_loading_asset);
+    auto &server = panel.state().server;
+    server.on("/api/loading/list", HTTP_GET, panel_handler<send_loading_list>(panel));
+    server.on("/api/loading/project", HTTP_GET, panel_handler<send_loading_project>(panel));
+    server.on("/api/loading/assets", HTTP_GET, panel_handler<send_loading_assets>(panel));
+    server.on("/api/loading/project", HTTP_POST, panel_handler<save_loading_project>(panel));
+    server.on("/api/loading/asset", HTTP_GET, panel_handler<send_loading_asset>(panel));
     server.on("/api/loading/asset/upload", HTTP_POST,
-              finish_loading_asset_upload, receive_loading_asset_upload);
-    server.on("/api/loading/delete", HTTP_POST, delete_loading_project);
-    server.on("/api/loading/rename", HTTP_POST, rename_loading_project);
+              panel_handler<finish_loading_asset_upload>(panel), panel_handler<receive_loading_asset_upload>(panel));
+    server.on("/api/loading/delete", HTTP_POST, panel_handler<delete_loading_project>(panel));
+    server.on("/api/loading/rename", HTTP_POST, panel_handler<rename_loading_project>(panel));
 }
 
 String safe_loading_name(const String &source)

@@ -46,14 +46,6 @@ LV_FONT_DECLARE(lv_font_seven_segment_96);
 namespace
 {
 
-#define g_events (active_control_panel->state().events)
-#define g_server (active_control_panel->state().server)
-#define g_routes_ready (active_control_panel->state().routes_ready)
-#define g_server_running (active_control_panel->state().server_running)
-#define g_mdns_running (active_control_panel->state().mdns_running)
-#define g_sound_library (active_control_panel->state().sound_library)
-#define g_configuration_archive (active_control_panel->state().configuration_archive)
-
 static bool is_jpeg_name(const String &name)
 {
     const size_t length = name.length();
@@ -119,33 +111,33 @@ static bool clockface_has_suffix(
         strcmp(value.c_str() + value_length - suffix_length, suffix) == 0;
 }
 
-static void send_clockface_file(File &file, const char *mime)
+static void send_clockface_file(ControlPanelService &panel, File &file, const char *mime)
 {
-    g_server.sendHeader("Cache-Control", "no-store");
-    g_server.setContentLength(file.size());
-    g_server.send(200, mime, "");
+    panel.state().server.sendHeader("Cache-Control", "no-store");
+    panel.state().server.setContentLength(file.size());
+    panel.state().server.send(200, mime, "");
     uint8_t buffer[1024];
     while (file.position() < file.size())
     {
         const size_t count = file.read(buffer, sizeof(buffer));
         if (!count)
             break;
-        g_server.sendContent(
+        panel.state().server.sendContent(
             reinterpret_cast<const char *>(buffer), count);
     }
 }
 
-static bool requested_clockface_name(String &name)
+static bool requested_clockface_name(ControlPanelService &panel, String &name)
 {
-    if (!g_server.hasArg("face") && !g_server.hasArg("name"))
+    if (!panel.state().server.hasArg("face") && !panel.state().server.hasArg("name"))
         return false;
     name = safe_clockface_name_impl(
-        g_server.hasArg("face") ? g_server.arg("face") :
-                                  g_server.arg("name"));
+        panel.state().server.hasArg("face") ? panel.state().server.arg("face") :
+                                  panel.state().server.arg("name"));
     return name.length() > 0;
 }
 
-static void send_clockface_list()
+static void send_clockface_list(ControlPanelService &panel)
 {
     LittleFS.mkdir("/clockface");
     JsonDocument document;
@@ -174,10 +166,10 @@ static void send_clockface_list()
         }
         directory.close();
     }
-    send_json(document);
+    send_json(panel, document);
 }
 
-static void send_clockface_fonts()
+static void send_clockface_fonts(ControlPanelService &panel)
 {
     struct FontInfo
     {
@@ -210,7 +202,7 @@ static void send_clockface_fonts()
         entry["digitsOnly"] = font.digits_only;
         entry["pixelPerfect"] = true;
     }
-    send_json(document);
+    send_json(panel, document);
 }
 
 static const lv_font_t *clockface_font(const String &id)
@@ -231,9 +223,9 @@ static const lv_font_t *clockface_font(const String &id)
     return nullptr;
 }
 
-static void send_clockface_glyph()
+static void send_clockface_glyph(ControlPanelService &panel)
 {
-    const String spec = g_server.arg("spec");
+    const String spec = panel.state().server.arg("spec");
     const int separator = spec.lastIndexOf("__");
     const String font_id = separator > 0 ?
         spec.substring(0, separator) : String();
@@ -243,13 +235,13 @@ static void send_clockface_glyph()
                               "0", nullptr, 10));
     if (!font || code < 0x20 || code > 0xFF)
     {
-        send_result(false, "Invalid clock-face glyph", 400);
+        send_result(panel, false, "Invalid clock-face glyph", 400);
         return;
     }
     lv_font_glyph_dsc_t glyph{};
     if (!lv_font_get_glyph_dsc(font, &glyph, code, 0))
     {
-        send_result(false, "Glyph is unavailable", 404);
+        send_result(panel, false, "Glyph is unavailable", 404);
         return;
     }
     glyph.req_raw_bitmap = 1;
@@ -258,7 +250,7 @@ static void send_clockface_glyph()
     if (!bitmap && glyph.box_w && glyph.box_h)
     {
         lv_font_glyph_release_draw_data(&glyph);
-        send_result(false, "Glyph bitmap is unavailable", 404);
+        send_result(panel, false, "Glyph bitmap is unavailable", 404);
         return;
     }
     String pixels;
@@ -277,30 +269,30 @@ static void send_clockface_glyph()
     document["lineHeight"] = font->line_height;
     document["baseLine"] = font->base_line;
     document["pixels"] = pixels;
-    send_json(document);
+    send_json(panel, document);
 }
 
-static void send_clockface_project()
+static void send_clockface_project(ControlPanelService &panel)
 {
     String name;
-    const String path = requested_clockface_name(name)
+    const String path = requested_clockface_name(panel, name)
         ? String("/clockface/") + name + "/clockface.json" : String();
     File file = path.length() ? LittleFS.open(path.c_str(), "r") : File();
     if (!file)
     {
-        send_result(false, "Clock face not found", 404);
+        send_result(panel, false, "Clock face not found", 404);
         return;
     }
-    send_clockface_file(file, "application/json");
+    send_clockface_file(panel, file, "application/json");
     file.close();
 }
 
-static void send_clockface_assets()
+static void send_clockface_assets(ControlPanelService &panel)
 {
     String name;
-    if (!requested_clockface_name(name))
+    if (!requested_clockface_name(panel, name))
     {
-        send_result(false, "Clock face not found", 404);
+        send_result(panel, false, "Clock face not found", 404);
         return;
     }
     JsonDocument document;
@@ -308,7 +300,7 @@ static void send_clockface_assets()
     File directory = LittleFS.open((String("/clockface/") + name).c_str());
     if (!directory || !directory.isDirectory())
     {
-        send_result(false, "Clock face not found", 404);
+        send_result(panel, false, "Clock face not found", 404);
         return;
     }
     for (File file = directory.openNextFile(); file;
@@ -324,77 +316,77 @@ static void send_clockface_assets()
             assets.add(asset);
     }
     directory.close();
-    send_json(document);
+    send_json(panel, document);
 }
 
-static void save_clockface_project()
+static void save_clockface_project(ControlPanelService &panel)
 {
-    if (!allow_project_write()) return;
+    if (!allow_project_write(panel)) return;
     String name;
-    const String json = g_server.arg("json");
-    if (!requested_clockface_name(name) || name.length() >= AppSettings::kCustomClockFaceNameMax || !json.length() ||
+    const String json = panel.state().server.arg("json");
+    if (!requested_clockface_name(panel, name) || name.length() >= AppSettings::kCustomClockFaceNameMax || !json.length() ||
         json.length() > ProjectContract::MaxBytes)
     {
-        send_result(false, "Invalid clock face project", 400);
+        send_result(panel, false, "Invalid clock face project", 400);
         return;
     }
     JsonDocument document;
     if (deserializeJson(document, json) ||
         !ProjectContract::valid(document, false, json.length()))
     {
-        send_result(false, "Invalid clock face JSON", 400);
+        send_result(panel, false, "Invalid clock face JSON", 400);
         return;
     }
     LittleFS.mkdir("/clockface");
     LittleFS.mkdir((String("/clockface/") + name).c_str());
     const String directory = String("/clockface/") + name;
-    if ((g_server.arg("create") == "1" && LittleFS.exists((directory + "/clockface.json").c_str())) ||
+    if ((panel.state().server.arg("create") == "1" && LittleFS.exists((directory + "/clockface.json").c_str())) ||
         !ProjectContract::ready(document, directory))
     {
-        send_result(false, "Project exists or a referenced asset is missing", 409);
+        send_result(panel, false, "Project exists or a referenced asset is missing", 409);
         return;
     }
     if (!ControlPanelUpload::saveJson(
             String("/clockface/") + name + "/clockface.json", json))
     {
-        send_result(false, "Could not save clock face", 500);
+        send_result(panel, false, "Could not save clock face", 500);
         return;
     }
-    if (g_events) g_events->clockProjectCommitted(name.c_str());
-    send_result(true, "Clock face saved");
+    if (panel.state().events) panel.state().events->clockProjectCommitted(name.c_str());
+    send_result(panel, true, "Clock face saved");
 }
 
-static void select_clockface_project()
+static void select_clockface_project(ControlPanelService &panel)
 {
-    if (!g_events)
+    if (!panel.state().events)
     {
-        send_result(false, "Control service is unavailable", 503);
+        send_result(panel, false, "Control service is unavailable", 503);
         return;
     }
     String name;
-    const bool clear = g_server.arg("clear") == "1";
-    if (!clear && !requested_clockface_name(name))
+    const bool clear = panel.state().server.arg("clear") == "1";
+    if (!clear && !requested_clockface_name(panel, name))
     {
-        send_result(false, "Invalid clock face name", 400);
+        send_result(panel, false, "Invalid clock face name", 400);
         return;
     }
-    const ControlPanelSnapshot snapshot = g_events->controlPanelSnapshot();
+    const ControlPanelSnapshot snapshot = panel.state().events->controlPanelSnapshot();
     if (!clear && !ProjectContract::validFile(
             String("/clockface/") + name + "/clockface.json", false, snapshot.settings.language))
     {
-        send_result(false, "Clock face not found", 404);
+        send_result(panel, false, "Clock face not found", 404);
         return;
     }
-    const bool applied = g_events->applyControlAppearance(
+    const bool applied = panel.state().events->applyControlAppearance(
         snapshot.settings.language, snapshot.brightness,
         snapshot.settings.face_customization, snapshot.settings.time_format,
         clear ? "" : name.c_str(), snapshot.settings.loading_screen);
-    send_result(applied, applied ? "Clock face selected" : "Clock face was not selected", applied ? 200 : 500);
+    send_result(panel, applied, applied ? "Clock face selected" : "Clock face was not selected", applied ? 200 : 500);
 }
 
-static void receive_clockface_asset_upload()
+static void receive_clockface_asset_upload(ControlPanelService &panel)
 {
-    auto &state = active_control_panel->state();
+    auto &state = panel.state();
     HTTPUpload &upload = state.server.upload();
     if (upload.status == UPLOAD_FILE_START)
     {
@@ -407,7 +399,7 @@ static void receive_clockface_asset_upload()
         String target;
         String project;
         const String name = safe_clockface_asset_name(upload.filename);
-        if (requested_clockface_name(project) && name.length() && name == upload.filename)
+        if (requested_clockface_name(panel, project) && name.length() && name == upload.filename)
         {
             LittleFS.mkdir("/clockface");
             LittleFS.mkdir((String("/clockface/") + project).c_str());
@@ -428,34 +420,34 @@ static void receive_clockface_asset_upload()
         state.clockface_upload.receive(upload);
 }
 
-static void finish_clockface_asset_upload()
+static void finish_clockface_asset_upload(ControlPanelService &panel)
 {
-    if (!allow_project_write())
+    if (!allow_project_write(panel))
     {
-        active_control_panel->state().clockface_upload.reset();
+        panel.state().clockface_upload.reset();
         return;
     }
-    const char *error = active_control_panel->state().clockface_upload.finish();
-    send_result(!error, error ? error : "Clock-face asset saved", error ? 400 : 200);
+    const char *error = panel.state().clockface_upload.finish();
+    send_result(panel, !error, error ? error : "Clock-face asset saved", error ? 400 : 200);
 }
 
-static void send_clockface_asset()
+static void send_clockface_asset(ControlPanelService &panel)
 {
     String face;
-    const String asset = safe_clockface_asset_name(g_server.arg("name"));
-    if (!requested_clockface_name(face) || !asset.length())
+    const String asset = safe_clockface_asset_name(panel.state().server.arg("name"));
+    if (!requested_clockface_name(panel, face) || !asset.length())
     {
-        send_result(false, "Clock-face asset not found", 404);
+        send_result(panel, false, "Clock-face asset not found", 404);
         return;
     }
     File file = LittleFS.open(
         (String("/clockface/") + face + "/" + asset).c_str(), "r");
     if (!file)
     {
-        send_result(false, "Clock-face asset not found", 404);
+        send_result(panel, false, "Clock-face asset not found", 404);
         return;
     }
-    send_clockface_file(file, "image/png");
+    send_clockface_file(panel, file, "image/png");
     file.close();
 }
 
@@ -479,20 +471,20 @@ static bool unused_revision(const JsonDocument &project, const String &asset)
     });
 }
 
-static void project_orphans(bool remove)
+static void project_orphans(ControlPanelService &panel, bool remove)
 {
-    if (remove && !allow_project_write()) return;
-    const String kind = g_server.arg("kind");
+    if (remove && !allow_project_write(panel)) return;
+    const String kind = panel.state().server.arg("kind");
     const bool loading = kind == "loading";
-    const String name = g_server.arg("name");
+    const String name = panel.state().server.arg("name");
     if ((!loading && kind != "clockface") || !name.length() ||
         (loading ? safe_loading_name(name) : safe_clockface_name(name)) != name)
-        return send_result(false, "Invalid project", 400);
+        return send_result(panel, false, "Invalid project", 400);
 
-    const auto &state = active_control_panel->state();
-    if (ConfigurationArchive::recoveryPending() || active_control_panel->backgroundNetworkActive() ||
+    const auto &state = panel.state();
+    if (ConfigurationArchive::recoveryPending() || panel.backgroundNetworkActive() ||
         (state.revision_upload_seen && uint32_t(millis() - state.revision_upload_ms) < 30000))
-        return send_result(false, "Transfer in progress; try again shortly", 409);
+        return send_result(panel, false, "Transfer in progress; try again shortly", 409);
 
     // Re-open the committed manifest on every POST, even after a successful preview.
     const String root = String("/") + kind + "/" + name;
@@ -501,29 +493,29 @@ static void project_orphans(bool remove)
     if (!manifest || manifest.isDirectory() || manifest.size() > ProjectContract::MaxBytes ||
         deserializeJson(project, manifest) || !ProjectContract::valid(project, loading, manifest.size()) ||
         (project["protected"] | false))
-        return send_result(false, "Invalid or protected project", 409);
+        return send_result(panel, false, "Invalid or protected project", 409);
     manifest.close();
     if (!ProjectContract::ready(project, root))
-        return send_result(false, "Incomplete project", 409);
+        return send_result(panel, false, "Incomplete project", 409);
 
     if (remove)
     {
-        const String asset = g_server.arg("confirm");
+        const String asset = panel.state().server.arg("confirm");
         if (!unused_revision(project, asset))
-            return send_result(false, "Not an unused revision", 409);
+            return send_result(panel, false, "Not an unused revision", 409);
         const String path = root + "/" + asset;
         File image = LittleFS.open(path.c_str(), "r");
-        if (!image || image.isDirectory() || String(image.size()) != g_server.arg("bytes"))
-            return send_result(false, "Image changed; preview again", 409);
+        if (!image || image.isDirectory() || String(image.size()) != panel.state().server.arg("bytes"))
+            return send_result(panel, false, "Image changed; preview again", 409);
         image.close();
         if (!LittleFS.remove(path.c_str()))
-            return send_result(false, "Image removal failed", 500);
+            return send_result(panel, false, "Image removal failed", 500);
         lv_image_cache_drop((String("S:") + path).c_str());
-        return send_result(true, "Unused image removed");
+        return send_result(panel, true, "Unused image removed");
     }
 
     File directory = LittleFS.open(root.c_str());
-    if (!directory || !directory.isDirectory()) return send_result(false, "Missing project", 404);
+    if (!directory || !directory.isDirectory()) return send_result(panel, false, "Missing project", 404);
     JsonDocument response;
     JsonArray images = response["images"].to<JsonArray>();
     for (File entry = directory.openNextFile(); entry; entry = directory.openNextFile())
@@ -537,22 +529,24 @@ static void project_orphans(bool remove)
         image["name"] = asset;
         image["bytes"] = entry.size();
     }
-    if (response.overflowed()) return send_result(false, "Preview unavailable", 503);
-    send_json(response);
+    if (response.overflowed()) return send_result(panel, false, "Preview unavailable", 503);
+    send_json(panel, response);
 }
 
-void register_control_panel_clockface_routes_impl(WebServer &server) {
-    maintenance_route(server, "/api/project/orphans", HTTP_GET, [] { project_orphans(false); });
-    maintenance_route(server, "/api/project/orphans", HTTP_POST, [] { project_orphans(true); });
-    server.on("/api/clockface/list", HTTP_GET, send_clockface_list);
-    server.on("/api/clockface/fonts", HTTP_GET, send_clockface_fonts);
-    server.on("/api/clockface/glyph", HTTP_GET, send_clockface_glyph);
-    server.on("/api/clockface/project", HTTP_GET, send_clockface_project);
-    server.on("/api/clockface/assets", HTTP_GET, send_clockface_assets);
-    server.on("/api/clockface/project", HTTP_POST, save_clockface_project);
-    server.on("/api/clockface/select", HTTP_POST, select_clockface_project);
-    server.on("/api/clockface/asset", HTTP_GET, send_clockface_asset);
-    server.on("/api/clockface/asset/upload", HTTP_POST, finish_clockface_asset_upload, receive_clockface_asset_upload);
+void register_control_panel_clockface_routes_impl(ControlPanelService &panel)
+{
+    auto &server = panel.state().server;
+    maintenance_route(panel, "/api/project/orphans", HTTP_GET, [&panel] { project_orphans(panel, false); });
+    maintenance_route(panel, "/api/project/orphans", HTTP_POST, [&panel] { project_orphans(panel, true); });
+    server.on("/api/clockface/list", HTTP_GET, panel_handler<send_clockface_list>(panel));
+    server.on("/api/clockface/fonts", HTTP_GET, panel_handler<send_clockface_fonts>(panel));
+    server.on("/api/clockface/glyph", HTTP_GET, panel_handler<send_clockface_glyph>(panel));
+    server.on("/api/clockface/project", HTTP_GET, panel_handler<send_clockface_project>(panel));
+    server.on("/api/clockface/assets", HTTP_GET, panel_handler<send_clockface_assets>(panel));
+    server.on("/api/clockface/project", HTTP_POST, panel_handler<save_clockface_project>(panel));
+    server.on("/api/clockface/select", HTTP_POST, panel_handler<select_clockface_project>(panel));
+    server.on("/api/clockface/asset", HTTP_GET, panel_handler<send_clockface_asset>(panel));
+    server.on("/api/clockface/asset/upload", HTTP_POST, panel_handler<finish_clockface_asset_upload>(panel), panel_handler<receive_clockface_asset_upload>(panel));
 }
 } // namespace
 
@@ -561,7 +555,7 @@ String safe_clockface_name(const String &source)
     return safe_clockface_name_impl(source);
 }
 
-void register_control_panel_clockface_routes(WebServer &server)
+void register_control_panel_clockface_routes(ControlPanelService &panel)
 {
-    register_control_panel_clockface_routes_impl(server);
+    register_control_panel_clockface_routes_impl(panel);
 }

@@ -1,5 +1,5 @@
 // Station-only, read-only snapshot. No request URLs, credentials or filenames.
-static void send_runtime_metrics()
+static void send_runtime_metrics(ControlPanelService &panel)
 {
     using namespace runtime_metrics;
     static const char *const names[] = {
@@ -55,7 +55,7 @@ static void send_runtime_metrics()
     document["target"] = "desktop";
 #endif
     if (document.overflowed())
-        control_panel_send_result(false, "Diagnostics unavailable", 503);
+        send_result(panel, false, "Diagnostics unavailable", 503);
     else
-        control_panel_send_json(document);
+        send_json(panel, document);
 }

@@ -45,22 +45,14 @@ LV_FONT_DECLARE(lv_font_seven_segment_96);
 namespace
 {
 
-#define g_events (active_control_panel->state().events)
-#define g_server (active_control_panel->state().server)
-#define g_routes_ready (active_control_panel->state().routes_ready)
-#define g_server_running (active_control_panel->state().server_running)
-#define g_mdns_running (active_control_panel->state().mdns_running)
-#define g_sound_library (active_control_panel->state().sound_library)
-#define g_configuration_archive (active_control_panel->state().configuration_archive)
-
-static bool read_uint(
+static bool read_uint(ControlPanelService &panel,
     const char *name, uint32_t minimum, uint32_t maximum,
     uint32_t &value)
 {
-    if (!g_server.hasArg(name))
+    if (!panel.state().server.hasArg(name))
         return false;
 
-    const String text = g_server.arg(name);
+    const String text = panel.state().server.arg(name);
     if (!text.length())
         return false;
     for (const char character : text)
@@ -76,19 +68,19 @@ static bool read_uint(
     return true;
 }
 
-static bool read_optional_uint(
+static bool read_optional_uint(ControlPanelService &panel,
     const char *name, uint32_t minimum, uint32_t maximum,
     uint32_t &value)
 {
-    return !g_server.hasArg(name) ||
-           read_uint(name, minimum, maximum, value);
+    return !panel.state().server.hasArg(name) ||
+           read_uint(panel, name, minimum, maximum, value);
 }
 
-static bool read_sound_arg(const char *name, String &sound)
+static bool read_sound_arg(ControlPanelService &panel, const char *name, String &sound)
 {
-    if (!g_server.hasArg(name))
+    if (!panel.state().server.hasArg(name))
         return false;
-    sound = g_server.arg(name);
+    sound = panel.state().server.arg(name);
     for (size_t i = 0; i < SoundSelector::count(); ++i)
     {
         const char *path = SoundSelector::pathAt(i);
@@ -101,9 +93,9 @@ static bool read_sound_arg(const char *name, String &sound)
     return false;
 }
 
-static bool read_sound(String &sound)
+static bool read_sound(ControlPanelService &panel, String &sound)
 {
-    return read_sound_arg("sound", sound);
+    return read_sound_arg(panel, "sound", sound);
 }
 static void append_mqtt_json(
     JsonObject mqtt, const MqttSnapshot &snapshot, bool compact = false)
@@ -140,18 +132,18 @@ static void append_mqtt_json(
     mqtt["temperature"] = snapshot.temperature;
 }
 
-static void send_state()
+static void send_state(ControlPanelService &panel)
 {
-    if (!g_events)
+    if (!panel.state().events)
     {
-        send_result(false, "Control service is unavailable", 503);
+        send_result(panel, false, "Control service is unavailable", 503);
         return;
     }
 
     const ControlPanelSnapshot snapshot =
-        g_events->controlPanelSnapshot();
+        panel.state().events->controlPanelSnapshot();
     JsonDocument document;
-    document["maintenanceAllowed"] = active_control_panel->maintenanceAllowed();
+    document["maintenanceAllowed"] = panel.maintenanceAllowed();
 
     JsonObject appearance =
         document["appearance"].to<JsonObject>();
@@ -259,7 +251,7 @@ static void send_state()
     location["timezone"] = snapshot.location.timezone;
 
     JsonArray sounds = document["sounds"].to<JsonArray>();
-    g_sound_library.appendSnapshot(sounds, snapshot);
+    panel.state().sound_library.appendSnapshot(sounds, snapshot);
     const size_t filesystem_total = LittleFS.totalBytes();
     const size_t filesystem_used = LittleFS.usedBytes();
     JsonObject storage =
@@ -275,21 +267,21 @@ static void send_state()
     append_mqtt_json(
         document["mqtt"].to<JsonObject>(), snapshot.mqtt);
 
-    send_json(document);
+    send_json(panel, document);
 }
 
-static void send_status()
+static void send_status(ControlPanelService &panel)
 {
-    if (!g_events)
+    if (!panel.state().events)
     {
-        send_result(false, "Control service is unavailable", 503);
+        send_result(panel, false, "Control service is unavailable", 503);
         return;
     }
 
     const ControlPanelSnapshot snapshot =
-        g_events->controlPanelSnapshot();
+        panel.state().events->controlPanelSnapshot();
     JsonDocument document;
-    document["maintenanceAllowed"] = active_control_panel->maintenanceAllowed();
+    document["maintenanceAllowed"] = panel.maintenanceAllowed();
     document["timer"]["active"] = snapshot.timer.active;
     document["timer"]["remaining"] =
         snapshot.timer.remaining_seconds;
@@ -314,7 +306,7 @@ static void send_status()
         document["update"].to<JsonObject>(), snapshot.update, true);
     append_mqtt_json(
         document["mqtt"].to<JsonObject>(), snapshot.mqtt, true);
-    send_json(document);
+    send_json(panel, document);
 }
 static void catalog_projects(JsonArray items, bool loading)
 {
@@ -341,16 +333,16 @@ static void catalog_projects(JsonArray items, bool loading)
     }
 }
 
-static void send_appearance_catalog()
+static void send_appearance_catalog(ControlPanelService &panel)
 {
     JsonDocument document;
     catalog_projects(document["faces"].to<JsonArray>(), false);
     catalog_projects(document["screens"].to<JsonArray>(), true);
-    if (document.overflowed()) return send_result(false, "Catalog too large", 503);
-    send_json(document);
+    if (document.overflowed()) return send_result(panel, false, "Catalog too large", 503);
+    send_json(panel, document);
 }
 
-static void apply_appearance()
+static void apply_appearance(ControlPanelService &panel)
 {
     uint32_t language = 0;
     uint32_t brightness = 0;
@@ -365,55 +357,55 @@ static void apply_appearance()
         static_cast<uint8_t>(face_customization.colon_blink);
     uint32_t continuous_seconds =
         face_customization.continuous_seconds ? 1 : 0;
-    if (!read_uint(
+    if (!read_uint(panel,
             "language", 0, UI_LANGUAGE_COUNT - 1, language) ||
-        !read_uint("brightness", 0, kBrightnessMax, brightness) ||
-         !read_uint(
+        !read_uint(panel, "brightness", 0, kBrightnessMax, brightness) ||
+         !read_uint(panel,
              "hourFormat", 0,
              static_cast<uint8_t>(HourFormat::Count) - 1,
              hour_format) ||
-         !read_uint("showSeconds", 0, 1, show_seconds) ||
-        !read_uint(
+         !read_uint(panel, "showSeconds", 0, 1, show_seconds) ||
+        !read_uint(panel,
             "animationSpeed", 0,
              static_cast<uint8_t>(
                  FlipAnimationSpeed::Count) -
                  1,
             flip_speed) ||
-         !read_uint("colonBlink", 0,
+         !read_uint(panel, "colonBlink", 0,
              static_cast<uint8_t>(ColonBlinkInterval::Count) - 1,
              colon_blink) ||
-         !read_uint("continuousSeconds", 0, 1, continuous_seconds))
+         !read_uint(panel, "continuousSeconds", 0, 1, continuous_seconds))
     {
-        send_result(false, "Invalid appearance settings", 400);
+        send_result(panel, false, "Invalid appearance settings", 400);
         return;
     }
-    if (g_server.hasArg("customClockFace"))
-        custom_clock_face = safe_clockface_name(g_server.arg("customClockFace"));
-    if (g_server.hasArg("customClockFace") &&
-        g_server.arg("customClockFace").length() && !custom_clock_face.length())
+    if (panel.state().server.hasArg("customClockFace"))
+        custom_clock_face = safe_clockface_name(panel.state().server.arg("customClockFace"));
+    if (panel.state().server.hasArg("customClockFace") &&
+        panel.state().server.arg("customClockFace").length() && !custom_clock_face.length())
     {
-        send_result(false, "Invalid custom clock face", 400);
+        send_result(panel, false, "Invalid custom clock face", 400);
         return;
     }
-    if (g_server.hasArg("loadingScreen"))
-        loading_screen = safe_loading_name(g_server.arg("loadingScreen"));
-    if (g_server.hasArg("loadingScreen") &&
-        g_server.arg("loadingScreen").length() && !loading_screen.length())
+    if (panel.state().server.hasArg("loadingScreen"))
+        loading_screen = safe_loading_name(panel.state().server.arg("loadingScreen"));
+    if (panel.state().server.hasArg("loadingScreen") &&
+        panel.state().server.arg("loadingScreen").length() && !loading_screen.length())
     {
-        send_result(false, "Invalid loading screen", 400);
+        send_result(panel, false, "Invalid loading screen", 400);
         return;
     }
     const auto requested_language = static_cast<UiLanguage>(language);
     if (custom_clock_face.length() && !ProjectContract::validFile(
             String("/clockface/") + custom_clock_face + "/clockface.json", false, requested_language))
     {
-        send_result(false, "Invalid clock face project", 400);
+        send_result(panel, false, "Invalid clock face project", 400);
         return;
     }
     if (loading_screen.length() && !ProjectContract::validFile(
             String("/loading/") + loading_screen + "/loading.json", true, requested_language))
     {
-        send_result(false, "Loading screen not found", 404);
+        send_result(panel, false, "Loading screen not found", 404);
         return;
     }
 
@@ -426,49 +418,49 @@ static void apply_appearance()
     face_customization.colon_blink =
         static_cast<ColonBlinkInterval>(colon_blink);
     face_customization.continuous_seconds = continuous_seconds != 0;
-    const bool applied = g_events &&
-        g_events->applyControlAppearance(
+    const bool applied = panel.state().events &&
+        panel.state().events->applyControlAppearance(
             requested_language,
             static_cast<uint8_t>(brightness),
             face_customization,
             time_format,
             custom_clock_face.c_str(),
             loading_screen.c_str());
-    send_result(
+    send_result(panel,
         applied,
         applied ? "Appearance updated" : "Appearance was not updated",
         applied ? 200 : 500);
 }
 
-static void apply_screensaver()
+static void apply_screensaver(ControlPanelService &panel)
 {
     uint32_t mode = 0;
     uint32_t delay = 0;
-    const String action = g_server.arg("action");
+    const String action = panel.state().server.arg("action");
     const bool launch_now = action == "launch";
     if ((!launch_now && action != "save") ||
-        !read_uint(
+        !read_uint(panel,
             "mode", 0,
             static_cast<uint8_t>(
                 ScreensaverMode::Count) -
                 1,
             mode) ||
-        !read_uint(
+        !read_uint(panel,
             "delay", 0,
             kScreensaverDelayCount - 1,
             delay))
     {
-        send_result(
+        send_result(panel,
             false, "Invalid screensaver settings", 400);
         return;
     }
 
-    const bool applied = g_events &&
-        g_events->applyControlScreensaver(
+    const bool applied = panel.state().events &&
+        panel.state().events->applyControlScreensaver(
             static_cast<ScreensaverMode>(mode),
             static_cast<uint8_t>(delay),
             launch_now);
-    send_result(
+    send_result(panel,
         applied,
         applied
             ? (launch_now
@@ -479,23 +471,23 @@ static void apply_screensaver()
 }
 
 #ifdef MACLOCK_LOCAL
-static void show_local_manual_page()
+static void show_local_manual_page(ControlPanelService &panel)
 {
     uint32_t page = 0;
-    if (!read_uint("page", 0, 20, page) || !g_events ||
-        !g_events->showLocalManualPage(static_cast<uint8_t>(page)))
+    if (!read_uint(panel, "page", 0, 20, page) || !panel.state().events ||
+        !panel.state().events->showLocalManualPage(static_cast<uint8_t>(page)))
     {
-        send_result(false, "Invalid manual page", 400);
+        send_result(panel, false, "Invalid manual page", 400);
         return;
     }
-    send_result(true, "Manual page displayed", 200);
+    send_result(panel, true, "Manual page displayed", 200);
 }
 #endif
 
-static void apply_location()
+static void apply_location(ControlPanelService &panel)
 {
-    String city = g_server.arg("city");
-    String country = g_server.arg("country");
+    String city = panel.state().server.arg("city");
+    String country = panel.state().server.arg("country");
     city.trim();
     country.trim();
     country.toUpperCase();
@@ -507,40 +499,40 @@ static void apply_location()
     if (!city.length() || city.length() > 48 ||
         !country_valid)
     {
-        send_result(false, "Invalid location settings", 400);
+        send_result(panel, false, "Invalid location settings", 400);
         return;
     }
 
-    const bool applied = g_events &&
-        g_events->applyControlLocation(
+    const bool applied = panel.state().events &&
+        panel.state().events->applyControlLocation(
             city.c_str(), country.c_str());
-    send_result(
+    send_result(panel,
         applied,
         applied ? "Location update started"
                 : "Location was not updated",
         applied ? 200 : 500);
 }
 
-static void apply_mqtt()
+static void apply_mqtt(ControlPanelService &panel)
 {
     uint32_t enabled = 0;
     uint32_t port = 0;
     uint32_t clear_password = 0;
-    String host = g_server.arg("host");
-    String username = g_server.arg("username");
-    String password = g_server.arg("password");
+    String host = panel.state().server.arg("host");
+    String username = panel.state().server.arg("username");
+    String password = panel.state().server.arg("password");
     host.trim();
     username.trim();
 
-    if (!read_uint("enabled", 0, 1, enabled) ||
-        !read_uint("port", 1, 65535, port) ||
-        !read_uint("clearPassword", 0, 1, clear_password) ||
+    if (!read_uint(panel, "enabled", 0, 1, enabled) ||
+        !read_uint(panel, "port", 1, 65535, port) ||
+        !read_uint(panel, "clearPassword", 0, 1, clear_password) ||
         host.length() > kMqttHostMaxLength ||
         username.length() > kMqttUsernameMaxLength ||
         password.length() > kMqttPasswordMaxLength ||
         (enabled != 0 && !host.length()))
     {
-        send_result(false, "Invalid MQTT settings", 400);
+        send_result(panel, false, "Invalid MQTT settings", 400);
         return;
     }
 
@@ -553,17 +545,17 @@ static void apply_mqtt()
         sizeof(settings.username));
     const char *new_password =
         password.length() ? password.c_str() : nullptr;
-    const bool applied = g_events &&
-        g_events->applyControlMqtt(
+    const bool applied = panel.state().events &&
+        panel.state().events->applyControlMqtt(
             settings, new_password, clear_password != 0);
-    send_result(
+    send_result(panel,
         applied,
         applied ? "MQTT settings saved"
                 : "MQTT settings were not saved",
         applied ? 200 : 500);
 }
 
-static void apply_alarm()
+static void apply_alarm(ControlPanelService &panel)
 {
     uint32_t index = 0;
     uint32_t enabled = 0;
@@ -575,24 +567,24 @@ static void apply_alarm()
     uint32_t gradual_volume = 0;
     uint32_t sunrise = 0;
     String sound;
-    String label = g_server.arg("label");
+    String label = panel.state().server.arg("label");
     label.trim();
-    if (!read_uint(
+    if (!read_uint(panel,
             "index", 0, kControlPanelAlarmCount - 1, index) ||
-        !read_uint("enabled", 0, 1, enabled) ||
-        !read_uint("hour", 0, 23, hour) ||
-        !read_uint("minute", 0, 59, minute) ||
-        !read_uint("weekdays", 0, 0x7F, weekdays) ||
-        !read_uint(
+        !read_uint(panel, "enabled", 0, 1, enabled) ||
+        !read_uint(panel, "hour", 0, 23, hour) ||
+        !read_uint(panel, "minute", 0, 59, minute) ||
+        !read_uint(panel, "weekdays", 0, 0x7F, weekdays) ||
+        !read_uint(panel,
             "volume", 0, kAudioVolumeLevelCount - 1, volume) ||
-        !read_uint("oneTime", 0, 1, one_time) ||
-        !read_uint(
+        !read_uint(panel, "oneTime", 0, 1, one_time) ||
+        !read_uint(panel,
             "gradualVolume", 0, 1, gradual_volume) ||
-        !read_uint("sunrise", 0, 1, sunrise) ||
+        !read_uint(panel, "sunrise", 0, 1, sunrise) ||
         label.length() > kAlarmLabelMaxLength ||
-        !read_sound(sound))
+        !read_sound(panel, sound))
     {
-        send_result(false, "Invalid alarm settings", 400);
+        send_result(panel, false, "Invalid alarm settings", 400);
         return;
     }
 
@@ -608,29 +600,29 @@ static void apply_alarm()
     strlcpy(
         alarm.label, label.c_str(), sizeof(alarm.label));
     strlcpy(alarm.sound, sound.c_str(), sizeof(alarm.sound));
-    const bool applied = g_events &&
-        g_events->applyControlAlarm(index, alarm);
-    send_result(
+    const bool applied = panel.state().events &&
+        panel.state().events->applyControlAlarm(index, alarm);
+    send_result(panel,
         applied,
         applied ? "Alarm saved" : "Alarm was not saved",
         applied ? 200 : 500);
 }
 
-static void apply_timer()
+static void apply_timer(ControlPanelService &panel)
 {
     uint32_t minutes = 0;
     uint32_t volume = 0;
     String sound;
-    const String action = g_server.arg("action");
+    const String action = panel.state().server.arg("action");
     const bool start = action == "start";
     const bool cancel = action == "cancel";
     if ((!start && !cancel && action != "save") ||
-        !read_uint("minutes", 1, 1440, minutes) ||
-        !read_uint(
+        !read_uint(panel, "minutes", 1, 1440, minutes) ||
+        !read_uint(panel,
             "volume", 0, kAudioVolumeLevelCount - 1, volume) ||
-        !read_sound(sound))
+        !read_sound(panel, sound))
     {
-        send_result(false, "Invalid timer settings", 400);
+        send_result(panel, false, "Invalid timer settings", 400);
         return;
     }
 
@@ -638,29 +630,29 @@ static void apply_timer()
     timer.minutes = static_cast<uint16_t>(minutes);
     timer.volume = static_cast<uint8_t>(volume);
     strlcpy(timer.sound, sound.c_str(), sizeof(timer.sound));
-    const bool applied = g_events &&
-        g_events->applyControlTimer(timer, start, cancel);
-    send_result(
+    const bool applied = panel.state().events &&
+        panel.state().events->applyControlTimer(timer, start, cancel);
+    send_result(panel,
         applied,
         cancel ? "Timer cancelled"
                : (start ? "Timer started" : "Timer defaults saved"),
         applied ? 200 : 500);
 }
 
-static void apply_night()
+static void apply_night(ControlPanelService &panel)
 {
     uint32_t enabled = 0;
     uint32_t start = 0;
     uint32_t end = 0;
     uint32_t screen_off = 0;
     uint32_t off_hour = 0;
-    if (!read_uint("enabled", 0, 1, enabled) ||
-        !read_uint("start", 0, 23, start) ||
-        !read_uint("end", 0, 23, end) ||
-        !read_uint("screenOff", 0, 1, screen_off) ||
-        !read_uint("offHour", 0, 23, off_hour))
+    if (!read_uint(panel, "enabled", 0, 1, enabled) ||
+        !read_uint(panel, "start", 0, 23, start) ||
+        !read_uint(panel, "end", 0, 23, end) ||
+        !read_uint(panel, "screenOff", 0, 1, screen_off) ||
+        !read_uint(panel, "offHour", 0, 23, off_hour))
     {
-        send_result(false, "Invalid night-mode settings", 400);
+        send_result(panel, false, "Invalid night-mode settings", 400);
         return;
     }
 
@@ -670,15 +662,15 @@ static void apply_night()
     settings.end_hour = static_cast<uint8_t>(end);
     settings.screen_off_enabled = screen_off != 0;
     settings.screen_off_hour = static_cast<uint8_t>(off_hour);
-    const bool applied = g_events &&
-        g_events->applyControlNightMode(settings);
-    send_result(
+    const bool applied = panel.state().events &&
+        panel.state().events->applyControlNightMode(settings);
+    send_result(panel,
         applied,
         applied ? "Night mode saved" : "Night mode was not saved",
         applied ? 200 : 500);
 }
 
-static void apply_chime()
+static void apply_chime(ControlPanelService &panel)
 {
     uint32_t mode = 0;
     uint32_t volume = 0;
@@ -686,17 +678,17 @@ static void apply_chime()
     uint32_t quiet_start = 0;
     uint32_t quiet_end = 0;
     String sound;
-    if (!read_uint(
+    if (!read_uint(panel,
             "mode", 0,
             static_cast<uint8_t>(ChimeMode::Count) - 1, mode) ||
-        !read_uint(
+        !read_uint(panel,
             "volume", 0, kAudioVolumeLevelCount - 1, volume) ||
-        !read_uint("quiet", 0, 1, quiet) ||
-        !read_uint("quietStart", 0, 23, quiet_start) ||
-        !read_uint("quietEnd", 0, 23, quiet_end) ||
-        !read_sound(sound))
+        !read_uint(panel, "quiet", 0, 1, quiet) ||
+        !read_uint(panel, "quietStart", 0, 23, quiet_start) ||
+        !read_uint(panel, "quietEnd", 0, 23, quiet_end) ||
+        !read_sound(panel, sound))
     {
-        send_result(false, "Invalid chime settings", 400);
+        send_result(panel, false, "Invalid chime settings", 400);
         return;
     }
 
@@ -708,109 +700,111 @@ static void apply_chime()
         static_cast<uint8_t>(quiet_start);
     settings.quiet_end_hour =
         static_cast<uint8_t>(quiet_end);
-    const bool applied = g_events &&
-        g_events->applyControlChime(settings, sound.c_str());
-    send_result(
+    const bool applied = panel.state().events &&
+        panel.state().events->applyControlChime(settings, sound.c_str());
+    send_result(panel,
         applied,
         applied ? "Chime settings saved"
                 : "Chime settings were not saved",
         applied ? 200 : 500);
 }
 
-static void preview_sound()
+static void preview_sound(ControlPanelService &panel)
 {
     uint32_t volume = 0;
     String sound;
-    if (!read_uint("volume", 10, 100, volume) ||
+    if (!read_uint(panel, "volume", 10, 100, volume) ||
         !audio_volume_is_level(static_cast<uint8_t>(volume)) ||
-        !read_sound(sound))
+        !read_sound(panel, sound))
     {
-        send_result(false, "Invalid sound preview", 400);
+        send_result(panel, false, "Invalid sound preview", 400);
         return;
     }
 
-    const bool started = g_events &&
-        g_events->previewControlSound(
+    const bool started = panel.state().events &&
+        panel.state().events->previewControlSound(
             sound.c_str(), static_cast<uint8_t>(volume));
-    send_result(
+    send_result(panel,
         started,
         started ? "Playing sound" : "Sound could not be played",
         started ? 200 : 500);
 }
 
-static void preview_loading_screen()
+static void preview_loading_screen(ControlPanelService &panel)
 {
-    const String screen = safe_loading_name(g_server.arg("screen"));
+    const String screen = safe_loading_name(panel.state().server.arg("screen"));
     if (!screen.length() || !ProjectContract::validFile(
             String("/loading/") + screen + "/loading.json", true, localization_get_language()))
     {
-        send_result(false, "Loading screen not found", 404);
+        send_result(panel, false, "Loading screen not found", 404);
         return;
     }
-    const bool started = g_events &&
-        g_events->previewControlLoadingScreen(screen.c_str());
-    send_result(started,
+    const bool started = panel.state().events &&
+        panel.state().events->previewControlLoadingScreen(screen.c_str());
+    send_result(panel, started,
         started ? "Loading screen preview started" :
             "Loading screen preview is unavailable",
         started ? 200 : 409);
 }
 
-static void apply_system_sounds()
+static void apply_system_sounds(ControlPanelService &panel)
 {
     uint32_t startup_volume = 0;
     uint32_t floppy_volume = 0;
     String startup;
     String floppy;
-    if (!read_sound_arg("startup", startup) ||
-        !read_uint(
+    if (!read_sound_arg(panel, "startup", startup) ||
+        !read_uint(panel,
             "startupVolume", 10, 100, startup_volume) ||
-        !read_sound_arg("floppy", floppy) ||
-        !read_uint(
+        !read_sound_arg(panel, "floppy", floppy) ||
+        !read_uint(panel,
             "floppyVolume", 10, 100, floppy_volume) ||
         !audio_volume_is_level(
             static_cast<uint8_t>(startup_volume)) ||
         !audio_volume_is_level(
             static_cast<uint8_t>(floppy_volume)))
     {
-        send_result(false, "Invalid system sound settings", 400);
+        send_result(panel, false, "Invalid system sound settings", 400);
         return;
     }
 
-    const bool applied = g_events &&
-        g_events->applyControlSystemSounds(
+    const bool applied = panel.state().events &&
+        panel.state().events->applyControlSystemSounds(
             startup.c_str(),
             static_cast<uint8_t>(startup_volume),
             floppy.c_str(),
             static_cast<uint8_t>(floppy_volume));
-    send_result(
+    send_result(panel,
         applied,
         applied ? "System sounds saved"
                 : "System sounds were not saved",
         applied ? 200 : 500);
 }
 
-void register_control_panel_settings_routes_impl(WebServer &server) {
-    server.on("/api/state", HTTP_GET, send_state);
-    server.on("/api/appearance/catalog", HTTP_GET, send_appearance_catalog);
-    server.on("/api/status", HTTP_GET, send_status);
-    server.on("/api/appearance", HTTP_POST, apply_appearance);
-    server.on("/api/loading/preview", HTTP_POST, preview_loading_screen);
+void register_control_panel_settings_routes_impl(ControlPanelService &panel)
+{
+    auto &server = panel.state().server;
+    server.on("/api/state", HTTP_GET, panel_handler<send_state>(panel));
+    server.on("/api/appearance/catalog", HTTP_GET, panel_handler<send_appearance_catalog>(panel));
+    server.on("/api/status", HTTP_GET, panel_handler<send_status>(panel));
+    server.on("/api/appearance", HTTP_POST, panel_handler<apply_appearance>(panel));
+    server.on("/api/loading/preview", HTTP_POST, panel_handler<preview_loading_screen>(panel));
 #ifdef MACLOCK_LOCAL
-    server.on("/api/manual/page", HTTP_POST, show_local_manual_page);
+    server.on("/api/manual/page", HTTP_POST, panel_handler<show_local_manual_page>(panel));
 #endif
-    server.on("/api/location", HTTP_POST, apply_location);
-    maintenance_route(server, "/api/mqtt", HTTP_POST, apply_mqtt);
-    server.on("/api/screensaver", HTTP_POST, apply_screensaver);
-    server.on("/api/alarm", HTTP_POST, apply_alarm);
-    server.on("/api/timer", HTTP_POST, apply_timer);
-    server.on("/api/night", HTTP_POST, apply_night);
-    server.on("/api/chime", HTTP_POST, apply_chime);
-    server.on("/api/sounds", HTTP_POST, apply_system_sounds);
-    server.on("/api/preview", HTTP_POST, preview_sound);
+    server.on("/api/location", HTTP_POST, panel_handler<apply_location>(panel));
+    maintenance_route(panel, "/api/mqtt", HTTP_POST, panel_handler<apply_mqtt>(panel));
+    server.on("/api/screensaver", HTTP_POST, panel_handler<apply_screensaver>(panel));
+    server.on("/api/alarm", HTTP_POST, panel_handler<apply_alarm>(panel));
+    server.on("/api/timer", HTTP_POST, panel_handler<apply_timer>(panel));
+    server.on("/api/night", HTTP_POST, panel_handler<apply_night>(panel));
+    server.on("/api/chime", HTTP_POST, panel_handler<apply_chime>(panel));
+    server.on("/api/sounds", HTTP_POST, panel_handler<apply_system_sounds>(panel));
+    server.on("/api/preview", HTTP_POST, panel_handler<preview_sound>(panel));
 }
 } // namespace
 
-void register_control_panel_settings_routes(WebServer &server)
+void register_control_panel_settings_routes(ControlPanelService &panel)
 {
-    register_control_panel_settings_routes_impl(server);
+    register_control_panel_settings_routes_impl(panel);
 }
