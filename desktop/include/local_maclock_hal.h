@@ -77,7 +77,8 @@ public:
     float temperature() const;
     float pressure() const;
     float humidity() const;
-    bool saveFramebuffer(const std::string &path) const;
+    void freezeRtc(uint32_t epoch);
+    bool saveFramebuffer(const std::string &path, bool backlit = false) const;
 
 private:
     uint32_t millis() const override;

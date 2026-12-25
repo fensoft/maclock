@@ -1,0 +1,77 @@
+"""Framebuffer regressions: MACLOCK_SIMULATOR=/path/to/executable python -m unittest discover -s tests."""
+import os
+from pathlib import Path
+import re
+import hashlib
+import sys
+import tempfile
+import unittest
+from urllib.parse import unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from visual_fixtures import capture
+
+SIMULATOR = os.environ.get("MACLOCK_SIMULATOR")
+
+
+class ManualLinks(unittest.TestCase):
+    def test_local_references(self):
+        for suffix in ("", ".fr", ".es", ".de", ".it"):
+            manual = ROOT / f"manual{suffix}.md"
+            links = re.findall(r'\]\(([^)]+)\)|(?:src|href)="([^"]+)"', manual.read_text(encoding="utf-8"))
+            self.assertTrue(links)
+            for markdown, html in links:
+                url = urlsplit(markdown or html)
+                if not url.scheme and url.path:
+                    with self.subTest(manual=manual.name, path=url.path):
+                        self.assertTrue((ROOT / unquote(url.path)).is_file())
+
+
+@unittest.skipUnless(SIMULATOR, "set MACLOCK_SIMULATOR to the desktop executable")
+class Visual(unittest.TestCase):
+    def read_frame(self, path):
+        header = b"P6\n320 240\n255\n"
+        data = path.read_bytes()
+        self.assertEqual(data[:len(header)], header, path)
+        pixels = data[len(header):]
+        self.assertEqual(len(pixels), 320 * 240 * 3, path)
+        rows = [pixels[i:i + 960] for i in range(0, len(pixels), 960)]
+        self.assertFalse(any(b"".join(rows[:16])), path)
+        self.assertFalse(any(b"".join(row[912:] for row in rows[16:])), path)
+        return b"".join(row[:912] for row in rows[16:])
+
+    def test_frames(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            capture(SIMULATOR, directory, "visual")
+            capture(SIMULATOR, directory, "legacy")
+            frames = {p.stem: self.read_frame(p) for p in directory.glob("*.ppm")}
+
+        def crop(name, x, y, width, height):
+            data = frames[name]
+            return b"".join(data[i:i + width * 3] for i in range(
+                (y * 304 + x) * 3, ((y + height) * 304 + x) * 3, 912))
+
+        faces = {p.parent.name for p in (ROOT / "data/clockface").glob("*/clockface.json")}
+        self.assertEqual(len({frames[name] for name in faces}), len(faces))
+        for name in faces | {"bounce", "stars"}:
+            with self.subTest(name=name):
+                region = crop(name, 30, 32, 244, 160)
+                self.assertNotEqual(region, region[:3] * (244 * 160))
+
+        # Fixed, non-animated central artwork and labels. Do not fingerprint
+        # whole frames: module reveals and screensaver positions can move.
+        for name, reference in {
+            "boot": "ab4045510bcc0a32", "legacy": "0b0baafa341ce6c9",
+            "loading": "eb27ea500200c947", "macintosh": "a72eacec2546e2a9",
+            "german": "c296e57a2222b105", "mqtt": "7977b5eabfabcb87",
+            "alarm": "adc712ab8908ad6a",
+        }.items():
+            with self.subTest(name=name):
+                digest = hashlib.sha256(crop(name, 80, 67, 144, 78)).hexdigest()
+                self.assertEqual(digest[:16], reference)
+        self.assertTrue(frames["return"] == frames["macintosh"], "stale face after cycling")
+        self.assertTrue(frames["restored"] == frames["german"], "MQTT dismissal left stale pixels")
+        self.assertGreater(sum(frames["night"]), 0)
+        self.assertLess(sum(frames["night"]), sum(frames["day"]) // 2)

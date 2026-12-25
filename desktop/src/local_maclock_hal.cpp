@@ -412,6 +412,7 @@ struct LocalMaclockHal::Impl
     bool rtc_present = true;
     bool rtc_ds1307 = false;
     int64_t rtc_offset = 0;
+    uint32_t frozen_epoch = 0;
 
     uint32_t i2c_frequency = 100000;
     uint8_t tx_address = 0;
@@ -1338,9 +1339,17 @@ bool LocalMaclockHal::rtcIsDs1307() const
     return impl_->rtc_ds1307;
 }
 
+void LocalMaclockHal::freezeRtc(uint32_t epoch)
+{
+    std::lock_guard<std::mutex> lock(impl_->io_mutex);
+    impl_->frozen_epoch = epoch;
+}
+
 uint32_t LocalMaclockHal::rtcEpoch() const
 {
     std::lock_guard<std::mutex> lock(impl_->io_mutex);
+    if (impl_->frozen_epoch)
+        return impl_->frozen_epoch;
     return static_cast<uint32_t>(
         static_cast<int64_t>(local_wall_epoch()) +
         impl_->rtc_offset);
@@ -1392,8 +1401,14 @@ float LocalMaclockHal::humidity() const
 }
 
 bool LocalMaclockHal::saveFramebuffer(
-    const std::string &path) const
+    const std::string &path, bool backlit) const
 {
+    uint8_t pwm = 255;
+    if (backlit)
+    {
+        std::lock_guard<std::mutex> lock(impl_->io_mutex);
+        pwm = static_cast<uint8_t>(std::clamp(impl_->pwm[TFT_BL_VAR], 0, 255));
+    }
     std::ofstream output(
         maclock_host_path(path),
         std::ios::binary | std::ios::trunc);
@@ -1403,8 +1418,10 @@ bool LocalMaclockHal::saveFramebuffer(
            << kDisplayHeight << "\n255\n";
     std::lock_guard<std::mutex> lock(
         impl_->framebuffer_mutex);
-    for (const uint16_t pixel : impl_->framebuffer)
+    for (uint16_t pixel : impl_->framebuffer)
     {
+        if (pwm != 255)
+            pixel = apply_backlight(pixel, pwm);
         const unsigned char rgb[3] = {
             static_cast<unsigned char>(
                 ((pixel >> 11) & 0x1F) * 255 / 31),

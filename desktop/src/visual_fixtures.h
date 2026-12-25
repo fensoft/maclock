@@ -1,0 +1,110 @@
+#pragma once
+
+#include "local_maclock_hal.h"
+#include "maclock_app.h"
+#include <cstdlib>
+#include <string>
+
+// Drive real LVGL views on the app thread, never the interactive SDL window.
+// Each fixture run gets a private data tree and an empty preferences directory.
+static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const std::string &out,
+                                  bool legacy, bool manual)
+{
+    hal.freezeRtc(DateTime(2026, 9, 23, 10, 42, 17).unixtime());
+    Preferences preferences;
+    if (!preferences.begin("maclock", false) || !preferences.putBool("wifi_on", false))
+        return false;
+    preferences.end();
+    app.begin();
+    const auto save = [&](const std::string &name, bool backlit = false) {
+        lv_refr_now(nullptr);
+        return hal.saveFramebuffer(out + "/" + name + ".ppm", backlit);
+    };
+    const auto appearance = [&](const char *face, UiLanguage language) {
+        return app.applyControlAppearance(language, 12, app.settings().face_customization,
+            app.settings().time_format, face, "macintosh_color");
+    };
+    if (manual)
+    {
+        for (int language = 0; language < UI_LANGUAGE_COUNT; ++language)
+        {
+            if (!appearance("macintosh", static_cast<UiLanguage>(language)))
+                return false;
+            for (int page = 0; page < 19; ++page)
+            {
+                if (!app.showLocalManualPage(page))
+                    return false;
+                app.tick();
+                if (!save(std::to_string(language) + "-" + std::to_string(page)))
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    app.requestState(UiState::EmptyScreen);
+    app.tick();
+    if (!save("boot") || !appearance("macintosh", UI_LANGUAGE_ENGLISH))
+        return false;
+    app.requestState(UiState::BootPlugins);
+    app.tick();
+    if (legacy)
+        return save("legacy");
+    if (!save("loading"))
+        return false;
+
+    app.requestState(UiState::Normal);
+    app.tick();
+    for (const char *face : {"macintosh", "analog", "cassette", "circuit_board",
+            "compact_digital", "departure_board", "flip", "lcd", "macos8",
+            "newspaper", "odometer", "paint", "windows_xp"})
+    {
+        if (!appearance(face, UI_LANGUAGE_ENGLISH) || !save(face))
+            return false;
+    }
+    if (!appearance("macintosh", UI_LANGUAGE_ENGLISH) || !save("return") ||
+        !appearance("macintosh", UI_LANGUAGE_GERMAN) || !save("german"))
+        return false;
+
+    NightModeSettings night;
+    night.enabled = true;
+    night.start_hour = 9;
+    night.end_hour = 11;
+    if (!save("day", true) || !app.applyControlNightMode(night))
+        return false;
+    app.tick();
+    if (!save("night", true))
+        return false;
+    night.enabled = false;
+    if (!app.applyControlNightMode(night))
+        return false;
+    for (auto mode : {ScreensaverMode::BouncingMac, ScreensaverMode::Starfield})
+    {
+        if (!app.applyControlScreensaver(mode, 0, true))
+            return false;
+        app.tick();
+        if (!save(mode == ScreensaverMode::BouncingMac ? "bounce" : "stars"))
+            return false;
+    }
+    MqttMessage message;
+    message.kind = MqttMessageKind::Notification;
+    strlcpy(message.title, "Maclock", sizeof(message.title));
+    strlcpy(message.message, "Delivery received", sizeof(message.message));
+    app.showMqttMessage(message);
+    if (!save("mqtt"))
+        return false;
+    app.hideMqttMessage();
+    if (!save("restored"))
+        return false;
+
+    ControlPanelAlarm alarm;
+    alarm.enabled = 1;
+    alarm.hour = 10;
+    alarm.minute = 42;
+    if (!app.applyControlAlarm(0, alarm))
+        return false;
+    app.alarms().poll(DateTime(hal.rtcEpoch()));
+    app.tick();
+    app.tick(); // The next loop hides the outgoing custom face.
+    return save("alarm");
+}

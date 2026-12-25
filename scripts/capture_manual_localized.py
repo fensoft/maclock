@@ -2,6 +2,10 @@
 """Capture matching configuration screenshots in every supported language."""
 
 from pathlib import Path
+import argparse
+import os
+import tempfile
+from visual_fixtures import capture
 import json
 import subprocess
 import time
@@ -15,15 +19,13 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "img" / "manual"
 PORT = 18112
 LANGUAGES = {"en": 0, "fr": 1, "es": 2, "de": 3, "it": 4}
-PAGES = {
-    "configuration-hub": 0, "language": 1, "regional": 2,
-    "date-time": 3, "display": 4, "clock-face": 5,
-    "face-style": 6, "face-details": 7, "screensaver": 8,
-    "night-schedule": 9, "night-behavior": 10, "chime-mode": 11,
-    "chime-sound": 12, "chime-volume": 13, "quiet-hours": 14,
-    "start-mode": 15, "preferences": 16, "wifi": 17, "tools": 18,
-    "software-update-page": 19, "about": 20,
-}
+# BootOptionsPage order. Display and Face Details no longer have standalone pages.
+PAGES = {name: index for index, name in enumerate((
+    "configuration-hub", "language", "regional", "date-time", "clock-face",
+    "face-style", "screensaver", "night-schedule", "night-behavior", "chime-mode",
+    "chime-sound", "chime-volume", "quiet-hours", "start-mode", "preferences",
+    "wifi", "tools", "software-update-page", "about",
+))}
 
 
 def api(path: str, values: dict | None = None) -> dict:
@@ -91,17 +93,35 @@ def similarity(reference: Path, localized: Path) -> float:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--simulator", default=os.environ.get("MACLOCK_SIMULATOR"),
+                        help="Use deterministic headless fixtures instead of the active window")
+    parser.add_argument("--output", type=Path, default=OUT)
+    args = parser.parse_args()
+    if args.simulator:
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            capture(args.simulator, directory, "manual")
+            for code, language in LANGUAGES.items():
+                target = args.output if code == "en" else args.output / code
+                target.mkdir(parents=True, exist_ok=True)
+                for name, page in PAGES.items():
+                    with Image.open(directory / f"{language}-{page}.ppm") as panel:
+                        if panel.size != (320, 240):
+                            raise RuntimeError(f"Unexpected panel size: {panel.size}")
+                        panel.crop((0, 16, 304, 240)).save(target / f"{name}.png", optimize=True)
+        return
     for name, page in PAGES.items():
         result = api("/api/manual/page", {"page": page})
         if not result.get("ok"):
             raise RuntimeError(result)
         time.sleep(0.15)
-        reference = OUT / f"{name}.png"
+        reference = args.output / f"{name}.png"
         for code, language in LANGUAGES.items():
             set_language(language)
             time.sleep(0.12)
             destination = (
-                reference if code == "en" else OUT / code / f"{name}.png")
+                reference if code == "en" else args.output / code / f"{name}.png")
             screenshot(destination)
             if code != "en":
                 score = similarity(reference, destination)
