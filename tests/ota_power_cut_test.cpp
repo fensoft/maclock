@@ -169,6 +169,9 @@ static void mixed_volume(bool refresh)
         {"/clockface/mac/back.png", "old-image"},
         {"/clockface/mac2/clockface.json", "old-layout"},
         {"/clockface/mac2/obsolete.png", "obsolete"},
+        {"/clockface/mac3/clockface.json", "old-layout"},
+        {"/clockface/mac3/obsolete.png", "old-image"},
+        {"/clockface/mac3/edited.png", "stock-image"},
         {"/loading/boot/loading.json", "old-layout"},
         {"/loading/boot/icon.png", "old-image"},
     };
@@ -181,6 +184,7 @@ static void mixed_volume(bool refresh)
     for (const auto &asset : stock) files[asset.path] = asset.digest;
     files["/clockface/mac/clockface.json"] = "local-layout";
     files["/loading/boot/icon.png"] = "local-image";
+    files["/clockface/mac3/edited.png"] = "custom-artwork";
     Files expected = files;
     expected["/clockface/mac2/clockface.json"] = "new-layout";
     expected["/clockface/mac2/new.png"] = "added";
@@ -192,6 +196,7 @@ static void mixed_volume(bool refresh)
         {"/clockface/mac/clockface.json", "new-layout"},
         {"/clockface/mac2/clockface.json", "new-layout"},
         {"/clockface/mac2/new.png", "added"},
+        {"/clockface/mac3/clockface.json", "layout-without-edited-image"},
         {"/loading/boot/icon.png", "new-image"},
         {"/loading/boot/loading.json", "new-layout"},
     };
@@ -201,7 +206,18 @@ static void mixed_volume(bool refresh)
             it == files.end() ? nullptr : it->second.c_str(), entry.digest, stock);
     }
 
-    assert(preserveEditedProjects(next) == 2);
+    std::vector<const ProjectAsset *> obsolete;
+    auto find = [&](const char *path) -> Entry * {
+        for (auto &entry : next) if (!strcmp(path, entry.path)) return &entry;
+        return nullptr;
+    };
+    auto inspect = [&](const ProjectAsset &asset) {
+        const auto it = files.find(asset.path);
+        if (it == files.end()) return PreviousImage::Missing;
+        return it->second == asset.digest ? PreviousImage::Original : PreviousImage::Modified;
+    };
+    assert(planProjectChanges(next, stock, refresh, find, inspect, obsolete) == 3);
+    assert(obsolete.size() == (refresh ? 0 : 1));
     Preferences prefs;
     running = "1";
     String error;
@@ -218,8 +234,8 @@ static void mixed_volume(bool refresh)
     };
     for (const auto &entry : next)
         if (writesAsset(entry.action)) append(entry.path, entry.digest, files.count(entry.path));
-    if (canRetireProjectImage(stock[3], false, writesAsset(next[2].action), refresh))
-        append(stock[3].path, stock[3].digest, kRetire);
+    for (const auto *asset : obsolete)
+        append(asset->path, asset->digest, kRetire);
     prefs.bytes = files[kBatchIndex].size();
     assert(set_phase(prefs, AssetPhase::Staged));
     assert(set_phase(prefs, AssetPhase::PendingBoot));

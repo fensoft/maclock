@@ -281,7 +281,9 @@ a readable Git baseline the updater preserves existing project files.
 If any incoming project path conflicts with a local file, the whole project
 keeps its existing files. Missing files can still be added. This prevents a
 stock image upgrade from changing an edited layout, or a new layout from
-dropping the reference to an edited image.
+dropping the reference to an edited image. Before replacing a layout,
+preflight also checks the previous stock PNGs omitted by the incoming
+release. An edited or unreadable image protects that layout in both modes.
 Neither refresh nor full OTA deletes unrelated files. Only a paired upgrade
 can retire a previously bundled PNG missing from the new manifest, and only
 when replacing its owning project JSON. Its digest must still match at boot;

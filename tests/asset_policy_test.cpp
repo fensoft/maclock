@@ -20,11 +20,25 @@ int main()
     }
     assert(!writesAsset(assetAction("/loading/mine/icon.png", "custom", "new", bundled)));
     assert(!writesAsset(assetAction("/clockface/mine/clockface.json", "custom", "new", bundled)));
-    assert(canRetireProjectImage(bundled[1], false, true, false));
-    assert(!canRetireProjectImage(bundled[1], true, true, false));
-    assert(!canRetireProjectImage(bundled[1], false, false, false));
-    assert(!canRetireProjectImage(bundled[1], false, true, true));
-    assert(!canRetireProjectImage(bundled[0], false, true, false));
-    assert(!canRetireProjectImage({"/downloaded/a.png", "old"}, false, true, false));
+    // No owner replacement means no retirement, even in a full update.
+    struct Entry { const char *path; AssetAction action; };
+    for (auto action : {AssetAction::Add, AssetAction::Keep, AssetAction::Conflict})
+    {
+        std::vector<Entry> entries = {{"/loading/mac/loading.json", action}};
+        std::vector<const ProjectAsset *> obsolete;
+        const ProjectAsset old[] = {
+            {"/loading/mac/icon.png", "stock"},
+            {"/loading/mac/old.json", "stock"},
+            {"/downloaded/a.png", "stock"},
+            {"/clockface/gone/icon.png", "stock"},
+        };
+        planProjectChanges(entries, old, false, [&](const char *name) {
+            return !strcmp(name, entries.front().path) ? &entries.front() : nullptr;
+        }, [](const ProjectAsset &) {
+            assert(false && "Unrelated files must not be inspected");
+            return PreviousImage::Original;
+        }, obsolete);
+        assert(obsolete.empty());
+    }
     assert(writesAsset(assetAction("/startup.mp3", "old", "new", bundled)));
 }

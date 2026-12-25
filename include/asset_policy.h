@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstring>
+#include <vector>
 
 struct ProjectAsset
 {
@@ -74,17 +75,48 @@ size_t preserveEditedProjects(Entries &entries)
     return conflicts;
 }
 
-// Retire only old project PNGs whose owning JSON is itself being upgraded.
-// Missing or edited projects, user copies, and paths outside this inventory
-// are intentionally left alone. No scan of the device root is needed.
-inline bool canRetireProjectImage(const ProjectAsset &asset, bool inNextRelease,
-                                  bool upgradingOwner, bool refresh)
+enum class PreviousImage { Missing, Original, Modified };
+
+// A removed image cannot be found by walking the new manifest. Check its
+// old digest before changing the layout that still references it. A refresh
+// never retires images, but must respect the same project conflicts.
+template <class Entries, class Inventory, class Find, class Inspect>
+size_t planProjectChanges(Entries &entries, const Inventory &previous,
+                          bool refresh, Find find, Inspect inspect,
+                          std::vector<const ProjectAsset *> &obsolete)
 {
-    if (refresh || inNextRelease || !upgradingOwner || !asset.path || !asset.digest)
-        return false;
-    const char *path = asset.path;
-    if (strncmp(path, "/clockface/", 11) && strncmp(path, "/loading/", 9))
-        return false;
-    const size_t size = strlen(path);
-    return size > 4 && !strcmp(path + size - 4, ".png");
+    struct Candidate { const ProjectAsset *image; const AssetAction *owner; };
+    std::vector<Candidate> candidates;
+    for (const auto &asset : previous)
+    {
+        if (!asset.path || !asset.digest || find(asset.path)) continue;
+        const char *end = projectDirectoryEnd(asset.path);
+        if (!end || end != strrchr(asset.path, '/')) continue;
+        const auto *extension = strrchr(end, '.');
+        if (!extension || strcmp(extension, ".png")) continue;
+
+        const char *leaf = !strncmp(asset.path, "/loading/", 9)
+            ? "loading.json" : "clockface.json";
+        const size_t prefix = end - asset.path + 1;
+        char owner[192];
+        if (prefix + strlen(leaf) >= sizeof(owner)) continue;
+        memcpy(owner, asset.path, prefix);
+        strcpy(owner + prefix, leaf);
+        auto *project = find(owner);
+        if (!project || project->action != AssetAction::Replace) continue;
+        const auto status = inspect(asset);
+        if (status == PreviousImage::Modified)
+            project->action = AssetAction::Conflict;
+        else if (!refresh && status == PreviousImage::Original)
+            candidates.push_back({&asset, &project->action});
+    }
+
+    const size_t conflicts = preserveEditedProjects(entries);
+    // Resolve only after all siblings have voted. The sorted manifest and
+    // previous inventory remain stable until staging is complete.
+    obsolete.clear();
+    for (const auto &candidate : candidates)
+        if (*candidate.owner == AssetAction::Replace)
+            obsolete.push_back(candidate.image);
+    return conflicts;
 }

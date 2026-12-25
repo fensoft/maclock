@@ -31,7 +31,20 @@ bool install_assets(
     // Reuse only the live-tree decision, never the incoming or boot digest.
     for (auto &entry : manifest_index)
         entry.action = plan_asset(entry.path, entry.file["sha256"] | "");
-    preserveEditedProjects(manifest_index);
+    std::vector<const ProjectAsset *> obsolete;
+    planProjectChanges(manifest_index, kBundledProjects, refresh,
+        [&](const char *path) { return find_manifest_file(manifest_index, path); },
+        [](const ProjectAsset &asset) {
+            if (!valid_asset_path(asset.path) || !LittleFS.exists(asset.path))
+                return PreviousImage::Missing;
+            String digest;
+            if (hash_file(asset.path, digest) && equals_digest(digest, asset.digest))
+                return PreviousImage::Original;
+            Serial.printf("Preserving locally edited image and project: %s\n", asset.path);
+            return PreviousImage::Modified;
+        }, obsolete);
+    for (size_t i = 0; i < obsolete.size(); ++i)
+        budget.add(0, sizeof(AssetRecord));
     for (const auto &entry : manifest_index)
     {
         const char *path = entry.path;
@@ -53,22 +66,6 @@ bool install_assets(
                 }
             }
         }
-    }
-    std::vector<const ProjectAsset *> obsolete;
-    for (const auto &asset : kBundledProjects)
-    {
-        if (refresh || !asset.path || !valid_asset_path(asset.path) ||
-            find_manifest_file(manifest_index, asset.path)) continue;
-        const char *leaf = strrchr(asset.path, '/');
-        if (!leaf) continue;
-        const String owner = String(asset.path).substring(0, leaf - asset.path + 1) +
-            (!strncmp(asset.path, "/loading/", 9) ? "loading.json" : "clockface.json");
-        const auto *project = find_manifest_file(manifest_index, owner.c_str());
-        if (!canRetireProjectImage(asset, false, project && writesAsset(project->action), refresh) ||
-            !LittleFS.exists(owner.c_str()) || !LittleFS.exists(asset.path))
-            continue;
-        obsolete.push_back(&asset);
-        budget.add(0, sizeof(AssetRecord));
     }
     const size_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes();
     const size_t free_bytes = total > used ? total - used : 0;
