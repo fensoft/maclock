@@ -88,6 +88,25 @@ the ratio alone neither proves fragmentation nor identifies a leak.
 
 ## 24-hour soak
 
+For a standalone desktop run, export `MACLOCK_SIMULATOR` as in
+[BUILD.md](../BUILD.md), then run from the project root:
+
+```sh
+python3 -B -m scripts.soak_simulator --out build/soak-day
+```
+
+This launches a headless clock with its own temporary volume, tracked assets,
+dummy emulator media, an ephemeral loopback port and blocked external HTTP.
+It does not use or stop the interactive simulator. Use a new output directory
+each time. Keep the computer awake. A short rehearsal uses
+`--seconds 20 --interval 2`. On macOS/Linux each successful row also reports
+`hostRssBytes`, resident process memory, **not** ESP32 RAM or free heap.
+The runner stops its child after the last sample. Missed intervals, restarts,
+failures or interruption produce a nonzero exit. A samples file alone is
+not evidence that the full run completed.
+
+### Existing process or device
+
 Run `python3 scripts/profile_runtime.py --url http://maclock.local` on a host
 that stays awake on the device's network. Default: one sample per minute for
 24 hours. Omit the URL for the local simulator. Use `--seconds 10 --interval 2`
