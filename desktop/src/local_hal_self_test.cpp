@@ -14,6 +14,7 @@
 #include <esp_heap_caps.h>
 
 #include "maclock_hal.h"
+#include "host_compat.h"
 #include "local_maclock_hal.h"
 #include "alarm_ui.h"
 #include "settings_store.h"
@@ -324,6 +325,31 @@ bool writePersistence()
         return false;
     }
     file.close();
+    // The host may resolve differently cased names to the same file.
+    // LittleFS must never open, erase or replace that alias.
+    const auto source_root = maclock_host_path(maclock_hal().storage().dataDirectory());
+    const auto overlay_root = maclock_host_path(maclock_hal().storage().stateDirectory()) / "littlefs";
+    if (std::filesystem::exists(source_root / "STARTUP.MP3") &&
+        !require(!LittleFS.exists("/STARTUP.MP3") && !LittleFS.open("/STARTUP.MP3", "w") &&
+                 !LittleFS.mkdir("/LOADING/alias") &&
+                 !LittleFS.rename("/__local_hal_smoke.bin", "/STARTUP.MP3"),
+                 "source case alias accepted"))
+        return false;
+    if (std::filesystem::exists(overlay_root / "__LOCAL_HAL_SMOKE.BIN") &&
+        !require(!LittleFS.exists("/__LOCAL_HAL_SMOKE.BIN") &&
+                 !LittleFS.open("/__LOCAL_HAL_SMOKE.BIN", "w") &&
+                 !LittleFS.remove("/__LOCAL_HAL_SMOKE.BIN") &&
+                 !LittleFS.rename("/__LOCAL_HAL_SMOKE.BIN", "/wrong.bin"),
+                 "overlay case alias accepted"))
+        return false;
+    if (!require(LittleFS.mkdir("/overlay-test") &&
+                 LittleFS.rename("/__local_hal_smoke.bin", "/overlay-test/keep.bin") &&
+                 !LittleFS.rename("/overlay-test", "/overlay-test/child") &&
+                 LittleFS.rename("/overlay-test", "/overlay-moved") &&
+                 !LittleFS.exists("/overlay-test/keep.bin") &&
+                 LittleFS.exists("/overlay-moved/keep.bin"),
+                 "overlay-only directory rename failed"))
+        return false;
     if (!require(LittleFS.rename("/boot.png", "/renamed.png") &&
                      !LittleFS.exists("/boot.png") && LittleFS.exists("/renamed.png") &&
                      !LittleFS.rename("/missing", "/boot.png") && !LittleFS.exists("/boot.png"),
@@ -407,8 +433,11 @@ bool verifyPersistence()
     {
         return false;
     }
+    if (!require(!LittleFS.exists("/overlay-test/keep.bin") && !LittleFS.exists("/wrong.bin"),
+                 "failed move leaked across restart"))
+        return false;
     fs::File file =
-        LittleFS.open("/__local_hal_smoke.bin", "r");
+        LittleFS.open("/overlay-moved/keep.bin", "r");
     uint8_t overlay_bytes[sizeof(kBytes)]{};
     return require(
         file &&

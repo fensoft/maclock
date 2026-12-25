@@ -354,7 +354,9 @@ bool exact_path_exists(
     std::filesystem::path current = root;
     if (relative.empty())
         return std::filesystem::is_directory(current);
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
+    std::error_code probe;
+    if (!std::filesystem::exists(current / relative, probe)) return false;
     for (const auto &component : relative)
     {
         std::error_code error;
@@ -405,6 +407,16 @@ bool has_case_conflict(
         }
         if (error || !exact)
             return false;
+    }
+#elif defined(__APPLE__)
+    // APFS volumes can be case-sensitive or insensitive. Check the actual
+    // spelling of the deepest existing ancestor, including for a new leaf.
+    for (auto part = relative; !part.empty(); part = part.parent_path())
+    {
+        std::error_code error;
+        if (std::filesystem::exists(root / part, error))
+            return !exact_path_exists(root, part);
+        if (error) return true;
     }
 #else
     (void)root;

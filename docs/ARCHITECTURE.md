@@ -85,7 +85,8 @@ preventing stale markers from hiding restored source projects. This prevents
 emulator disk writes or application changes from modifying repository assets.
 Windows virtual paths are parsed as LittleFS paths before native path creation;
 drive, UNC, traversal, reserved-name, alternate-stream, and case-alias paths are
-rejected. Windows state defaults to
+rejected. On macOS, each existing path component must also match its actual
+spelling, even on a case-insensitive volume. Windows state defaults to
 `%LOCALAPPDATA%\Fensoft\Maclock Simulator`.
 
 Simulated Wi-Fi scanning returns `Mac Host Network`; association is
