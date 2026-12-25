@@ -27,7 +27,7 @@ function collectFiles(directory) {
     const path = join(directory, entry.name);
     if (entry.isDirectory())
       files.push(...collectFiles(path));
-    else if (entry.name !== ".DS_Store")
+    else if (![".DS_Store", "Thumbs.db"].includes(entry.name) && !entry.name.startsWith("._"))
       files.push(path);
   }
   return files;
@@ -35,12 +35,14 @@ function collectFiles(directory) {
 
 function sourceFingerprint() {
   const hash = createHash("sha256");
-  const relativePath = (path) => relative(webDirectory, path).split(sep).join("/");
-  const paths = collectFiles(webDirectory).sort((left, right) =>
-    relativePath(left).toLowerCase().localeCompare(relativePath(right).toLowerCase()),
-  );
-  for (const path of paths) {
-    hash.update(relativePath(path));
+  // Same NFC UTF-8 ordering as the Python PlatformIO hook. localeCompare
+  // varies with ICU and sorts punctuation differently from byte order.
+  const paths = collectFiles(webDirectory).map(path => ({
+    path, name: Buffer.from(relative(webDirectory, path).split(sep).join("/").normalize("NFC")),
+  }));
+  paths.sort((left, right) => Buffer.compare(left.name, right.name));
+  for (const { path, name } of paths) {
+    hash.update(name);
     hash.update("\0");
     hash.update(readFileSync(path));
     hash.update("\0");

@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import unicodedata
 from pathlib import Path
 
 
@@ -17,23 +18,23 @@ fingerprint_pattern = re.compile(
 
 
 def source_files():
-    for path in sorted(
-        web_dir.rglob("*"),
-        key=lambda item: item.relative_to(web_dir).as_posix().casefold(),
-    ):
-        if not path.is_file():
-            continue
-        if "node_modules" in path.parts or "dist" in path.parts:
-            continue
-        if path.name == ".DS_Store":
-            continue
-        yield path
+    # Match html-to-header.mjs byte-for-byte, independent of host locale.
+    files = []
+    for directory, dirs, names in os.walk(web_dir):
+        dirs[:] = [name for name in dirs if name not in ("node_modules", "dist")]
+        for name in names:
+            if name in (".DS_Store", "Thumbs.db") or name.startswith("._"):
+                continue
+            path = Path(directory) / name
+            relative = unicodedata.normalize("NFC", path.relative_to(web_dir).as_posix())
+            files.append((relative.encode("utf-8"), path))
+    return sorted(files, key=lambda entry: entry[0])
 
 
 def source_fingerprint():
     digest = hashlib.sha256()
-    for path in source_files():
-        digest.update(path.relative_to(web_dir).as_posix().encode())
+    for name, path in source_files():
+        digest.update(name)
         digest.update(b"\0")
         digest.update(path.read_bytes())
         digest.update(b"\0")
