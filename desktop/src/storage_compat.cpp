@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include <cstdio>
 #include <EEPROM.h>
 #include <FS.h>
 #include <LittleFS.h>
@@ -52,6 +53,30 @@ std::filesystem::path state_path(const char *name)
     return maclock_host_path(
                maclock_hal().storage().stateDirectory()) /
            name;
+}
+
+// Desktop-only crash probe. Arm only the restore request thread, never a
+// background preferences writer. A zero cut records a reference trace.
+// The test marker is created exclusively in a disposable simulator profile.
+thread_local unsigned restore_step = 0;
+thread_local unsigned restore_cut = 0;
+void restore_checkpoint(const char *event)
+{
+    if (!restore_step) return;
+    std::fprintf(stderr, "RESTORE_STEP %s\n", event);
+    std::fflush(stderr);
+    if (restore_step++ == restore_cut)
+        std::_Exit(86); // deliberately skip destructors, like loss of power
+}
+
+void arm_restore_probe()
+{
+    const char *cut = std::getenv("MACLOCK_TEST_RESTORE_CUT");
+    if (!cut || !std::filesystem::is_regular_file(state_path("restore-cut-test")))
+        return;
+    restore_cut = std::strtoul(cut, nullptr, 10);
+    restore_step = 1;
+    restore_checkpoint("before");
 }
 
 void load_preferences()
@@ -215,7 +240,10 @@ size_t put_value(
     auto previous = preferences.extract(full_key);
     preferences.emplace(full_key, std::move(entry));
     if (save_preferences())
+    {
+        restore_checkpoint("nvs");
         return length;
+    }
     preferences.erase(full_key);
     if (previous)
         preferences.insert(std::move(previous));
@@ -681,6 +709,8 @@ bool EEPROMClass::commit()
     output.write(
         reinterpret_cast<const char *>(eeprom.data()),
         eeprom.size());
+    output.close();
+    if (output) restore_checkpoint("eeprom");
     return static_cast<bool>(output);
 }
 
@@ -1040,7 +1070,12 @@ bool LittleFSFS::remove(const char *path)
     const bool source_exists =
         exact_path_exists(source_root(), *relative);
     if (!source_exists)
+    {
+        if (overlay_removed)
+            restore_checkpoint(!std::strcmp(path, "/.maclock-restore/pending.json")
+                                   ? "remove-journal" : "remove");
         return overlay_removed;
+    }
 
     const auto marker = deletion_marker(*relative);
     std::filesystem::create_directories(
@@ -1049,11 +1084,16 @@ bool LittleFSFS::remove(const char *path)
     std::ofstream output(
         marker, std::ios::binary | std::ios::trunc);
     output.close();
+    if (output) restore_checkpoint("remove");
     return static_cast<bool>(output);
 }
 
 bool LittleFSFS::rename(const char *from, const char *to)
 {
+    const bool publishing = from && to &&
+        !std::strcmp(from, "/.maclock-restore/draft.json") &&
+        !std::strcmp(to, "/.maclock-restore/pending.json");
+    if (publishing) arm_restore_probe();
     const auto source = normalize_relative(from);
     const auto destination = normalize_relative(to);
     if (!source || !destination || source->empty() ||
@@ -1125,6 +1165,7 @@ bool LittleFSFS::rename(const char *from, const char *to)
         return false;
     }
     clear_deletion_markers(*destination);
+    restore_checkpoint(publishing ? "publish" : "move");
     return true;
 }
 
@@ -1139,6 +1180,7 @@ bool LittleFSFS::mkdir(const char *path)
     std::filesystem::create_directories(overlay_root() / *relative, error);
     if (error) return false;
     clear_deletion_markers(*relative);
+    restore_checkpoint("mkdir");
     return true;
 }
 
@@ -1148,7 +1190,15 @@ bool LittleFSFS::rmdir(const char *path)
     if (!relative || relative->empty())
         return false;
     std::error_code error;
-    return exact_path_exists(overlay_root(), *relative) &&
-           std::filesystem::remove(
-               overlay_root() / *relative, error);
+    if (!exact_path_exists(overlay_root(), *relative) ||
+        !std::filesystem::remove(overlay_root() / *relative, error))
+        return false;
+    if (!std::strcmp(path, "/.maclock-restore"))
+    {
+        restore_checkpoint("cleanup");
+        restore_step = 0;
+    }
+    else
+        restore_checkpoint("rmdir");
+    return true;
 }

@@ -17,7 +17,7 @@ import zipfile
 
 @unittest.skipUnless(os.getenv("MACLOCK_SIMULATOR"), "set MACLOCK_SIMULATOR")
 class BackupTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self, *, faults=None, stderr=None):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
@@ -44,9 +44,9 @@ class BackupTests(unittest.TestCase):
                                                   width=304, height=224, objects=[])))
             else:
                 target.write_bytes(b"original")
-        self.start()
+        self.start(faults, stderr=stderr)
 
-    def start(self, faults=None):
+    def start(self, faults=None, *, stderr=None):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
@@ -55,7 +55,7 @@ class BackupTests(unittest.TestCase):
             os.environ["MACLOCK_SIMULATOR"], "--headless", "--startup", "clock", "--floppy-inserted",
             "--data-dir", str(self.data), "--state-dir", str(self.live.parent),
             "--http-port", str(port), "--run-for-ms", "60000",
-        ], stdout=subprocess.DEVNULL, env=dict(os.environ, http_proxy="http://127.0.0.1:1",
+        ], stdout=subprocess.DEVNULL, stderr=stderr, env=dict(os.environ, http_proxy="http://127.0.0.1:1",
             https_proxy="http://127.0.0.1:1", no_proxy="127.0.0.1", **(faults or {})))
         self.addCleanup(self.stop)
         for _ in range(150):

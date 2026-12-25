@@ -273,6 +273,18 @@ pio run -e lolin_s3 -t buildfs
 ```
 
 Without the simulator variable, discovery skips live panel and framebuffer tests.
+
+For the longer restore-interruption matrix, keep the same simulator variable
+and run `python3 -B tests/restore_power_cuts.py --jobs 4`. Use `--trace-only`
+for a reference pass without interruptions. The script starts only disposable
+profiles, replays a normal restore and one with a late Wi-Fi write failure,
+then terminates the process at each observed storage boundary. It boots
+each interrupted profile twice and compares the exported settings, touch
+calibration, media bytes and an unrelated sentinel. No USB board is involved.
+The desktop-only cut hook requires both an explicit test environment variable
+and a marker in the isolated profile. It models process loss between storage
+operations, not torn flash writes or a physical power cut.
+
 The fixture runner uses temporary data and profile directories. Use
 [the runtime profiling guide](docs/runtime-profiling.md) for measurements and
 [the recovery matrix](docs/RECOVERY.md) for the separate hardware checks.

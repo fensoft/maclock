@@ -12,15 +12,15 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 61/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 62/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**10 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**9 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
 |---|---|---|
-| [Preservation](#task-01) and [restore](#task-06) | [Seven selectable groups](../../RECOVERY.md#restore-only-what-you-need), read-only preview, capacity recheck, v2 compatibility, non-secret MQTT preferences. [Archive tests](../../../tests/test_configuration_backup.py) cover 255/256/257 entries, 64 KiB settings, 159-byte paths and one byte short. | Complete the exhaustive recovery fault matrix. |
+| [Preservation](#task-01) and [restore](#task-06) | [Seven selectable groups](../../RECOVERY.md#restore-only-what-you-need), read-only preview, capacity recheck, v2 compatibility, non-secret MQTT preferences. [Archive tests](../../../tests/test_configuration_backup.py) cover 255/256/257 entries, 64 KiB settings, 159-byte paths and one byte short. | The [restore cut matrix](../../../tests/restore_power_cuts.py) covers 66 normal and 97 rollback boundaries. Physical flash durability is unverified. |
 | [OTA](#task-12) and [boot](#task-14) | [163 simulated cuts](../../../tests/ota_power_cut_test.cpp) include activation, rollback and retirement of obsolete stock PNGs. No general file sweep. | Validate the [bridge](../../OTA-BRIDGE.md), two actual app slots, power cuts and free-space reserve on a spare board. |
 | [Runtime](#task-21) and [emulator](#task-19) | [Runtime profiler](../../runtime-profiling.md): isolated macOS smoke test, 11/11 snapshots over 20 s, no restart. [Mocked day](../../../tests/test_profile_runtime.py): 1,441 readings, not an endurance run. | Record 24 h on hardware, input and alarm latency, power draw, [DMA](../../DMA.md) versus synchronous display, PCM and 50 emulator cycles. |
 | [LAN](#task-23) and [weather](#task-22) | Verified HTTPS for geocoding and forecast. [Individual access study](../../local-access.md#individual-access-decision) and locked-route tests. | The five-minute grant still covers the trusted LAN. No individual accounts or gateway were deployed. |
@@ -41,7 +41,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 
 | Area | Tasks |
 |---|---|
-| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **3/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **2/3**<br>[04 — Restore audio on every archive exit](#task-04) **2/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **3/3** |
+| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **3/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **2/3**<br>[04 — Restore audio on every archive exit](#task-04) **2/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **3/3**<br>[07 — Make backup coverage match what users expect](#task-07) **3/3** |
 | [B. Correct visible behavior](#area-b) | [08 — Fix Continuous Seconds persistence](#task-08) **1/2**<br>[09 — Repair editor duplication](#task-09) **2/2**<br>[10 — Prevent lost autosaves](#task-10) **3/3**<br>[11 — Define and enforce alarm delivery](#task-11) **0/3** |
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **2/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
@@ -169,7 +169,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 - [x] **Preview now checks selected manifests, resolves retained and incoming assets, and distinguishes zero from excluded categories.** — Introduce a dry-run plan: validate archive format, all settings and project references, determine included categories, inventory replacements, check free space and show what will be removed. Distinguish an omitted group from an explicitly empty one.
 - [x] Persist a small recovery record before the first live change. Retain the previous settings/calibration snapshot and move old files to recoverable names. Check every operation. Apply settings only once validation succeeds; release old copies only after a durable commit. Run recovery before startup scans or emulator launch.
-- [ ] **Partial: A late Wi-Fi NVS failure now verifies media, calibration and preferences over two restarts. Extend to the other NVS, EEPROM and cleanup boundaries.** — Inject failure before and after each move, settings write, calibration commit and cleanup. Restart twice. A pre-commit failure must recover the old set; a committed transaction must finish cleanup without reverting. If space is insufficient, refuse before mutation. Use dummy media only.
+- [x] **163 simulator exits exercised every storage boundary of the normal and forced-rollback fixtures, including 134 NVS and three EEPROM writes. All 326 recovery boots matched the expected export.** — Inject failure before and after each move, settings write, calibration commit and cleanup. Restart twice. A pre-commit failure must recover the old set; a committed transaction must finish cleanup without reverting. If space is insufficient, refuse before mutation. Use dummy media only.
 
 <a id="task-07"></a>
 
