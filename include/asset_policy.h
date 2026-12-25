@@ -9,7 +9,7 @@ struct ProjectAsset
     const char *digest;
 };
 
-enum class AssetAction : unsigned char { Keep, Add, Replace, Conflict };
+enum class AssetAction : unsigned char { Keep, Add, Replace, Conflict, Held };
 
 inline bool writesAsset(AssetAction action)
 {
@@ -24,9 +24,9 @@ inline const char *projectDirectoryEnd(const char *path)
 }
 
 // A failed read is not evidence that a file is missing.
-template <size_t N>
+template <class Inventory>
 AssetAction assetAction(const char *path, const char *installed, const char *incoming,
-                        const ProjectAsset (&bundled)[N])
+                        const Inventory &bundled)
 {
     if (!installed) return AssetAction::Add;
     if (!*installed) return AssetAction::Conflict;
@@ -68,7 +68,7 @@ size_t preserveEditedProjects(Entries &entries)
             ++conflicts;
             for (auto it = first; it != last; ++it)
                 if (it->action == AssetAction::Replace)
-                    it->action = AssetAction::Keep;
+                    it->action = AssetAction::Held;
         }
         first = last;
     }

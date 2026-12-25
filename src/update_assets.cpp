@@ -1,6 +1,43 @@
 #ifdef MACLOCK_UPDATE_INSTALL_FRAGMENT
 #include "update_stream.h"
-static AssetAction plan_asset(const char *path, const char *incoming)
+static bool load_stock(Preferences &prefs, StockInventory &stock)
+{
+    if (!LittleFS.exists(kStockFile))
+    {
+        // A lost receipt is not a legacy installation. In that case adopt
+        // identical bytes and repair missing assets without guessing ownership.
+        if (prefs.getString("stockHash", "").length()) return true;
+        for (const auto &asset : kBundledProjects)
+            if (asset.path) stock.entries.push_back(asset);
+        return true;
+    }
+    if (!matches_stock(kStockFile, prefs.getString("stockHash", ""))) return false;
+    auto file = LittleFS.open(kStockFile, "r");
+    if (!file || file.isDirectory() || file.size() > StockInventory::max_bytes)
+        return false;
+    stock.bytes.resize(file.size());
+    return stock.bytes.size() >= StockInventory::header_size &&
+           file.read(stock.bytes.data(), stock.bytes.size()) == stock.bytes.size() &&
+           stock.parse(valid_asset_path);
+}
+
+static bool stage_stock(Preferences &prefs, StockInventory &stock)
+{
+    auto file = LittleFS.open(kStagedStock, "w");
+    if (!file || file.write(stock.bytes.data(), stock.bytes.size()) != stock.bytes.size())
+        return false;
+    file.close();
+    SHA256Builder hash;
+    hash.begin();
+    hash.add(stock.bytes.data(), stock.bytes.size());
+    hash.calculate();
+    const String expected = hash.toString();
+    return matches_stock(kStagedStock, expected) &&
+           prefs.putString("otaOwners", expected) == expected.length();
+}
+
+static AssetAction plan_asset(const char *path, const char *incoming,
+                              const std::vector<ProjectAsset> &previous)
 {
     String digest;
     if (!LittleFS.exists(path))
@@ -12,7 +49,7 @@ static AssetAction plan_asset(const char *path, const char *incoming)
     }
     if (equals_digest(digest, incoming))
         return AssetAction::Keep;
-    const auto action = assetAction(path, digest.c_str(), incoming, kBundledProjects);
+    const auto action = assetAction(path, digest.c_str(), incoming, previous);
     if (action == AssetAction::Conflict)
         Serial.printf("Preserving local project file: %s\n", path);
     return action;
@@ -29,10 +66,16 @@ bool install_assets(
     uint16_t changed_before_download = 0;
     // The update network guard excludes panel uploads for this operation.
     // Reuse only the live-tree decision, never the incoming or boot digest.
+    StockInventory previous;
+    if (!load_stock(*state.preferences, previous))
+    {
+        error = "Cannot verify the installed asset inventory; no files changed";
+        return false;
+    }
     for (auto &entry : manifest_index)
-        entry.action = plan_asset(entry.path, entry.file["sha256"] | "");
+        entry.action = plan_asset(entry.path, entry.file["sha256"] | "", previous.entries);
     std::vector<const ProjectAsset *> obsolete;
-    const size_t conflicts = planProjectChanges(manifest_index, kBundledProjects, refresh,
+    const size_t conflicts = planProjectChanges(manifest_index, previous.entries, refresh,
         [&](const char *path) { return find_manifest_file(manifest_index, path); },
         [](const ProjectAsset &asset) {
             if (!valid_asset_path(asset.path) || !LittleFS.exists(asset.path))
@@ -45,10 +88,12 @@ bool install_assets(
         }, obsolete);
     for (size_t i = 0; i < obsolete.size(); ++i)
         budget.add(0, sizeof(AssetRecord));
+    StockInventory next;
     for (const auto &entry : manifest_index)
     {
         const char *path = entry.path;
         JsonObjectConst file = entry.file;
+        next.append(path, file["sha256"].as<const char *>(), entry.action);
         if (writesAsset(entry.action))
         {
             ++changed_before_download;
@@ -67,6 +112,12 @@ bool install_assets(
             }
         }
     }
+    if (next.bytes.size() > StockInventory::max_bytes)
+    {
+        error = "Asset inventory exceeds the metadata limit";
+        return false;
+    }
+    budget.add(next.bytes.size(), 0);
     const size_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes();
     const size_t free_bytes = total > used ? total - used : 0;
     if (budget.peak() > free_bytes)
@@ -84,6 +135,11 @@ bool install_assets(
 
     if (!begin_batch(*state.preferences, refresh, target, payload, error))
         return false;
+    if (!stage_stock(*state.preferences, next))
+    {
+        error = "Cannot verify staged asset inventory";
+        return false;
+    }
     fs::File index = LittleFS.open(kBatchIndex, "w");
     if (!index)
     {

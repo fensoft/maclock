@@ -3,9 +3,36 @@
 #endif
 #include <cassert>
 #include "asset_policy.h"
+#include "asset_inventory.h"
 
 int main()
 {
+    const char *sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    StockInventory inventory;
+    inventory.append("/clockface/a/clockface.json", sha, AssetAction::Keep);
+    inventory.append("/clockface/b/image.png", sha, AssetAction::Conflict);
+    inventory.append("/clockface/b/clockface.json", sha, AssetAction::Held);
+    inventory.append("/loading/c/image.png", sha, AssetAction::Add);
+    inventory.append("/startup.mp3", sha, AssetAction::Replace);
+    auto bytes = inventory.bytes;
+    auto allowed = [](const char *name) { return name[0] == '/' && name[1] != '.'; };
+    assert(inventory.parse(allowed) && inventory.entries.size() == 3);
+    assert(assetAction("/clockface/a/clockface.json", sha, "next", inventory.entries) ==
+           AssetAction::Replace);
+    assert(assetAction("/clockface/b/clockface.json", sha, "next", inventory.entries) ==
+           AssetAction::Conflict);
+    assert(!strcmp(inventory.entries.back().path, "/startup.mp3"));
+    for (size_t i : {size_t(0), size_t(8), bytes.size() - 1}) {
+        StockInventory corrupt;
+        corrupt.bytes = bytes;
+        corrupt.bytes[i] = 0;
+        assert(!corrupt.parse(allowed) && corrupt.entries.empty());
+    }
+    StockInventory truncated;
+    truncated.bytes = bytes;
+    truncated.bytes.pop_back();
+    assert(!truncated.parse(allowed) && truncated.entries.empty());
+
     const ProjectAsset bundled[] = {
         {"/clockface/mac/clockface.json", "old"},
         {"/loading/mac/icon.png", "old"},

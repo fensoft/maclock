@@ -275,9 +275,15 @@ method, and SHA-256 of every release-owned file.
 The firmware reader accepts stored and raw-DEFLATE entries and operates
 forward-only. A 32 KiB dictionary is the largest decompression allocation.
 Unchanged files are consumed without inflation. The installer budgets all
-changed entries, metadata, directories and a reserve. The build reads project
-fingerprints from committed Git blobs, not staged or local edits. Without
-a readable Git baseline the updater preserves existing project files.
+changed entries, metadata, directories and a reserve. On the first upgrade the build supplies project fingerprints from committed
+Git blobs, not staged or local edits. After successful activation the next
+preflight uses the installed inventory instead. The versioned list is staged
+in `/.ota/owners`, read back and checked against its SHA-256 digest. It lists
+only installed files and byte-identical matches, never withheld replacements
+or conflicts. Its size counts against staging space. Only a committed batch
+can rename it to `/.maclock-stock-v1` and record `stockHash` in NVS. A reset
+between rename and NVS publication resumes the commit. An unrecognized file
+at the reserved destination blocks installation without overwriting it.
 If any incoming project path conflicts with a local file, the whole project
 keeps its existing files. Missing files can still be added. This prevents a
 stock image upgrade from changing an edited layout, or a new layout from

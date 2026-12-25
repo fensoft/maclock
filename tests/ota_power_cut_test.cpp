@@ -99,7 +99,7 @@ bool hash_file(const char *p, String &out) {
 bool equals_digest(const String &value, const char *expected) { return value == expected; }
 #include "../src/update_transaction.cpp"
 
-enum class Scenario { Refresh, Corrupt, Rollback, Confirm, Discard };
+enum class Scenario { Refresh, Corrupt, BadInventory, Rollback, Confirm, Discard };
 static unsigned trial(Scenario mode, unsigned cut)
 {
     running = "1";
@@ -109,7 +109,9 @@ static unsigned trial(Scenario mode, unsigned cut)
     files = {{"/base","before"}, {"/personal","untouched"}, {"/retired","stock"}, {"/edited","user"}};
     Preferences prefs;
     prefs.values["assetVer"] = "1";
-    const bool refresh = mode == Scenario::Refresh || mode == Scenario::Corrupt;
+    files["/.maclock-stock-v1"] = "old-inventory";
+    prefs.values["stockHash"] = "old-inventory";
+    const bool refresh = mode == Scenario::Refresh || mode == Scenario::Corrupt || mode == Scenario::BadInventory;
     bool candidate = false, confirmed = false;
     try {
         String error;
@@ -121,6 +123,8 @@ static unsigned trial(Scenario mode, unsigned cut)
         files[kBatchIndex].append(reinterpret_cast<char *>(&edited), sizeof(edited));
         files[kBatchIndex].append(reinterpret_cast<char *>(&added), sizeof(added));
         durable();
+        files["/.ota/owners"] = mode == Scenario::BadInventory ? "damaged" : "new-inventory"; durable();
+        prefs.putString("otaOwners", "new-inventory");
         files["/.ota/n0"] = "after"; durable();
         files["/.ota/n3"] = mode == Scenario::Corrupt ? "bad" : "new"; durable();
         prefs.bytes = files[kBatchIndex].size(); durable();
@@ -132,6 +136,7 @@ static unsigned trial(Scenario mode, unsigned cut)
                 running = "2";
                 assert(recover_batch(prefs, true));
                 assert(files.at("/base") == "after" && files.at("/.ota/o0") == "before");
+                assert(files.at("/.maclock-stock-v1") == "old-inventory");
                 if (mode == Scenario::Confirm) {
                     confirmed = true;
                     durable(); // bootloader has accepted the new slot
@@ -150,7 +155,9 @@ static unsigned trial(Scenario mode, unsigned cut)
     const bool installed = prefs.values["assetVer"] == "2";
     assert(files.at("/personal") == "untouched" && !directory);
     assert(files.at("/edited") == "user");
-    assert(files.size() == 4);
+    assert(files.size() == 5);
+    assert(files.at("/.maclock-stock-v1") == (installed ? "new-inventory" : "old-inventory"));
+    assert(prefs.values["stockHash"] == files.at("/.maclock-stock-v1"));
     if (installed) assert(!files.count("/retired"));
     else assert(files.at("/retired") == "stock");
     assert(files.at("/base") == (installed ? "after" : "before"));
@@ -251,7 +258,7 @@ int main()
     mixed_volume(false);
     mixed_volume(true);
     unsigned total = 0;
-    for (auto scenario : {Scenario::Refresh, Scenario::Corrupt, Scenario::Rollback,
+    for (auto scenario : {Scenario::Refresh, Scenario::Corrupt, Scenario::BadInventory, Scenario::Rollback,
                           Scenario::Confirm, Scenario::Discard}) {
         const auto count = trial(scenario,0);
         for (unsigned i = 1; i <= count; ++i) {

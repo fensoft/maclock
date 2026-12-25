@@ -3,6 +3,32 @@
 // Each old file is moved, not copied. The index is durable before PendingBoot.
 constexpr char kBatchDir[] = "/.ota";
 constexpr char kBatchIndex[] = "/.ota/index";
+constexpr char kStockFile[] = "/.maclock-stock-v1";
+constexpr char kStagedStock[] = "/.ota/owners";
+
+// Do not infer ownership of a hidden file from its name alone.
+static bool matches_stock(const char *path, const String &expected)
+{
+    String actual;
+    return expected.length() && hash_file(path, actual) && actual == expected;
+}
+
+static bool publish_stock(Preferences &prefs)
+{
+    const String expected = prefs.getString("otaOwners", "-");
+    if (expected == "-") return true; // journals created by the bridge
+    if (LittleFS.exists(kStagedStock))
+    {
+        if (!matches_stock(kStagedStock, expected) ||
+            (LittleFS.exists(kStockFile) &&
+             !matches_stock(kStockFile, prefs.getString("stockHash", ""))) ||
+            !LittleFS.rename(kStagedStock, kStockFile))
+            return false;
+    }
+    // A reset may have completed the rename but not the NVS write.
+    return matches_stock(kStockFile, expected) &&
+           prefs.putString("stockHash", expected) == expected.length();
+}
 // Keep the journal layout compatible: 0 = new, 1 = replace, 2 = retire.
 // Older rollback readers treat both nonzero operations as pre-existing.
 constexpr uint8_t kRetire = 2;
@@ -38,7 +64,7 @@ bool clear_batch(Preferences &prefs)
         dir.close();
         if (!LittleFS.rmdir(kBatchDir)) return false;
     }
-    return set_phase(prefs, AssetPhase::Idle);
+    return prefs.putString("otaOwners", "-") == 1 && set_phase(prefs, AssetPhase::Idle);
 }
 
 bool begin_batch(Preferences &prefs, bool refresh, const char *target,
@@ -49,6 +75,7 @@ bool begin_batch(Preferences &prefs, bool refresh, const char *target,
     hash.add(reinterpret_cast<const uint8_t *>(payload.c_str()), payload.length());
     hash.calculate();
     if (prefs.getUChar("otaPhase", 0) || LittleFS.exists(kBatchDir) ||
+        !prefs.putString("otaOwners", "-") ||
         !prefs.putString("otaSource", MACLOCK_VERSION) ||
         !prefs.putString("assetTarget", target) ||
         !prefs.putString("otaManifest", hash.toString()) ||
@@ -64,6 +91,12 @@ bool begin_batch(Preferences &prefs, bool refresh, const char *target,
 
 bool replay_batch(Preferences &prefs, bool undo)
 {
+    if (!undo)
+    {
+        const String expected = prefs.getString("otaOwners", "-");
+        if (!(expected == "-") && !matches_stock(kStagedStock, expected))
+            return false;
+    }
     fs::File index = LittleFS.open(kBatchIndex);
     if (!index || index.size() != prefs.getUInt("otaBytes", UINT32_MAX) ||
         index.size() % sizeof(AssetRecord)) return false;
@@ -116,7 +149,8 @@ bool replay_batch(Preferences &prefs, bool undo)
 bool commit_batch(Preferences &prefs)
 {
     if (!set_phase(prefs, AssetPhase::Committed)) return false;
-    return prefs.putString("assetVer", prefs.getString("assetTarget", "")) &&
+    return publish_stock(prefs) &&
+           prefs.putString("assetVer", prefs.getString("assetTarget", "")) &&
            prefs.putUChar("assetSchema", MACLOCK_ASSET_SCHEMA) && clear_batch(prefs);
 }
 

@@ -12,6 +12,14 @@ remains authoritative until commit. Do not edit projects between staging and
 reboot. Verify power cuts at each rename and bootloader rollback on a spare
 board before deployment; host decision tests do not exercise flash durability.
 
+Install an inventory-aware bridge before relying on installed fingerprints.
+The first legacy upgrade uses committed project baselines. Both refresh and
+paired updates stage a new ownership list and keep the previous list through
+rollback. Never edit or remove `/.maclock-stock-v1` or its NVS digest by hand.
+An inventory verification failure calls for preserving the volume and checking
+its provenance, not formatting it. Legacy journals with no staged inventory
+still complete normally.
+
 Refresh is the explicit deep check: it hashes installed entries against the
 release, preserving edited project files. Boot checks existence only for the
 fallback and selected bundled projects plus the completion schema. Automatic

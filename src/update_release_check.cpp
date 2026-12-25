@@ -22,7 +22,7 @@
 #include "maclock_version.h"
 
 #ifndef MACLOCK_LOCAL
-#include "asset_policy.h"
+#include "asset_inventory.h"
 #include "project_assets.h"
 #include "verified_network_client.h"
 #include <SHA2Builder.h>
