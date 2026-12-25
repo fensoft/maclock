@@ -1,10 +1,13 @@
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { exportConfiguration, restoreConfiguration } from "./api";
 
 export function useBackupTransfers({ busy, unsaved, showNotice, t, loadState }) {
   const restoreConfirmation = ref(false);
   const selectedParts = ref([]);
   const pendingBackupFile = ref(null);
+  const restorePreview = ref(null);
+  watch([pendingBackupFile, selectedParts], () => { restorePreview.value = null; },
+    { deep: true, flush: "sync" });
 
   async function downloadConfigurationBackup() {
     if (busy.value || unsaved.value) return;
@@ -66,7 +69,21 @@ export function useBackupTransfers({ busy, unsaved, showNotice, t, loadState }) 
     const file = pendingBackupFile.value;
     if (!file || busy.value || unsaved.value) return;
     const parts = selectedParts.value.reduce((mask, bit) => mask | bit, 0);
-    if (!parts) return;
+    if (!parts || restorePreview.value?.fits === false) return;
+    if (!restorePreview.value) {
+      busy.value = "configuration-preview";
+      try {
+        const preview = await restoreConfiguration(file, parts, true);
+        if (!preview?.ok || typeof preview.fits !== "boolean" ||
+            !Array.isArray(preview.replace) || !Array.isArray(preview.add)) throw new Error();
+        restorePreview.value = preview;
+      } catch {
+        showNotice(t("backupRestoreError"), "error");
+      } finally {
+        busy.value = "";
+      }
+      return;
+    }
     busy.value = "configuration-import";
     try {
       const result = await restoreConfiguration(file, parts);
@@ -96,7 +113,7 @@ export function useBackupTransfers({ busy, unsaved, showNotice, t, loadState }) 
   }
 
   return {
-    restoreConfirmation, pendingBackupFile, selectedParts,
+    restoreConfirmation, pendingBackupFile, selectedParts, restorePreview,
     downloadConfigurationBackup, chooseConfigurationBackup,
     cancelConfigurationRestore, confirmConfigurationRestore,
   };

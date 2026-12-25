@@ -119,7 +119,7 @@ void ConfigurationArchive::cancelUpload()
     state_->events->endControlPanelNetworkTransfer();
 }
 
-void ConfigurationArchive::receiveUpload(WebServer &server)
+void ConfigurationArchive::receiveUpload(WebServer &server, bool preview)
 {
     if (!state_ || !state_->events)
         return;
@@ -134,7 +134,7 @@ void ConfigurationArchive::receiveUpload(WebServer &server)
             return;
         }
         state_->transfer_active = true;
-        state_->upload_started = state_->restore.begin(restore_parts(server));
+        state_->upload_started = state_->restore.begin(restore_parts(server), preview);
         if (state_->upload_started)
             return;
     }
@@ -184,6 +184,51 @@ void ConfigurationArchive::finishUpload(WebServer &server)
 
     ControlPanelEventSink &events = *state_->events;
     const auto &media = state_->restore.media();
+    if (state_->restore.preview())
+    {
+        JsonDocument result;
+        result["settings"] = state_->restore.settingsSelected();
+        auto replace = result["replace"].to<JsonArray>();
+        auto add = result["add"].to<JsonArray>();
+        AssetBudget budget;
+        budget.directory();
+        budget.journal = 8192; // settings snapshot and JSON framing
+        std::vector<String> directories;
+        for (size_t i = 0; i < media.size(); ++i)
+        {
+            const String path = restore_destination(media[i]);
+            const bool exists = LittleFS.exists(path.c_str());
+            if (exists) replace.add(path);
+            else add.add(path);
+            budget.add(state_->restore.sizes()[i], 64 + 2 * path.length());
+            if (exists) continue;
+            for (const char *slash = strchr(path.c_str() + 1, '/'); slash; slash = strchr(slash + 1, '/'))
+            {
+                const String parent = path.substring(0, slash - path.c_str());
+                if (std::find(directories.begin(), directories.end(), parent) != directories.end())
+                    continue;
+                directories.push_back(parent);
+                if (!LittleFS.exists(parent.c_str())) budget.directory();
+            }
+        }
+        const size_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes();
+        const size_t available = total > used ? total - used : 0;
+        result["available"] = available;
+        result["required"] = budget.peak();
+        result["fits"] = budget.peak() <= available;
+        result["ok"] = true;
+        cancelUpload();
+        if (result.overflowed())
+        {
+            send_result(server, false, "Cannot build preview", warnings, false, 503);
+            return;
+        }
+        String json;
+        serializeJson(result, json);
+        server.sendHeader("Cache-Control", "no-store");
+        server.send(200, "application/json", json);
+        return;
+    }
     for (size_t i = 0; i < media.size(); ++i)
     {
         const auto &name = media[i];

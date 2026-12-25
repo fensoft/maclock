@@ -1,7 +1,7 @@
 <script setup>
 import { vDialogFocus } from "./dialogFocus";
 import MacButton from "./MacButton.vue";
-defineProps({ open: Boolean, file: Object, busy: String, t: Function });
+defineProps({ open: Boolean, preview: Object, file: Object, busy: String, t: Function });
 defineEmits(["cancel", "confirm"]);
 const parts = defineModel("parts", { type: Array, required: true });
 </script>
@@ -21,12 +21,20 @@ const parts = defineModel("parts", { type: Array, required: true });
               {{ label }}
             </label>
           </div>
+          <div v-if="preview" aria-live="polite">
+            <p>{{ t('restoreSpace', { required: Math.ceil(preview.required / 1024), free: Math.floor(preview.available / 1024) }) }}</p>
+            <strong v-if="!preview.fits">{{ t('restoreFull') }}</strong>
+            <details v-for="group in ['replace', 'add']" :key="group" :open="group === 'replace' && !!preview[group].length">
+              <summary>{{ group === 'replace' ? t('restoreReplace') : t('restoreAdd') }} ({{ preview[group].length }})</summary>
+              <ul><li v-for="path in preview[group]" :key="path">{{ path }}</li></ul>
+            </details>
+          </div>
           <p v-if="parts.includes(1)">{{ t('restoreConfirmNetwork') }}</p>
         </div>
         <div class="confirm-actions">
           <MacButton secondary :disabled="!!busy" @click="$emit('cancel')">{{ t('cancel') }}</MacButton>
-          <MacButton danger default-action :disabled="!!busy || !parts.length" @click="$emit('confirm')">
-            {{ busy === 'configuration-import' ? t('restoringBackup') : t('restoreBackup') }}
+          <MacButton danger default-action :disabled="!!busy || !parts.length || preview?.fits === false" @click="$emit('confirm')">
+            {{ !preview ? t('restorePreview') : busy === 'configuration-import' ? t('restoringBackup') : t('restoreBackup') }}
           </MacButton>
         </div>
       </section>

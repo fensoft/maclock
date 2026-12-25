@@ -770,7 +770,7 @@ async function rebootForUpdate() {
 }
 
 const {
-  restoreConfirmation, pendingBackupFile, selectedParts,
+  restoreConfirmation, pendingBackupFile, selectedParts, restorePreview,
   downloadConfigurationBackup, chooseConfigurationBackup,
   cancelConfigurationRestore, confirmConfigurationRestore,
 } = useBackupTransfers({ busy, unsaved, showNotice, t, loadState });
@@ -1040,7 +1040,7 @@ onBeforeUnmount(() => {
       </template>
     </main>
 
-    <RestoreConfirmationDialog v-model:parts="selectedParts" :open="restoreConfirmation" :file="pendingBackupFile" :busy="busy" :t="t" @cancel="cancelConfigurationRestore" @confirm="confirmConfigurationRestore" />
+    <RestoreConfirmationDialog :preview="restorePreview" v-model:parts="selectedParts" :open="restoreConfirmation" :file="pendingBackupFile" :busy="busy" :t="t" @cancel="cancelConfigurationRestore" @confirm="confirmConfigurationRestore" />
 
     <DeleteSoundConfirmationDialog :sound="deleteSoundTarget" :busy="busy" :t="t" @cancel="deleteSoundTarget = null" @confirm="confirmSoundDeletion" />
 

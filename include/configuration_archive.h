@@ -14,7 +14,7 @@ public:
     void cancelUpload();
     void begin(ControlPanelEventSink &events);
     void sendExport(WebServer &server);
-    void receiveUpload(WebServer &server);
+    void receiveUpload(WebServer &server, bool preview = false);
     void finishUpload(WebServer &server);
 
 private:

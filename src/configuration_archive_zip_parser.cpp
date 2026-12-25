@@ -2,8 +2,9 @@
 class RestoreParser
 {
 public:
-    bool begin(uint8_t parts)
+    bool begin(uint8_t parts, bool preview)
     {
+        preview_ = preview;
         if (!parts)
         {
             fail("Choose at least one valid backup category");
@@ -16,7 +17,7 @@ public:
             return false;
         }
         abort();
-        if (LittleFS.exists(kRestoreRoot) || !LittleFS.mkdir(kRestoreRoot))
+        if (!preview_ && (LittleFS.exists(kRestoreRoot) || !LittleFS.mkdir(kRestoreRoot)))
         {
             fail("Could not create restore staging folders");
             return false;
@@ -168,7 +169,7 @@ public:
     {
         if (output_)
             output_.close();
-        if (!LittleFS.exists(kRestoreJournal))
+        if (!preview_ && !LittleFS.exists(kRestoreJournal))
             remove_tree(kRestoreRoot);
         state_ = ParserState::Failed;
         error_.clear();
@@ -181,6 +182,7 @@ public:
         entry_count_ = 0;
         configuration_seen_ = false;
         media_.clear();
+        sizes_.clear();
     }
 
     const String &configuration() const
@@ -193,6 +195,8 @@ public:
         return error_;
     }
 
+    bool preview() const { return preview_; }
+    const std::vector<uint32_t> &sizes() const { return sizes_; }
     bool settingsSelected() const { return (parts_ & Settings) != 0; }
 
     const std::vector<String> &media() const { return media_; }
@@ -291,6 +295,12 @@ private:
             // Parse and CRC every entry, but never allocate space for excluded media.
             if (!(parts_ & media_part(name_)))
                 return data_remaining_ ? true : finish_entry();
+            if (preview_)
+            {
+                media_.push_back(name_);
+                sizes_.push_back(entry_size_);
+                return data_remaining_ ? true : finish_entry();
+            }
             stage_entry_ = true;
             const String path = transaction_file("new", media_.size());
             output_ = LittleFS.open(path.c_str(), "w");
@@ -366,6 +376,8 @@ private:
     uint16_t extra_remaining_ = 0;
     uint16_t entry_count_ = 0;
     bool current_is_configuration_ = false;
+    bool preview_ = false;
+    std::vector<uint32_t> sizes_;
     uint8_t parts_ = 0;
     bool stage_entry_ = false;
     bool configuration_seen_ = false;

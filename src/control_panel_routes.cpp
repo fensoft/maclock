@@ -50,15 +50,20 @@ void register_control_panel_routes()
     register_control_panel_minivmac_routes(g_server);
     register_control_panel_update_routes(g_server);
     maintenance_route(g_server, "/api/configuration/export", HTTP_GET, []() { g_configuration_archive.sendExport(g_server); });
-    maintenance_route(g_server, "/api/configuration/import", HTTP_POST, []() {
-        if (active_control_panel->backgroundNetworkActive())
-            control_panel_send_result(false, "Wait for emulator downloads to finish", 409);
-        else
-            g_configuration_archive.finishUpload(g_server);
-    }, []() {
-        if (!active_control_panel->backgroundNetworkActive())
-            g_configuration_archive.receiveUpload(g_server);
-    });
+    // A separate read-only endpoint fails closed against older firmware.
+    auto archive_route = [](const char *path, bool preview) {
+        maintenance_route(g_server, path, HTTP_POST, [] {
+            if (active_control_panel->backgroundNetworkActive())
+                control_panel_send_result(false, "Wait for emulator downloads to finish", 409);
+            else
+                g_configuration_archive.finishUpload(g_server);
+        }, [preview] {
+            if (!active_control_panel->backgroundNetworkActive())
+                g_configuration_archive.receiveUpload(g_server, preview);
+        });
+    };
+    archive_route("/api/configuration/import", false);
+    archive_route("/api/configuration/preview", true);
     g_server.on("/api/sound/upload", HTTP_POST, []() { g_sound_library.finishUpload(g_server); }, []() { g_sound_library.receiveUpload(g_server); });
     g_server.on("/api/sound/import", HTTP_POST, []() { if (!g_events) { control_panel_send_result(false, "Control service is unavailable", 503); return; } g_sound_library.importFromUrl(g_server, *g_events); });
     g_server.on("/api/sound/myinstants/search", HTTP_POST, []() { if (!g_events) { control_panel_send_result(false, "Control service is unavailable", 503); return; } g_sound_library.searchMyInstants(g_server, *g_events); });

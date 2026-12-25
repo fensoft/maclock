@@ -806,8 +806,9 @@ export async function exportConfiguration() {
   return null;
 }
 
-export async function restoreConfiguration(file, parts = 127) {
+export async function restoreConfiguration(file, parts = 127, preview = false) {
   if (import.meta.env.DEV) {
+    if (preview) return { ok: true, fits: true, required: file.size, available: 10420224, replace: [], add: [] };
     await new Promise((resolve) => setTimeout(resolve, 650));
     return {
       ok: true,
@@ -818,7 +819,7 @@ export async function restoreConfiguration(file, parts = 127) {
   }
   const body = new FormData();
   body.append("file", file, file.name);
-  const response = await fetch(`/api/configuration/import?parts=${parts}`, {
+  const response = await fetch(`/api/configuration/${preview ? "preview" : "import"}?parts=${parts}`, {
     method: "POST",
     body,
   });

@@ -440,3 +440,25 @@ test("version cleanup excludes the open draft and requires explicit confirmation
   assert.equal(posted[0].get("kind"), "loading");
   assert.equal(posted[0].get("name"), "custom");
 });
+
+test("changing restore categories invalidates the preview and requires a new one", async t => {
+  const calls = [];
+  const app = await mount(t, App, path => {
+    if (!path.startsWith("/api/configuration/")) return;
+    calls.push(path);
+    return json({ ok: true, fits: true, add: [], replace: [], required: 100, available: 500 });
+  });
+  app.openApp("backup");
+  app.chooseConfigurationBackup({ target: { files: [new File(["zip"], "test.zip")] } });
+  await app.confirmConfigurationRestore();
+  assert.ok(app.restorePreview);
+  app.selectedParts = [2];
+  assert.equal(app.restorePreview, null);
+  await app.confirmConfigurationRestore();
+  await app.confirmConfigurationRestore();
+  assert.deepEqual(calls, [
+    "/api/configuration/preview?parts=127",
+    "/api/configuration/preview?parts=2",
+    "/api/configuration/import?parts=2",
+  ]);
+});

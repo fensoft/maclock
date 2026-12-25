@@ -82,7 +82,7 @@ class BackupTests(unittest.TestCase):
             with zipfile.ZipFile(io.BytesIO(response.read())) as archive:
                 return {name: archive.read(name) for name in archive.namelist()}
 
-    def restore(self, entries, status=200, query=""):
+    def restore(self, entries, status=200, query="", preview=False):
         body = io.BytesIO()
         body.write(b'--boundary\r\nContent-Disposition: form-data; name="file"; '
                    b'filename="backup.zip"\r\nContent-Type: application/zip\r\n\r\n')
@@ -92,7 +92,7 @@ class BackupTests(unittest.TestCase):
                 archive.writestr(name, value)
         body.write(payload.getvalue())
         body.write(b'\r\n--boundary--\r\n')
-        request = Request(self.base + "import" + query, body.getvalue(),
+        request = Request(self.base + ("preview" if preview else "import") + query, body.getvalue(),
                           {"Content-Type": "multipart/form-data; boundary=boundary"})
         try:
             response = urlopen(request, timeout=10)
@@ -387,3 +387,18 @@ class BackupTests(unittest.TestCase):
         self.start()
         self.assertEqual(self.archive["floppies/disk2.dsk"], b"original")
         self.assertEqual(json.loads(self.archive["configuration.json"])["settings"]["brightness"], 2)
+
+    def test_preview_is_read_only(self):
+        before = self.archive
+        changes = {"configuration.json": before["configuration.json"],
+                   "floppies/disk2.dsk": b"keep original",
+                   "downloaded/test.mp3": b"replacement", "downloaded/new.mp3": b"new"}
+        preview = self.restore(changes, query="?parts=2", preview=True)
+        self.assertEqual(preview["replace"], ["/downloaded/test.mp3"])
+        self.assertEqual(preview["add"], ["/downloaded/new.mp3"])
+        self.assertGreaterEqual(preview["required"], 14)
+        self.assertGreaterEqual(preview["available"], preview["required"])
+        self.assertFalse(preview["settings"])
+        self.assertTrue(preview["fits"])
+        self.assertEqual(self.export(), before)
+        self.assertFalse((self.live / ".maclock-restore").exists())
