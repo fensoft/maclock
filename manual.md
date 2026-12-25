@@ -363,6 +363,12 @@ Keep the ZIP private. Passwords are excluded. Restore replaces matching files
 and keeps files absent from the archive, including when restoring an older
 backup. Leave room for a staged copy and keep separate copies of valuable disks.
 
+Select the ZIP, then uncheck any categories you want to keep unchanged. All seven
+are selected initially. Preview additions, replacements and available space
+before confirming. Settings include alarms, touch calibration and MQTT preferences,
+not passwords. If the broker identity conflicts with a saved password, exclude
+settings or clear that password first. Only clear it if you can enter it again.
+
 ### Optional home automation
 
 The **MQTT** application connects Maclock to compatible home-automation

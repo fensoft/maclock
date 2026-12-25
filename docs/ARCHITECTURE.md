@@ -96,7 +96,7 @@ coordinates. Existing keys always win, including a saved disabled state, and
 resetting simulator state recreates the defaults. Firmware HTTP listeners are
 remapped from port 80 to localhost port 8088 by default. Socket threads queue
 requests so route callbacks execute from the application loop and therefore
-retain the firmware's LVGL ownership rule. Outbound weather HTTP uses the host
+retain the firmware's LVGL ownership rule. Outbound weather HTTPS uses the host
 network, while NTP reads host time. Captive DNS and mDNS are successful no-ops
 rather than host network reconfiguration.
 
@@ -187,7 +187,9 @@ The station task receives its own service state. The settings, portal,
 station, weather and public service units compile independently. Worker
 readiness is an explicit snapshot flag, not a comparison of translated status
 text. A failed city lookup can still release local controls. A stale UTC
-offset cannot authorize a clock correction.
+offset cannot authorize a clock correction. Geocoding and forecast requests
+use verified HTTPS. The board can obtain UTC from NTP before the first TLS
+request; this does not establish a local timezone or make the RTC valid.
 
 ## Web Portals
 

@@ -221,6 +221,13 @@ e relativi file, foto, suoni scaricati, dischi e ROM dell’emulatore se present
 Non include le password. Conserva lo ZIP in privato. Il ripristino sostituisce
 i file con lo stesso percorso e conserva gli altri.
 
+Scegli lo ZIP e deseleziona le categorie da lasciare invariate. All’inizio sono
+selezionate tutte e sette. Prima di confermare, controlla nell’anteprima i file
+nuovi, le sostituzioni e lo spazio libero. Le impostazioni includono sveglie,
+calibrazione del tocco e preferenze MQTT senza password. In caso di conflitto con
+il broker, escludi le impostazioni o cancella la password MQTT solo se puoi
+inserirla di nuovo.
+
 **MQTT** offre un collegamento facoltativo
 alla domotica compatibile.
 

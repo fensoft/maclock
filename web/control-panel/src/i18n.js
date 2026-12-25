@@ -1395,7 +1395,7 @@ const backupTranslations = [
     preparingBackup: "Preparing…",
     restoreBackup: "Restore",
     restoreBackupHelp:
-      "Choose a Maclock ZIP backup. Its contents are streamed into staging files and checked before installation.",
+      "Choose a ZIP and select categories. Preview files and free space before confirming. Keep the ZIP private: it may contain personal disks and licensed media.",
     chooseBackup: "Choose ZIP…",
     backupDownloaded: "Backup downloaded",
     backupExportError: "The backup could not be exported",
@@ -1435,7 +1435,7 @@ const backupTranslations = [
     preparingBackup: "Préparation…",
     restoreBackup: "Restaurer",
     restoreBackupHelp:
-      "Choisissez une sauvegarde ZIP Maclock. Son contenu est extrait en flux puis vérifié avant installation.",
+      "Choisissez le ZIP et les catégories. Vérifiez les fichiers et l’espace libre avant de confirmer. Gardez le ZIP privé : il peut contenir des disques personnels et des fichiers sous licence.",
     chooseBackup: "Choisir un ZIP…",
     backupDownloaded: "Sauvegarde téléchargée",
     backupExportError: "Impossible d’exporter la sauvegarde",
@@ -1475,7 +1475,7 @@ const backupTranslations = [
     preparingBackup: "Preparando…",
     restoreBackup: "Restaurar",
     restoreBackupHelp:
-      "Elige una copia ZIP de Maclock. Su contenido se extrae por flujo y se comprueba antes de instalarlo.",
+      "Elige el ZIP y las categorías. Revisa los archivos y el espacio antes de confirmar. Mantén el ZIP en privado: puede contener discos personales y archivos con licencia.",
     chooseBackup: "Elegir ZIP…",
     backupDownloaded: "Copia descargada",
     backupExportError: "No se pudo exportar la copia",
@@ -1515,7 +1515,7 @@ const backupTranslations = [
     preparingBackup: "Vorbereitung…",
     restoreBackup: "Wiederherstellen",
     restoreBackupHelp:
-      "Eine Maclock-ZIP-Sicherung wählen. Ihr Inhalt wird gestreamt, bereitgestellt und vor der Installation geprüft.",
+      "ZIP und Kategorien auswählen. Vor der Bestätigung Dateien und freien Speicher prüfen. ZIP vertraulich behandeln: Sie kann private Disketten und lizenzierte Dateien enthalten.",
     chooseBackup: "ZIP auswählen…",
     backupDownloaded: "Sicherung heruntergeladen",
     backupExportError: "Sicherung konnte nicht exportiert werden",
@@ -1555,7 +1555,7 @@ const backupTranslations = [
     preparingBackup: "Preparazione…",
     restoreBackup: "Ripristina",
     restoreBackupHelp:
-      "Scegli un backup ZIP Maclock. Il contenuto viene estratto in streaming e verificato prima dell’installazione.",
+      "Scegli lo ZIP e le categorie. Controlla i file e lo spazio libero prima di confermare. Mantieni privato lo ZIP: può contenere dischi personali e file soggetti a licenza.",
     chooseBackup: "Scegli ZIP…",
     backupDownloaded: "Backup scaricato",
     backupExportError: "Impossibile esportare il backup",

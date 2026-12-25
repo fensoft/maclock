@@ -15,9 +15,30 @@ Do not repartition or erase NVS as a recovery shortcut.
 | Full OTA | Stages verified changes, writes inactive application slot and activates matching assets on boot | Retained | Restart. The new image must pass local health checks. Previous files are retained until confirmation on bridge-aware versions. |
 | Refresh Assets | Stages missing/changed release files only. Does not install firmware or sweep unrelated paths. | Retained | Restart to apply. An unsuccessful download needs a retry; an interrupted activation replays locally. |
 | Manual firmware upload | Writes the inactive application slot, not LittleFS | Retained | Use a trusted Maclock image for this board and partition layout. Restart after validation; a bad upload can be retried. |
-| Configuration restore | Applies settings, calibration and included media. Matching paths are replaced; absent files are kept. | Passwords not imported; a different SSID may require setup | Wi-Fi can reconnect. A failed restore rolls back; restart to retry incomplete rollback. |
+| Configuration restore | Applies only selected settings (including calibration) and media. Matching paths are replaced; absent files are kept. | Passwords not imported; a different SSID may require setup | Wi-Fi can reconnect. A failed restore rolls back; restart to retry incomplete rollback. |
 | Simulator reset | Deletes the selected simulator profile's preferences, EEPROM and writable overlay, not hardware or repository data | Profile credentials lost | Copy the profile first. Prefer a separate empty state directory for diagnosis. |
 | Full flash erase / factory reprovisioning | Erases settings, calibration, boot metadata and all files | Lost | Last resort only. Requires complete reinstallation and separate backups. Not a normal update. |
+
+## Restore only what you need
+
+Unlock [Web access](local-access.md) on a trusted LAN. Treat the ZIP as
+private: it may include licensed media, disk contents, Wi-Fi network names
+and MQTT usernames. Select the ZIP, uncheck unwanted groups and preview.
+Changing the selection requires another preview. Cancel to leave the clock
+unchanged. Confirmation sends the ZIP again; keep the original file available.
+
+| Selection | What happens on confirmation |
+|---|---|
+| Settings | Applies preferences, alarms, touch calibration and any included non-secret MQTT preferences. No Wi-Fi or MQTT password is imported. If an existing MQTT password would be reused with a different broker identity, exclude settings or clear the saved password first. |
+| Sounds, clock faces, loading screens, slideshow photos | Adds or replaces selected files by path, including project assets. Unlisted files stay in place. Restoring settings alone does not install missing sounds or projects. |
+| Floppy disks, ROM | Replaces only the selected kinds and matching names. Keep an independent copy of irreplaceable files. |
+| Unchecked or absent media | No staging or replacement. Older v2 backups without MQTT leave that configuration intact. |
+
+The preview reports paths and estimated staging space, not a byte-for-byte
+comparison or a reservation. Import recalculates the budget, checks project
+references against staged and retained assets and can still refuse the ZIP.
+The limit is 256 entries including the configuration (at most 64 KiB).
+If space is tight, restore fewer groups rather than deleting the only copy.
 
 ## If something goes wrong
 

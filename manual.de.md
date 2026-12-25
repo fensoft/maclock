@@ -220,6 +220,13 @@ mit ihren Dateien, Diashow-Fotos, heruntergeladene Klänge, Emulator-Disketten
 und das vorhandene ROM, aber keine Passwörter. Das Archiv vertraulich behandeln.
 Beim Wiederherstellen werden nur gleichnamige Dateien ersetzt. Andere Dateien bleiben erhalten.
 
+ZIP auswählen und die Kategorien abwählen, die unverändert bleiben sollen. Anfangs
+sind alle sieben ausgewählt. Vor dem Bestätigen neue und zu ersetzende Dateien
+sowie den freien Speicher in der Vorschau prüfen. Die Einstellungen umfassen
+Wecker, Touch-Kalibrierung und MQTT-Einstellungen ohne Passwörter. Bei einem
+Broker-Konflikt die Einstellungen abwählen oder das MQTT-Passwort nur dann
+löschen, wenn es erneut eingegeben werden kann.
+
 **MQTT** ermöglicht optional die
 Verbindung mit kompatibler Hausautomation.
 

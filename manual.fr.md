@@ -247,6 +247,13 @@ les disques et la ROM de l’émulateur si elle est présente. Les mots de passe
 sont exclus. Gardez cette archive privée. La restauration remplace les fichiers
 de même chemin et conserve les autres.
 
+Choisissez le ZIP, puis décochez les catégories à conserver sur la Maclock. Les sept
+sont cochées au départ. Vérifiez les ajouts, les remplacements et l’espace libre
+dans l’aperçu avant de confirmer. Les réglages incluent les alarmes, le calibrage
+tactile et les préférences MQTT, sans mot de passe. En cas de conflit avec le
+serveur MQTT enregistré, décochez les réglages ou effacez le mot de passe MQTT
+si vous pouvez le saisir à nouveau.
+
 L’application **MQTT** permet l’intégration facultative à une installation
 domotique.
 

@@ -227,6 +227,12 @@ recursos, fotos, sonidos descargados, discos y la ROM del emulador si existe.
 No incluye contraseñas. Guarda el ZIP en privado. Al restaurar se sustituyen
 los archivos con la misma ruta y se conservan los demás.
 
+Elige el ZIP y desmarca las categorías que quieras conservar sin cambios. Al
+principio se seleccionan las siete. Revisa los archivos nuevos, los reemplazos y el
+espacio libre antes de confirmar. Los ajustes incluyen alarmas, calibración táctil
+y preferencias MQTT sin contraseñas. Si hay un conflicto con el servidor MQTT,
+excluye los ajustes o borra la contraseña MQTT solo si puedes volver a introducirla.
+
 **MQTT** ofrece una integración
 opcional con sistemas domóticos compatibles.
 
