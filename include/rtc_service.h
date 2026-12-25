@@ -18,7 +18,11 @@ public:
 
     bool begin();
     DateTime now();
-    void adjust(const DateTime &date_time);
+    enum class Source : uint8_t { Unsynchronized, Hardware, Software };
+    Source source() const { return source_; }
+    bool valid() const { return source_ != Source::Unsynchronized; }
+    uint32_t ageSeconds() const;
+    Source adjust(const DateTime &date_time);
     bool formatHealth(char *text, size_t text_size);
 
     Type type() const;
@@ -26,7 +30,11 @@ public:
     const char *name() const;
 
 private:
-    bool probeDs1307();
+    bool probeDs1307(bool &is_ds1307);
+    Source source_ = Source::Unsynchronized;
+    uint32_t base_ms_ = 0;
+    uint32_t software_epoch_ = 0;
+    uint32_t software_age_ = 0;
 
     I2cBus &bus_;
     RTC_DS1307 ds1307_;

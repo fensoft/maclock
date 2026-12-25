@@ -877,7 +877,7 @@ void MaclockApp::snoozeActiveAlarm()
         return;
 
     audio_service.stop();
-    alarm_service.snooze((size_t)active_alarm_index_, rtc_now());
+    alarm_service.snooze((size_t)active_alarm_index_, millis());
     active_alarm_index_ = -1;
     requestState(alert_return_state_);
 }
@@ -1028,7 +1028,7 @@ static bool time_in_interval(uint16_t current,
 static NightDisplayState night_display_state(const DateTime &current)
 {
     if (!g_night_mode.enabled ||
-        !rtc_service.available() ||
+        !rtc_service.valid() ||
         current.year() < 2024)
     {
         return NIGHT_DISPLAY_NORMAL;
@@ -1076,7 +1076,7 @@ static void maybe_start_chime(const DateTime &current)
 {
     static uint32_t last_chime_minute = UINT32_MAX;
     if (g_chime.mode == CHIME_MODE_OFF ||
-        !rtc_service.available() ||
+        !rtc_service.valid() ||
         current.year() < 2024)
     {
         return;

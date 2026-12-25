@@ -65,7 +65,8 @@ struct AlarmService::State
     char alarm_sound_paths[kAlarmCount][SOUND_SELECTOR_PATH_MAX] = {};
     char edit_alarm_sound_paths[kAlarmCount][SOUND_SELECTOR_PATH_MAX] = {};
     uint32_t last_trigger_minute[kAlarmCount] = {};
-    uint32_t snooze_at[kAlarmCount] = {};
+    bool snoozed[kAlarmCount] = {};
+    uint32_t snooze_deadline_ms[kAlarmCount] = {};
     uint32_t pending_at[kAlarmCount] = {};
     uint32_t observed_minute = 0;
     bool overdue = false;

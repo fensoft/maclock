@@ -99,15 +99,18 @@ bool testAlarmDelivery(Preferences &preferences)
                  "first delivery consumed a second one-time alarm"))
         return false;
 
-    alarms.snooze(0, midnight);
+    const uint32_t start = UINT32_MAX - 1000;
+    alarms.snooze(0, start);
+    alarms.poll(DateTime(midnight.unixtime() + 3600), start + 30000);
+    alarms.poll(DateTime(midnight.unixtime() - 3600), start + 60000);
     const DateTime later(midnight.unixtime() + 61);
-    alarms.poll(later);
+    alarms.poll(later, start + 61000);
     if (!require(alarms.takeDue() == 1 && !alarms.settings(1).enabled &&
                      alarms.takeDue() == -1,
                  "queued alarm lost across minute boundary or repeated"))
         return false;
 
-    alarms.snooze(1, later);
+    alarms.snooze(1, start + 61000);
     AlarmSettings weekly;
     weekly.enabled = 1;
     weekly.weekdays = 1;
@@ -116,22 +119,22 @@ bool testAlarmDelivery(Preferences &preferences)
     const DateTime nine(midnight.unixtime() + 540);
     UpcomingAlarm next;
     if (!require(alarms.configure(2, weekly, "/quack.mp3") &&
-                     alarms.upcoming(later, next) && next.snoozed &&
+                     alarms.upcoming(later, next, start + 61000) && next.snoozed &&
                      next.index == 0,
                  "a second snooze replaced the first"))
         return false;
-    alarms.poll(nine);
-    alarms.poll(nine);
+    alarms.poll(nine, start + 540000);
+    alarms.poll(nine, start + 540000);
     if (!require(alarms.takeDue() == 0 && alarms.takeDue() == 2 &&
                      alarms.takeDue() == -1,
                  "weekly alarm lost or duplicated alongside snooze"))
         return false;
     weekly.volume = 0;
     alarms.configure(2, weekly, "/quack.mp3");
-    alarms.poll(nine);
+    alarms.poll(nine, start + 540000);
     if (!require(alarms.takeDue() == -1, "editing repeated a fired alarm"))
         return false;
-    alarms.poll(DateTime(nine.unixtime() + 61));
+    alarms.poll(DateTime(nine.unixtime() + 61), start + 601000);
     if (!require(alarms.takeDue() == 1, "second snooze lost"))
         return false;
     alarms.poll(DateTime(2026, 12, 29, 0, 9));

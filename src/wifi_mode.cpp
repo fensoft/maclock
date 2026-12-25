@@ -1,3 +1,4 @@
+#include "clock_offset.h"
 #include "checked_preferences.h"
 #include "wifi_mode_internal.h"
 
@@ -69,6 +70,7 @@ void apply_backup_settings(
     g_snapshot.connected = false;
     g_snapshot.services_ready = false;
     g_snapshot.forecast_valid = false;
+    g_time_sync_pending = false;
     copy_text(g_snapshot.ssid, backup.ssid);
     copy_text(g_snapshot.city, backup.city);
     copy_text(g_snapshot.country, backup.country);
@@ -467,8 +469,12 @@ bool fetch_forecast(WifiSettings &settings)
         return false;
     }
 
-    settings.utc_offset_seconds =
-        document["utc_offset_seconds"] | settings.utc_offset_seconds;
+    if (!document["utc_offset_seconds"].is<int32_t>())
+        return false;
+    settings.utc_offset_seconds = document["utc_offset_seconds"].as<int32_t>();
+    if (settings.utc_offset_seconds < -12 * 3600 ||
+        settings.utc_offset_seconds > 14 * 3600)
+        return false;
     const char *timezone = document["timezone"] | "";
 
     lock_state();
@@ -502,6 +508,9 @@ bool fetch_forecast(WifiSettings &settings)
 
 bool synchronize_time(const WifiSettings &settings)
 {
+    // A persisted offset may belong to another city or the previous DST period.
+    if (!clock_offset_fresh(millis(), g_last_forecast_ms, kForecastRefreshMs))
+        return false;
     set_status("Synchronizing clock...");
     configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
 
@@ -514,6 +523,13 @@ bool synchronize_time(const WifiSettings &settings)
         return false;
 
     lock_state();
+    if (!g_snapshot.forecast_valid ||
+        settings.utc_offset_seconds != g_settings.utc_offset_seconds)
+    {
+        unlock_state();
+        return false;
+    }
+    wifi_state().time_sync_ms = millis();
     g_pending_local_epoch =
         (uint32_t)(utc_epoch + settings.utc_offset_seconds);
     g_time_sync_pending = true;
@@ -838,6 +854,7 @@ static void save_setup()
     copy_text(g_snapshot.timezone, "");
     copy_text(g_snapshot.status, "Saved - exit setup to connect");
     g_snapshot.forecast_valid = false;
+    g_time_sync_pending = false;
     unlock_state();
 
     if (g_preferences)
@@ -1110,6 +1127,7 @@ bool WifiService::setLocation(
         g_settings.ssid[0] != '\0' &&
         g_settings.city[0] != '\0';
     g_snapshot.forecast_valid = false;
+    g_time_sync_pending = false;
     unlock_state();
 
     g_last_forecast_ms = 0;
@@ -1287,12 +1305,11 @@ void WifiService::stopPortal()
 bool WifiService::takeTimeSync(uint32_t &local_epoch)
 {
     lock_state();
-    const bool pending = g_time_sync_pending;
+    const uint32_t elapsed = millis() - wifi_state().time_sync_ms;
+    const bool pending = g_time_sync_pending && elapsed < kForecastRefreshMs;
+    g_time_sync_pending = false;
     if (pending)
-    {
-        local_epoch = g_pending_local_epoch;
-        g_time_sync_pending = false;
-    }
+        local_epoch = g_pending_local_epoch + elapsed / 1000;
     unlock_state();
     return pending;
 }

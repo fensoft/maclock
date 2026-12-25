@@ -29,7 +29,7 @@ void AlarmService::begin(Preferences &preferences)
     alarm_storage_begin(*this, preferences);
 }
 
-void AlarmService::poll(const DateTime &now)
+void AlarmService::poll(const DateTime &now, uint32_t tick)
 {
     const uint32_t now_seconds = now.unixtime();
     const uint32_t minute_stamp = now_seconds / 60;
@@ -39,11 +39,12 @@ void AlarmService::poll(const DateTime &now)
     // Each slot can have one outstanding delivery, even in a blocked view.
     for (size_t i = 0; i < kAlarmCount; ++i)
     {
-        if (state_->snooze_at[i] && now_seconds >= state_->snooze_at[i])
+        if (state_->snoozed[i] &&
+            static_cast<int32_t>(tick - state_->snooze_deadline_ms[i]) >= 0)
         {
             if (!state_->pending_at[i])
-                state_->pending_at[i] = state_->snooze_at[i];
-            state_->snooze_at[i] = 0;
+                state_->pending_at[i] = now_seconds;
+            state_->snoozed[i] = 0;
         }
         const AlarmSettings &alarm = g_alarms[i];
         if (!alarm.enabled || alarm.hour != now.hour() ||
@@ -83,28 +84,29 @@ int AlarmService::takeDue()
     return static_cast<int>(index);
 }
 
-void AlarmService::snooze(size_t alarm_index, const DateTime &now)
+void AlarmService::snooze(size_t alarm_index, uint32_t tick)
 {
     if (alarm_index >= kAlarmCount)
         return;
-    state_->snooze_at[alarm_index] = now.unixtime() + kAlarmSnoozeSeconds;
+    state_->snoozed[alarm_index] = true;
+    state_->snooze_deadline_ms[alarm_index] = tick + kAlarmSnoozeSeconds * 1000;
 }
 
 void AlarmService::clearPending()
 {
-    memset(state_->snooze_at, 0, sizeof(state_->snooze_at));
+    memset(state_->snoozed, 0, sizeof(state_->snoozed));
     memset(state_->pending_at, 0, sizeof(state_->pending_at));
 }
 
 bool AlarmService::hasActiveIndicator() const
 {
     for (size_t i = 0; i < kAlarmCount; ++i)
-        if (g_alarms[i].enabled || state_->snooze_at[i] || state_->pending_at[i])
+        if (g_alarms[i].enabled || state_->snoozed[i] || state_->pending_at[i])
             return true;
     return false;
 }
 
-bool AlarmService::upcoming(const DateTime &now, UpcomingAlarm &upcoming_alarm) const
+bool AlarmService::upcoming(const DateTime &now, UpcomingAlarm &upcoming_alarm, uint32_t tick) const
 {
     upcoming_alarm = UpcomingAlarm();
     const uint32_t now_seconds = now.unixtime();
@@ -113,9 +115,11 @@ bool AlarmService::upcoming(const DateTime &now, UpcomingAlarm &upcoming_alarm) 
     bool best_snoozed = false;
     for (size_t i = 0; i < kAlarmCount; ++i)
     {
-        if (state_->snooze_at[i] > now_seconds && state_->snooze_at[i] < best_time)
+        const int32_t remaining = static_cast<int32_t>(state_->snooze_deadline_ms[i] - tick);
+        const uint32_t projected = now_seconds + (static_cast<uint32_t>(remaining) + 999) / 1000;
+        if (state_->snoozed[i] && remaining > 0 && projected < best_time)
         {
-            best_time = state_->snooze_at[i];
+            best_time = projected;
             best_index = static_cast<int>(i);
             best_snoozed = true;
         }
@@ -202,7 +206,7 @@ void AlarmService::updateSchedule(size_t index, const AlarmSettings &settings)
         old.weekdays != settings.weekdays)
     {
         state_->pending_at[index] = 0;
-        state_->snooze_at[index] = 0;
+        state_->snoozed[index] = 0;
     }
     // Cosmetic edits must not re-arm an occurrence in the same minute.
     old = settings;

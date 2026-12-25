@@ -280,20 +280,20 @@ void MaclockApp::tick()
     uint32_t synchronized_epoch = 0;
     if (wifi_service.takeTimeSync(synchronized_epoch))
     {
-        app_events.adjustRtc(DateTime(synchronized_epoch));
-        const DateTime synchronized = rtc_now();
-        Serial.printf(
-            "RTC synchronized by NTP: %04d-%02d-%02d %02d:%02d:%02d\n",
-            synchronized.year(), synchronized.month(), synchronized.day(),
-            synchronized.hour(), synchronized.minute(),
-            synchronized.second());
+        const auto source = rtc_service.adjust(DateTime(synchronized_epoch));
+        Serial.printf("NTP: %s\n",
+                      source == RtcService::Source::Hardware ? "RTC verified" :
+                      source == RtcService::Source::Software ? "software clock only" :
+                                                              "invalid time");
     }
 
     if (current_state_ != UI_STATE_EMULATOR &&
         (!last_alarm_check_ms_ || now - last_alarm_check_ms_ >= 250))
     {
         last_alarm_check_ms_ = now;
-        alarm_service.poll(rtc_now());
+        const DateTime sample = rtc_now();
+        if (rtc_service.valid())
+            alarm_service.poll(sample, millis());
     }
 
     // Let newly opened editors initialize once, then suspend rather than
@@ -310,7 +310,7 @@ void MaclockApp::tick()
     const bool can_present = can_interrupt &&
         (current_state_ == UI_STATE_NORMAL ||
          (in_editor && (current_state_ == last_state_ || resuming_alert)));
-    const int due_alarm = can_present ? alarm_service.takeDue() : -1;
+    const int due_alarm = can_present && rtc_service.valid() ? alarm_service.takeDue() : -1;
     // Keep countdowns audible in Configuration, but don't consume a pending
     // expiry while an alarm is being presented or the decoder is suspended.
     if (due_alarm >= 0 ||

@@ -58,6 +58,7 @@ struct WifiService::State
     bool portal_routes_ready = false;
     bool portal_server_active = false;
     bool time_sync_pending = false;
+    uint32_t time_sync_ms = 0;
     uint32_t pending_local_epoch = 0;
     uint32_t last_forecast_ms = 0;
     uint32_t last_ntp_ms = 0;

@@ -48,14 +48,15 @@ public:
     struct State;
 
     void begin(Preferences &preferences);
-    void poll(const DateTime &now);
+    void poll(const DateTime &now, uint32_t tick = millis());
     int takeDue();
-    void snooze(size_t alarm_index, const DateTime &now);
+    void snooze(size_t alarm_index, uint32_t tick);
     void clearPending();
     void updateSchedule(size_t alarm_index, const AlarmSettings &settings);
     bool hasActiveIndicator() const;
     bool upcoming(
-        const DateTime &now, UpcomingAlarm &upcoming_alarm) const;
+        const DateTime &now, UpcomingAlarm &upcoming_alarm,
+        uint32_t tick = millis()) const;
     const char *soundPath(size_t alarm_index) const;
     uint8_t volume(size_t alarm_index) const;
     uint8_t ringingVolume(
