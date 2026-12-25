@@ -7,26 +7,11 @@
 #include <RTClib.h>
 #include <lvgl.h>
 
-#include "audio_volume.h"
+#include "alarm_schedule.h"
 #include "app_event_sink.h"
 
 static constexpr size_t kAlarmCount = 3;
 static constexpr uint32_t kAlarmSnoozeSeconds = 9 * 60;
-static constexpr size_t kAlarmLabelMaxLength = 24;
-
-struct AlarmSettings
-{
-    uint8_t enabled = 0;
-    uint8_t hour = 7;
-    uint8_t minute = 0;
-    uint8_t weekdays = 0x7F;
-    uint8_t sound = 0;
-    uint8_t volume = kDefaultAudioVolumeIndex;
-    uint8_t one_time = 0;
-    uint8_t gradual_volume = 0;
-    uint8_t sunrise = 0;
-    char label[kAlarmLabelMaxLength + 1] = "";
-};
 
 struct UpcomingAlarm
 {

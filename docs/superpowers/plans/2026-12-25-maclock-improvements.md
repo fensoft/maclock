@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 46/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 48/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**25 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**23 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -44,10 +44,10 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 | [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **0/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **1/3**<br>[04 — Restore audio on every archive exit](#task-04) **1/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **2/3** |
 | [B. Correct visible behavior](#area-b) | [08 — Fix Continuous Seconds persistence](#task-08) **1/2**<br>[09 — Repair editor duplication](#task-09) **2/2**<br>[10 — Prevent lost autosaves](#task-10) **3/3**<br>[11 — Define and enforce alarm delivery](#task-11) **0/3** |
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **1/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
-| [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **2/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
+| [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
 | [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **1/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **1/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **1/3** |
 | [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **1/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **1/3** |
-| [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **2/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **2/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **0/3** |
+| [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **2/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **2/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
 
 ## Decision summary
 
@@ -291,7 +291,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 - [x] Trace [`src/rtc_service.cpp:70–133`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/rtc_service.cpp#L70-L133), [`src/wifi_mode.cpp:467–515`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/wifi_mode.cpp#L467-L515) and [`src/ui/maclock_state_machine.cpp:246`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/ui/maclock_state_machine.cpp#L246). The no-RTC fallback is a fixed 2000 date; adjustment does nothing without a device. A sync log should not imply the hardware accepted a time it cannot retain.
 - [x] Model source, validity and age independently of display formatting. Keep the compatibility fallback but label it unsynchronized and prevent false alarm/chime delivery. Consider a monotonic software clock after successful NTP when RTC is absent. Use monotonic time for durations and wall time for schedules.
-- [ ] **Partial: Check DST jumps and clock corrections across actual scheduled occurrences.** — Test stopped DS1307, DS3231 lost power, failed probe readback, stale forecast offset, forward/backward DST changes, leap day, midnight and 32-bit millisecond wrap. Preserve the signed-difference timer pattern in [`src/timer_ui.cpp:382–427`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/timer_ui.cpp#L382-L427). Decide whether snooze follows elapsed time across NTP corrections.
+- [x] **The HAL checks skipped and repeated Sundays, the next weekly occurrence and elapsed snooze across clock corrections.** — Test stopped DS1307, DS3231 lost power, failed probe readback, stale forecast offset, forward/backward DST changes, leap day, midnight and 32-bit millisecond wrap. Preserve the signed-difference timer pattern in [`src/timer_ui.cpp:382–427`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/timer_ui.cpp#L382-L427). Decide whether snooze follows elapsed time across NTP corrections.
 
 <a id="task-18"></a>
 
@@ -428,7 +428,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 ### 32 · P2 — Extract modules at tested boundaries
 
 - [ ] **Partial: UI and Wi-Fi units compile separately; update, archive and MQTT still use combined sources.** — [`src/maclock_app.cpp:1108–1125`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/maclock_app.cpp#L1108-L1125) includes 18 UI implementation fragments. [`src/update_service.cpp`](../../../src/update_service.cpp) and archive/MQTT code also use combined sources. Several Wi-Fi files, including [`src/wifi_weather.cpp`](../../../src/wifi_weather.cpp) and [`src/wifi_station_task.cpp`](../../../src/wifi_station_task.cpp), are placeholders while logic lives in [`src/wifi_mode.cpp`](../../../src/wifi_mode.cpp). File count overstates isolation.
-- [ ] **Partial: Validation, storage and release policy have seams; alarm occurrence logic remains in AlarmService.** — First extract pure project validation (25), alarm occurrence policy (11), storage decisions (01/06) and release compatibility (16). Give each one owner and a small header; compile exactly once on both targets. Then move weather parsing and station coordination into their existing units.
+- [x] **AlarmMinute shares a pure scheduling decision between preview and delivery. Project, asset and release policies and the Wi-Fi units are separate.** — First extract pure project validation (25), alarm occurrence policy (11), storage decisions (01/06) and release compatibility (16). Give each one owner and a small header; compile exactly once on both targets. Then move weather parsing and station coordination into their existing units.
 - [ ] **Partial: The UI owns its state. A single callback binding and service-specific globals remain; expand navigation tests before further extraction.** — Replace active-service globals and state macros incrementally with explicit context passed to callbacks. Split state transitions from view construction only after transition tests cover back, cancel, save and interruption. Keep [`src/main.cpp`](../../../src/main.cpp) thin. Do not combine source reorganization, behavior changes and dependency upgrades in one review.
 
 ## Execution and release gates

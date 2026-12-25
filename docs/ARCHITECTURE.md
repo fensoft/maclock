@@ -476,7 +476,10 @@ Clock opens Configuration on release. Alarm opens the alarm/timer editor.
 The two-second chord suppresses both single-button actions. Simultaneous
 reminders are queued by occurrence, then by slot. A one-time alarm is
 disabled on presentation, not on detection. Snoozes use independent elapsed
-deadlines. Mini vMac does not poll the clock scheduler.
+deadlines. The upcoming view and delivery use the same local-minute policy:
+a forward jump does not replay skipped minutes, and rolling the clock back
+does not advertise or retrigger the last occurrence in that session. Mini
+vMac does not poll the clock scheduler.
 
 ## I2C Devices And Sensor Selection
 

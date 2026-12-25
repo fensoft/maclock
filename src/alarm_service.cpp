@@ -5,13 +5,7 @@
 
 namespace
 {
-constexpr uint8_t kAllWeekdays = 0x7F;
 constexpr uint32_t kAlarmRampStepMs = 10000;
-
-uint8_t alarm_weekday_bit(const DateTime &now)
-{
-    return static_cast<uint8_t>(1U << ((now.dayOfTheWeek() + 6) % 7));
-}
 }
 
 AlarmService *active_alarm_service = nullptr;
@@ -32,9 +26,8 @@ void AlarmService::begin(Preferences &preferences)
 void AlarmService::poll(const DateTime &now, uint32_t tick)
 {
     const uint32_t now_seconds = now.unixtime();
-    const uint32_t minute_stamp = now_seconds / 60;
-    const uint8_t weekday_bit = alarm_weekday_bit(now);
-    state_->observed_minute = minute_stamp;
+    const AlarmMinute current(now, now_seconds);
+    state_->observed_minute = current.stamp;
     // Detect only the current wall-clock minute, never replay a clock jump.
     // Each slot can have one outstanding delivery, even in a blocked view.
     for (size_t i = 0; i < kAlarmCount; ++i)
@@ -46,15 +39,11 @@ void AlarmService::poll(const DateTime &now, uint32_t tick)
                 state_->pending_at[i] = now_seconds;
             state_->snoozed[i] = 0;
         }
-        const AlarmSettings &alarm = g_alarms[i];
-        if (!alarm.enabled || alarm.hour != now.hour() ||
-            alarm.minute != now.minute() ||
-            (!alarm.one_time && (alarm.weekdays & weekday_bit) == 0) ||
-            g_last_trigger_minute[i] == minute_stamp)
+        if (!current.matches(state_->alarms[i], state_->last_trigger_minute[i]))
             continue;
-        g_last_trigger_minute[i] = minute_stamp;
+        state_->last_trigger_minute[i] = current.stamp;
         if (!state_->pending_at[i])
-            state_->pending_at[i] = minute_stamp * 60;
+            state_->pending_at[i] = current.stamp * 60;
     }
 }
 
@@ -71,12 +60,12 @@ int AlarmService::takeDue()
         return -1;
     state_->overdue = state_->pending_at[index] / 60 < state_->observed_minute;
     state_->pending_at[index] = 0;
-    AlarmSettings &alarm = g_alarms[index];
+    AlarmSettings &alarm = state_->alarms[index];
     if (alarm.enabled && alarm.one_time)
     {
         alarm.enabled = 0;
         // A suspended editor must not re-enable a delivered alarm on Save.
-        AlarmSettings &draft = g_edit_alarms[index];
+        AlarmSettings &draft = state_->edit_alarms[index];
         if (draft.one_time && draft.hour == alarm.hour && draft.minute == alarm.minute)
             draft.enabled = 0;
         alarm_storage_save();
@@ -101,7 +90,7 @@ void AlarmService::clearPending()
 bool AlarmService::hasActiveIndicator() const
 {
     for (size_t i = 0; i < kAlarmCount; ++i)
-        if (g_alarms[i].enabled || state_->snoozed[i] || state_->pending_at[i])
+        if (state_->alarms[i].enabled || state_->snoozed[i] || state_->pending_at[i])
             return true;
     return false;
 }
@@ -123,7 +112,7 @@ bool AlarmService::upcoming(const DateTime &now, UpcomingAlarm &upcoming_alarm, 
             best_index = static_cast<int>(i);
             best_snoozed = true;
         }
-        const AlarmSettings &alarm = g_alarms[i];
+        const AlarmSettings &alarm = state_->alarms[i];
         if (!alarm.enabled)
             continue;
         for (uint8_t day_offset = 0; day_offset <= 7; ++day_offset)
@@ -132,7 +121,7 @@ bool AlarmService::upcoming(const DateTime &now, UpcomingAlarm &upcoming_alarm, 
             const DateTime candidate(day.year(), day.month(), day.day(), alarm.hour, alarm.minute, 0);
             const uint32_t candidate_time = candidate.unixtime();
             if (candidate_time <= now_seconds ||
-                (!alarm.one_time && (alarm.weekdays & alarm_weekday_bit(candidate)) == 0))
+                !AlarmMinute(candidate, candidate_time).matches(alarm, state_->last_trigger_minute[i]))
                 continue;
             if (candidate_time < best_time)
             {
@@ -145,7 +134,7 @@ bool AlarmService::upcoming(const DateTime &now, UpcomingAlarm &upcoming_alarm, 
     }
     if (best_index < 0)
         return false;
-    const AlarmSettings &alarm = g_alarms[static_cast<size_t>(best_index)];
+    const AlarmSettings &alarm = state_->alarms[static_cast<size_t>(best_index)];
     const DateTime next(best_time);
     upcoming_alarm.valid = true;
     upcoming_alarm.snoozed = best_snoozed;
@@ -164,27 +153,27 @@ bool AlarmService::upcoming(const DateTime &now, UpcomingAlarm &upcoming_alarm, 
 
 const char *AlarmService::soundPath(size_t alarm_index) const
 {
-    return SoundSelector::resolvePath(alarm_index < kAlarmCount ? g_alarm_sound_paths[alarm_index] : "/quack.mp3", "/quack.mp3");
+    return SoundSelector::resolvePath(alarm_index < kAlarmCount ? state_->alarm_sound_paths[alarm_index] : "/quack.mp3", "/quack.mp3");
 }
 
 uint8_t AlarmService::volume(size_t alarm_index) const
 {
-    return audio_volume_from_index(alarm_index < kAlarmCount ? g_alarms[alarm_index].volume : kDefaultAudioVolumeIndex);
+    return audio_volume_from_index(alarm_index < kAlarmCount ? state_->alarms[alarm_index].volume : kDefaultAudioVolumeIndex);
 }
 
 uint8_t AlarmService::ringingVolume(size_t alarm_index, uint32_t elapsed_ms) const
 {
-    if (alarm_index >= kAlarmCount || !g_alarms[alarm_index].gradual_volume)
+    if (alarm_index >= kAlarmCount || !state_->alarms[alarm_index].gradual_volume)
         return volume(alarm_index);
     size_t step = elapsed_ms / kAlarmRampStepMs;
-    if (step > g_alarms[alarm_index].volume)
-        step = g_alarms[alarm_index].volume;
+    if (step > state_->alarms[alarm_index].volume)
+        step = state_->alarms[alarm_index].volume;
     return audio_volume_from_index(static_cast<uint8_t>(step));
 }
 
 AlarmSettings AlarmService::settings(size_t alarm_index) const
 {
-    return alarm_index < kAlarmCount ? g_alarms[alarm_index] : AlarmSettings();
+    return alarm_index < kAlarmCount ? state_->alarms[alarm_index] : AlarmSettings();
 }
 
 bool AlarmService::configure(size_t alarm_index, const AlarmSettings &settings, const char *sound_path)
@@ -192,7 +181,7 @@ bool AlarmService::configure(size_t alarm_index, const AlarmSettings &settings, 
     if (alarm_index >= kAlarmCount || !alarm_config_is_valid(settings) || !sound_path || !sound_path[0])
         return false;
     updateSchedule(alarm_index, settings);
-    strlcpy(g_alarm_sound_paths[alarm_index], SoundSelector::resolvePath(sound_path, "/quack.mp3"), SOUND_SELECTOR_PATH_MAX);
+    strlcpy(state_->alarm_sound_paths[alarm_index], SoundSelector::resolvePath(sound_path, "/quack.mp3"), SOUND_SELECTOR_PATH_MAX);
     return alarm_storage_save();
 }
 
@@ -200,7 +189,7 @@ void AlarmService::updateSchedule(size_t index, const AlarmSettings &settings)
 {
     if (index >= kAlarmCount)
         return;
-    AlarmSettings &old = g_alarms[index];
+    AlarmSettings &old = state_->alarms[index];
     if (old.enabled != settings.enabled || old.hour != settings.hour ||
         old.minute != settings.minute || old.one_time != settings.one_time ||
         old.weekdays != settings.weekdays)

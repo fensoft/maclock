@@ -155,8 +155,37 @@ bool testAlarmDelivery(Preferences &preferences)
         return false;
     alarms.begin(preferences);
     alarms.poll(next_midnight);
-    return require(alarms.takeDue() == 1 && alarms.takeDue() == -1,
-                   "restart lost unpresented alarm or repeated delivered one");
+    if (!require(alarms.takeDue() == 1 && alarms.takeDue() == -1,
+                 "restart lost unpresented alarm or repeated delivered one"))
+        return false;
+
+    // The RTC exposes local civil time. Spring skips 02:30; autumn repeats
+    // it. The next-alarm display must make the same decision as delivery.
+    weekly.weekdays = 1U << 6; // Sunday
+    weekly.hour = 2;
+    weekly.minute = 30;
+    if (!require(alarms.configure(2, weekly, "/quack.mp3"), "cannot configure DST alarm"))
+        return false;
+    alarms.poll(DateTime(2027, 3, 28, 1, 59));
+    alarms.poll(DateTime(2027, 3, 28, 3, 0));
+    if (!require(alarms.takeDue() == -1, "spring jump replayed a skipped alarm"))
+        return false;
+    const DateTime first(2027, 10, 31, 2, 30);
+    alarms.poll(first);
+    if (!require(alarms.takeDue() == 2, "first autumn occurrence missing"))
+        return false;
+    const DateTime repeated(2027, 10, 31, 2, 0);
+    alarms.poll(repeated);
+    if (!require(alarms.upcoming(repeated, next) && next.index == 2 &&
+                     next.unix_time == DateTime(2027, 11, 7, 2, 30).unixtime(),
+                 "upcoming preview advertised an already delivered autumn occurrence"))
+        return false;
+    alarms.poll(first);
+    if (!require(alarms.takeDue() == -1, "fall-back correction repeated an alarm"))
+        return false;
+    alarms.poll(DateTime(2027, 11, 7, 2, 30));
+    return require(alarms.takeDue() == 2 && alarms.takeDue() == -1,
+                   "autumn suppression blocked the next weekly occurrence");
 }
 
 bool testSecondsPersistence(bool write)
