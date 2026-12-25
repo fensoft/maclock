@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 namespace
 {
 void mqtt_notification_ok_event(lv_event_t *)
@@ -63,4 +64,3 @@ void MqttNotificationView::hide()
     lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
     lv_timer_handler();
 }
-#endif

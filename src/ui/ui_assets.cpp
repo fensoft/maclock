@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 void UiShell::init()
 {
     lv_obj_t *scr = lv_screen_active();
@@ -247,5 +248,3 @@ void DiagnosticsView::update(
              snapshot.rtc_status);
     lv_label_set_text(diagnostics_view.status, status);
 }
-
-#endif

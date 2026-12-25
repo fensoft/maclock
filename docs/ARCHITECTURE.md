@@ -173,11 +173,11 @@ Application code is divided by ownership:
 - `SoundSelector` is a reusable stateful widget shared by alarm and chime
   configuration.
 
-The focused files under `src/ui/` are guarded implementation units included by
-`maclock_app.cpp`. This keeps each source unit small while preserving a single
-translation unit for private LVGL callbacks and their instance compatibility
-thunks. PlatformIO may discover those `.cpp` files separately; without
-`MACLOCK_COMBINED_SOURCE` they intentionally compile empty.
+The 18 top-level UI sources compile independently under PlatformIO and CMake.
+The private headers in `src/ui/` separate view types, shared context and the
+callbacks needed across files. The two screensaver renderers still include
+their own algorithm fragments. All LVGL mutations remain on the application
+loop, irrespective of how many translation units contain the views.
 
 ## Wi-Fi ownership
 

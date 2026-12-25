@@ -1,5 +1,6 @@
-#ifdef MACLOCK_COMBINED_SOURCE
-static uint8_t configured_display_hour(uint8_t hour)
+#include "view_actions.h"
+
+uint8_t configured_display_hour(uint8_t hour)
 {
     if (g_time_format.hour_format == HourFormat::Hour24)
         return hour;
@@ -7,19 +8,19 @@ static uint8_t configured_display_hour(uint8_t hour)
     return hour12 ? hour12 : 12;
 }
 
-static const char *configured_meridiem(uint8_t hour)
+const char *configured_meridiem(uint8_t hour)
 {
     return hour < 12 ? "AM" : "PM";
 }
 
-static void format_configured_time(
+void format_configured_time(
     const DateTime &current, char *text, size_t text_size)
 {
     snprintf(text, text_size, "%02u:%02u",
         configured_display_hour(current.hour()), current.minute());
 }
 
-static lv_obj_t *create_clock_face_root(
+lv_obj_t *create_clock_face_root(
     lv_obj_t *screen, lv_color_t color)
 {
     lv_obj_t *root = lv_obj_create(screen);
@@ -33,7 +34,7 @@ static lv_obj_t *create_clock_face_root(
     return root;
 }
 
-static lv_obj_t *create_clock_face_label(
+lv_obj_t *create_clock_face_label(
     lv_obj_t *parent, const lv_font_t *font, lv_color_t color)
 {
     lv_obj_t *label = lv_label_create(parent);
@@ -43,4 +44,3 @@ static lv_obj_t *create_clock_face_label(
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     return label;
 }
-#endif

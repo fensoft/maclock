@@ -1,4 +1,4 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
 
 ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
 {
@@ -823,5 +823,3 @@ void MaclockApp::hideMqttMessage()
 {
     mqtt_notification_view.hide();
 }
-
-#endif

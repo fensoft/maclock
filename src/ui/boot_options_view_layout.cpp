@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 void BootOptionsView::init(lv_obj_t *screen)
 {
     update_boot_translation_maps();
@@ -1128,5 +1129,3 @@ void BootOptionsView::show()
     }
     lv_obj_clear_flag(boot_options_view.panel, LV_OBJ_FLAG_HIDDEN);
 }
-
-#endif

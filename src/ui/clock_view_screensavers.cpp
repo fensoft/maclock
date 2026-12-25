@@ -1,5 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
-
+#include "view_actions.h"
+#define MACLOCK_COMBINED_SOURCE
 namespace
 {
 static constexpr int16_t kScreensaverWidth = 304;
@@ -85,7 +85,9 @@ static ScreensaverMode random_screensaver_mode(
     return selected;
 }
 
-static unsigned long screensaver_frame_interval(
+} // namespace
+
+unsigned long screensaver_frame_interval(
     ScreensaverMode mode)
 {
     switch (mode)
@@ -107,8 +109,6 @@ static unsigned long screensaver_frame_interval(
         return 60;
     }
 }
-} // namespace
-
 #include "screensavers/after_dark_starfield.cpp"
 #include "screensavers/bouncing_mac.cpp"
 #include "screensavers/matrix_rain.cpp"
@@ -498,5 +498,3 @@ void ClockView::updateScreensaver(
         update_pipes(*this) || update_flying_clocks(*this))
         return;
 }
-
-#endif

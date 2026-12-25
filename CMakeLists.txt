@@ -165,6 +165,24 @@ set(MACLOCK_APPLICATION_SOURCES
     src/lv_font_seven_segment_80.c
     src/lv_font_seven_segment_96.c
     src/maclock_app.cpp
+    src/ui/boot_options_view_datetime.cpp
+    src/ui/boot_options_view_events.cpp
+    src/ui/boot_options_view_layout.cpp
+    src/ui/boot_options_view_navigation.cpp
+    src/ui/boot_options_view_settings.cpp
+    src/ui/boot_options_view_update.cpp
+    src/ui/boot_options_view_widgets.cpp
+    src/ui/clock_view_common.cpp
+    src/ui/clock_view_custom.cpp
+    src/ui/clock_view_faces.cpp
+    src/ui/clock_view_screensavers.cpp
+    src/ui/clock_view_screensavers_extended.cpp
+    src/ui/control_panel_bindings.cpp
+    src/ui/loading_view.cpp
+    src/ui/maclock_state_machine.cpp
+    src/ui/mqtt_notification_view.cpp
+    src/ui/ui_assets.cpp
+    src/ui/ui_shell.cpp
     src/maclock_hal.cpp
     src/minivmac_ArduinoAPI.cpp
     src/minivmac_OSGLUE.c

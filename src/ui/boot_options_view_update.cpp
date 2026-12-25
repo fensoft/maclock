@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 void BootOptionsView::refreshUpdate()
 {
     if (!boot_options_view.update_status)
@@ -177,4 +178,3 @@ void BootOptionsView::refreshUpdate()
             LV_OBJ_FLAG_HIDDEN);
     }
 }
-#endif

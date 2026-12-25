@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 static const BootOptionsPage
     g_boot_options_section_first[BOOT_OPTIONS_SECTION_COUNT] = {
         BOOT_OPTIONS_LANGUAGE,
@@ -40,7 +41,7 @@ static bool boot_options_page_position(
     return false;
 }
 
-static void update_boot_mode_button()
+void update_boot_mode_button()
 {
     if (!boot_options_view.boot_mode_button_label)
         return;
@@ -51,103 +52,6 @@ static void update_boot_mode_button()
             : g_boot_floppy_emulator
             ? tr("Boot: Emulator")
             : tr("Boot: Clock"));
-}
-
-static void boot_mode_toggle_event(lv_event_t *event)
-{
-    (void)event;
-    g_boot_floppy_emulator = !g_boot_floppy_emulator;
-    settings_store.saveBootMode(g_boot_floppy_emulator);
-    update_boot_mode_button();
-}
-
-static void boot_start_clock_event(lv_event_t *event)
-{
-    (void)event;
-    request_state(UI_STATE_EMPTY_SCREEN);
-}
-
-static void boot_start_emulator_event(lv_event_t *event)
-{
-    (void)event;
-    request_state(UI_STATE_EMULATOR);
-}
-
-static void boot_diagnostics_event(lv_event_t *event)
-{
-    (void)event;
-    boot_options_view.page_on_show = BOOT_OPTIONS_TOOLS;
-    request_state(UI_STATE_DIAGNOSTICS);
-}
-
-static void boot_wifi_setup_event(lv_event_t *event)
-{
-    (void)event;
-    boot_options_view.page_on_show = BOOT_OPTIONS_WIFI;
-    request_state(UI_STATE_WIFI_SETUP);
-}
-
-static void boot_update_primary_event(lv_event_t *event)
-{
-    (void)event;
-    const UpdateSnapshot update = update_service.snapshot();
-    if (update.busy)
-        return;
-
-    if (update.stage == UpdateStage::ReadyToReboot)
-        active_app->rebootAfterControlUpdate();
-    else if (update.update_available)
-        active_app->requestControlUpdateInstall();
-    else
-        active_app->requestControlUpdateCheck();
-    boot_options_view.refreshUpdate();
-}
-
-static void boot_update_refresh_assets_event(lv_event_t *event)
-{
-    (void)event;
-    const UpdateSnapshot update = update_service.snapshot();
-    if (update.busy || update.reboot_required)
-        return;
-    active_app->requestAssetRefresh();
-    boot_options_view.refreshUpdate();
-}
-
-static void boot_update_later_event(lv_event_t *event)
-{
-    (void)event;
-    boot_options_view.standalone_update_prompt = false;
-    update_service.dismiss(false);
-    request_state(UI_STATE_NORMAL);
-}
-
-static void boot_update_ignore_event(lv_event_t *event)
-{
-    (void)event;
-    boot_options_view.standalone_update_prompt = false;
-    update_service.dismiss(true);
-    request_state(UI_STATE_NORMAL);
-}
-
-static void wifi_setup_back_event(lv_event_t *event)
-{
-    (void)event;
-    request_state(UI_STATE_BOOT_OPTIONS);
-}
-
-static void boot_exit_event(lv_event_t *event)
-{
-    (void)event;
-    if (boot_options_view.page == BOOT_OPTIONS_HOME)
-        request_state(UI_STATE_NORMAL);
-    else
-        boot_options_view.setPage(BOOT_OPTIONS_HOME);
-}
-
-static void diagnostics_back_event(lv_event_t *event)
-{
-    (void)event;
-    request_state(UI_STATE_BOOT_OPTIONS);
 }
 
 void BootOptionsView::tick(uint32_t now)
@@ -283,7 +187,7 @@ void BootOptionsView::setPage(BootOptionsPage page)
             boot_options_view.next, LV_OBJ_FLAG_HIDDEN);
 }
 
-static void boot_options_previous_event(lv_event_t *event)
+void boot_options_previous_event(lv_event_t *event)
 {
     (void)event;
     uint8_t position = 0;
@@ -294,7 +198,7 @@ static void boot_options_previous_event(lv_event_t *event)
             boot_options_view.page - 1));
 }
 
-static void boot_options_next_event(lv_event_t *event)
+void boot_options_next_event(lv_event_t *event)
 {
     (void)event;
     uint8_t position = 0;
@@ -307,7 +211,7 @@ static void boot_options_next_event(lv_event_t *event)
             boot_options_view.page + 1));
 }
 
-static void boot_options_section_event(lv_event_t *event)
+void boot_options_section_event(lv_event_t *event)
 {
     lv_obj_t *button =
         (lv_obj_t *)lv_event_get_target(event);
@@ -318,4 +222,3 @@ static void boot_options_section_event(lv_event_t *event)
     boot_options_view.setPage(
         g_boot_options_section_first[section]);
 }
-#endif

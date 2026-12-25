@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 namespace
 {
 constexpr size_t kCustomFaceMaxObjects = ProjectContract::MaxObjects;
@@ -735,11 +736,6 @@ static bool custom_face_visible(
     return condition.matches(flags);
 }
 
-static bool custom_face_visible(const char *expression, const ClockRenderSnapshot &snapshot)
-{
-    return custom_face_visible(face_render::condition(expression), snapshot);
-}
-
 static void update_custom_line(
     CustomFaceDynamicLine &line, const ClockRenderSnapshot &snapshot)
 {
@@ -767,6 +763,11 @@ static void update_custom_line(
     if (face_render::changed(line.rotation, rotation))
         lv_obj_set_style_transform_rotation(line.object, rotation, 0);
 }
+}
+
+bool custom_face_visible(const char *expression, const ClockRenderSnapshot &snapshot)
+{
+    return custom_face_visible(face_render::condition(expression), snapshot);
 }
 
 bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
@@ -1273,4 +1274,3 @@ void ClockView::hideCustomFace()
     if (custom_face)
         lv_obj_add_flag(custom_face, LV_OBJ_FLAG_HIDDEN);
 }
-#endif

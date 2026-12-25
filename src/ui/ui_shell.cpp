@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 void DiagnosticsView::init(lv_obj_t *screen)
 {
     diagnostics_view.panel = lv_obj_create(screen);
@@ -36,7 +37,7 @@ void DiagnosticsView::init(lv_obj_t *screen)
     lv_obj_add_flag(diagnostics_view.panel, LV_OBJ_FLAG_HIDDEN);
 }
 
-static void update_wifi_setup_status_label(
+void update_wifi_setup_status_label(
     const char *status)
 {
     if (!wifi_setup_view.status)
@@ -119,7 +120,7 @@ void WifiSetupView::init(lv_obj_t *screen)
         wifi_setup_view.panel, LV_OBJ_FLAG_HIDDEN);
 }
 
-static void refresh_language_ui()
+void refresh_language_ui()
 {
     update_boot_translation_maps();
     if (!boot_options_view.panel)
@@ -245,7 +246,7 @@ void UiShell::hideAll()
         lv_obj_add_flag(calibration_view.cross, LV_OBJ_FLAG_HIDDEN);
 }
 
-static lv_draw_buf_t *load_png_once(const char *path)
+lv_draw_buf_t *load_png_once(const char *path)
 {
     runtime_metrics::Scope profile(runtime_metrics::Metric::Image);
     lv_image_decoder_dsc_t dsc;
@@ -261,7 +262,7 @@ static lv_draw_buf_t *load_png_once(const char *path)
     return dup;
 }
 
-static void replace_black_with_red(lv_draw_buf_t *buf)
+void replace_black_with_red(lv_draw_buf_t *buf)
 {
     if (!buf)
         return;
@@ -326,7 +327,7 @@ static void replace_black_with_red(lv_draw_buf_t *buf)
     }
 }
 
-static lv_draw_buf_t *make_plugin_missing_buf(lv_draw_buf_t *src)
+lv_draw_buf_t *make_plugin_missing_buf(lv_draw_buf_t *src)
 {
     if (!src)
         return NULL;
@@ -337,7 +338,7 @@ static lv_draw_buf_t *make_plugin_missing_buf(lv_draw_buf_t *src)
     return dup;
 }
 
-static void set_image_src(lv_obj_t *img, lv_draw_buf_t *buf, const char *path)
+void set_image_src(lv_obj_t *img, lv_draw_buf_t *buf, const char *path)
 {
     if (buf)
         lv_image_set_src(img, (const lv_image_dsc_t *)buf);
@@ -510,7 +511,7 @@ void UiShell::applyMacintoshAppearance(bool macos8)
         ui_shell.gauge_box, content, 0);
 }
 
-static bool littlefs_exists(const char *path)
+bool littlefs_exists(const char *path)
 {
     return LittleFS.exists(path);
 }
@@ -529,7 +530,7 @@ static char display_temperature_unit()
                : 'C';
 }
 
-static void format_display_date(
+void format_display_date(
     const DateTime &date, char *text, size_t text_size)
 {
     char formatted_date[16];
@@ -557,5 +558,3 @@ static void format_display_date(
 
     snprintf(text, text_size, "%s", formatted_date);
 }
-
-#endif

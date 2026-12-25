@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 static void boot_options_continue_visual_event(lv_event_t *event)
 {
     lv_obj_t *label = (lv_obj_t *)lv_event_get_user_data(event);
@@ -66,7 +67,7 @@ static void enable_hard_pixel_button_drawing(lv_obj_t *object)
         LV_EVENT_DRAW_TASK_ADDED, nullptr);
 }
 
-static void style_boot_options_matrix(lv_obj_t *matrix)
+void style_boot_options_matrix(lv_obj_t *matrix)
 {
     const lv_style_selector_t checked_items =
         (lv_style_selector_t)LV_PART_ITEMS |
@@ -176,7 +177,7 @@ static lv_obj_t *create_boot_checkbox(
     return checkbox;
 }
 
-static lv_obj_t *create_action_button(lv_obj_t *parent,
+lv_obj_t *create_action_button(lv_obj_t *parent,
                                       const char *text,
                                       lv_event_cb_t callback)
 {
@@ -207,7 +208,7 @@ static lv_obj_t *create_action_button(lv_obj_t *parent,
     return button;
 }
 
-static lv_obj_t *create_boot_options_page(lv_obj_t *parent)
+lv_obj_t *create_boot_options_page(lv_obj_t *parent)
 {
     lv_obj_t *page = lv_obj_create(parent);
     lv_obj_remove_flag(page, LV_OBJ_FLAG_SCROLLABLE);
@@ -217,5 +218,3 @@ static lv_obj_t *create_boot_options_page(lv_obj_t *parent)
     lv_obj_add_flag(page, LV_OBJ_FLAG_HIDDEN);
     return page;
 }
-
-#endif

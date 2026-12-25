@@ -57,15 +57,15 @@ LittleFS, and boot lifecycle.
 - `src/main.cpp`: the under-50-line Arduino adapter.
 - `include/maclock_app.h`, `src/maclock_app.cpp`: composition root, owned
   services, typed state, event sink, and private UI callback context.
-- `src/ui/*.cpp`: focused Boot Options, clock-face, shared-shell, asset,
-  loading-view, and state-machine implementation units. They are included into
-  `maclock_app.cpp` under `MACLOCK_COMBINED_SOURCE` and intentionally compile
-  empty when PlatformIO discovers them separately.
+- Each top-level `src/ui/*.cpp` compiles independently on both targets.
+  Private view types, shared state and cross-unit declarations are under
+  `src/ui/view_*.h`. Only the nested screensaver algorithms remain included
+  by their two rendering units. Register new UI units in CMake as well.
 - `include/*_service.h`, matching `src/*.cpp`: settings, I2C, RTC, weather,
   input, display, audio, Wi-Fi, alarm, and timer ownership.
 - `include/control_panel.h` and `src/control_panel_*.cpp`: station-only local
   web controls and JSON routes. This is intentionally separate from the
-  captive Wi-Fi setup portal in `wifi_mode.cpp`.
+  captive Wi-Fi setup portal in `wifi_portal.cpp`.
 - `web/control-panel/`: responsive Vue source for the classic Macintosh web
   control panel. `scripts/build_control_panel.py` runs as a PlatformIO prebuild
   hook and regenerates the gzip-compressed header in PlatformIO build output

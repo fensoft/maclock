@@ -1,5 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
-
+#include "view_actions.h"
+#define MACLOCK_COMBINED_SOURCE
 namespace
 {
 static constexpr int16_t kExtWidth = 304;
@@ -667,5 +667,3 @@ bool ClockView::updateExtendedScreensaver(
         lv_obj_invalidate(screensaver_canvas);
     return true;
 }
-
-#endif

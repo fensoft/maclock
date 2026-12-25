@@ -1,5 +1,6 @@
-#ifdef MACLOCK_COMBINED_SOURCE
-static void set_checked_button(lv_obj_t *matrix, uint32_t selected)
+#include "view_actions.h"
+
+void set_checked_button(lv_obj_t *matrix, uint32_t selected)
 {
     if (!matrix)
         return;
@@ -10,7 +11,7 @@ static void set_checked_button(lv_obj_t *matrix, uint32_t selected)
     lv_buttonmatrix_set_selected_button(matrix, selected);
 }
 
-static void update_language_selection(bool scroll_to_selected)
+void update_language_selection(bool scroll_to_selected)
 {
     const uint32_t selected =
         (uint32_t)localization_get_language();
@@ -53,7 +54,7 @@ static String filesystem_clockface_name(const String &source)
 
 static void clock_face_event(lv_event_t *event);
 
-static void update_clock_face_selection(bool scroll_to_selected)
+void update_clock_face_selection(bool scroll_to_selected)
 {
     lv_obj_clean(boot_options_view.clock_face_options);
     boot_options_view.clock_face_count = 0;
@@ -132,7 +133,7 @@ void UiShell::updateBootMessage()
             ui_shell.boot_message, tr("Welcome to Macintosh."));
 }
 
-static void update_regional_options_ui()
+void update_regional_options_ui()
 {
     set_checked_button(
         boot_options_view.date_format_options,
@@ -155,7 +156,7 @@ static void update_regional_options_ui()
             tr(g_time_format.show_seconds ? "On" : "Off"));
 }
 
-static void update_face_customization_options_ui()
+void update_face_customization_options_ui()
 {
     static const char *const speeds[] = {"Slow", "Normal", "Fast"};
     if (boot_options_view.flip_speed_label)
@@ -174,7 +175,7 @@ static void update_face_customization_options_ui()
                     ? "Yes" : "No"));
 }
 
-static void update_boot_translation_maps()
+void update_boot_translation_maps()
 {
     g_brightness_map[0] = tr("Latest");
     g_brightness_map[1] = tr("Lowest");
@@ -205,7 +206,7 @@ static void update_boot_translation_maps()
     g_wifi_enabled_map[2] = "";
 }
 
-static void update_night_options_ui()
+void update_night_options_ui()
 {
     snprintf(g_night_start_text, sizeof(g_night_start_text),
              "%02u:00", (unsigned)g_night_mode.start_hour);
@@ -231,7 +232,7 @@ static void update_night_options_ui()
     }
 }
 
-static void update_chime_options_ui()
+void update_chime_options_ui()
 {
     snprintf(
         g_chime_quiet_start_text,
@@ -263,7 +264,7 @@ static void update_chime_options_ui()
         g_chime.quiet_enabled ? 1 : 0);
 }
 
-static void update_wifi_options_ui()
+void update_wifi_options_ui()
 {
     if (!boot_options_view.wifi_enabled_options)
         return;
@@ -303,7 +304,7 @@ static void update_wifi_options_ui()
             control_panel_service.maintenanceAllowed() ? tr("Lock Web") : tr("Web: 5 min"));
 }
 
-static void language_event(lv_event_t *event)
+void language_event(lv_event_t *event)
 {
     lv_obj_t *item = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -328,7 +329,7 @@ static void apply_time_format_change()
     update_regional_options_ui();
 }
 
-static void date_format_event(lv_event_t *event)
+void date_format_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -342,7 +343,7 @@ static void date_format_event(lv_event_t *event)
     update_regional_options_ui();
 }
 
-static void regional_hour_event(lv_event_t *event)
+void regional_hour_event(lv_event_t *event)
 {
     (void)event;
     g_time_format.hour_format =
@@ -352,7 +353,7 @@ static void regional_hour_event(lv_event_t *event)
     apply_time_format_change();
 }
 
-static void regional_temperature_event(lv_event_t *event)
+void regional_temperature_event(lv_event_t *event)
 {
     (void)event;
     g_temperature_unit =
@@ -363,7 +364,7 @@ static void regional_temperature_event(lv_event_t *event)
     update_regional_options_ui();
 }
 
-static void regional_seconds_event(lv_event_t *event)
+void regional_seconds_event(lv_event_t *event)
 {
     (void)event;
     g_time_format.show_seconds = !g_time_format.show_seconds;
@@ -396,7 +397,7 @@ static void apply_face_customization_change()
     update_face_customization_options_ui();
 }
 
-static void flip_speed_event(lv_event_t *event)
+void flip_speed_event(lv_event_t *event)
 {
     (void)event;
     g_face_customization.flip_speed =
@@ -407,7 +408,7 @@ static void flip_speed_event(lv_event_t *event)
 }
 
 
-static void colon_blink_event(lv_event_t *event)
+void colon_blink_event(lv_event_t *event)
 {
     (void)event;
     g_face_customization.colon_blink =
@@ -416,7 +417,7 @@ static void colon_blink_event(lv_event_t *event)
     apply_face_customization_change();
 }
 
-static void continuous_seconds_event(lv_event_t *event)
+void continuous_seconds_event(lv_event_t *event)
 {
     (void)event;
     g_face_customization.continuous_seconds =
@@ -424,7 +425,7 @@ static void continuous_seconds_event(lv_event_t *event)
     apply_face_customization_change();
 }
 
-static const char *screensaver_mode_text(ScreensaverMode mode)
+const char *screensaver_mode_text(ScreensaverMode mode)
 {
     static const char *names[] = {
         "Off", "After Dark", "Stars", "Mac Logo", "Matrix", "Pipes",
@@ -436,7 +437,7 @@ static const char *screensaver_mode_text(ScreensaverMode mode)
     return tr(index < SCREENSAVER_MODE_COUNT ? names[index] : names[0]);
 }
 
-static void update_screensaver_mode_button(bool scroll_to_selected = false)
+void update_screensaver_mode_button(bool scroll_to_selected)
 {
     const uint8_t selected =
         static_cast<uint8_t>(g_screensaver_mode);
@@ -468,7 +469,7 @@ static void update_screensaver_mode_button(bool scroll_to_selected = false)
     }
 }
 
-static void screensaver_event(lv_event_t *event)
+void screensaver_event(lv_event_t *event)
 {
     lv_obj_t *item = (lv_obj_t *)lv_event_get_target(event);
     const uint8_t selected = static_cast<uint8_t>(
@@ -480,7 +481,7 @@ static void screensaver_event(lv_event_t *event)
     update_screensaver_mode_button(false);
 }
 
-static void screensaver_delay_event(lv_event_t *event)
+void screensaver_delay_event(lv_event_t *event)
 {
     lv_obj_t *item = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -515,7 +516,7 @@ static void screensaver_delay_event(lv_event_t *event)
     }
 }
 
-static void update_screensaver_delay_selection(
+void update_screensaver_delay_selection(
     bool scroll_to_selected)
 {
     for (uint32_t i = 0; i < kScreensaverDelayCount; ++i)
@@ -545,7 +546,7 @@ static void update_screensaver_delay_selection(
     }
 }
 
-static void chime_mode_event(lv_event_t *event)
+void chime_mode_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -556,7 +557,7 @@ static void chime_mode_event(lv_event_t *event)
     settings_store.saveChime(g_chime, g_chime_sound_path);
 }
 
-static void chime_sound_changed(
+void chime_sound_changed(
     const char *path, void *user_data)
 {
     (void)user_data;
@@ -568,7 +569,7 @@ static void chime_sound_changed(
     settings_store.saveChime(g_chime, g_chime_sound_path);
 }
 
-static void chime_volume_event(lv_event_t *event)
+void chime_volume_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -583,7 +584,7 @@ static void chime_volume_event(lv_event_t *event)
         audio_volume_from_index(g_chime.volume));
 }
 
-static void chime_quiet_event(lv_event_t *event)
+void chime_quiet_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -594,7 +595,7 @@ static void chime_quiet_event(lv_event_t *event)
     settings_store.saveChime(g_chime, g_chime_sound_path);
 }
 
-static void chime_quiet_start_event(lv_event_t *event)
+void chime_quiet_start_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -607,7 +608,7 @@ static void chime_quiet_start_event(lv_event_t *event)
     update_chime_options_ui();
 }
 
-static void chime_quiet_end_event(lv_event_t *event)
+void chime_quiet_end_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -620,7 +621,7 @@ static void chime_quiet_end_event(lv_event_t *event)
     update_chime_options_ui();
 }
 
-static void night_enabled_event(lv_event_t *event)
+void night_enabled_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -631,7 +632,7 @@ static void night_enabled_event(lv_event_t *event)
     settings_store.saveNightMode(g_night_mode);
 }
 
-static void night_screen_event(lv_event_t *event)
+void night_screen_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -642,7 +643,7 @@ static void night_screen_event(lv_event_t *event)
     settings_store.saveNightMode(g_night_mode);
 }
 
-static void night_start_event(lv_event_t *event)
+void night_start_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -655,7 +656,7 @@ static void night_start_event(lv_event_t *event)
     update_night_options_ui();
 }
 
-static void night_end_event(lv_event_t *event)
+void night_end_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -668,7 +669,7 @@ static void night_end_event(lv_event_t *event)
     update_night_options_ui();
 }
 
-static void night_off_event(lv_event_t *event)
+void night_off_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -682,7 +683,7 @@ static void night_off_event(lv_event_t *event)
     update_night_options_ui();
 }
 
-static void wifi_enabled_event(lv_event_t *event)
+void wifi_enabled_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
@@ -693,12 +694,10 @@ static void wifi_enabled_event(lv_event_t *event)
     update_wifi_options_ui();
 }
 
-static void boot_brightness_event(lv_event_t *event)
+void boot_brightness_event(lv_event_t *event)
 {
     lv_obj_t *options = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected = lv_buttonmatrix_get_selected_button(options);
     if (selected <= static_cast<uint32_t>(BOOT_BRIGHTNESS_HIGHEST))
         apply_boot_brightness((BootBrightness)selected, true);
 }
-
-#endif

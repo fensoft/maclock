@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 namespace
 {
 constexpr size_t kLoadingMaxJsonBytes = ProjectContract::MaxBytes;
@@ -273,4 +274,3 @@ bool LoadingView::finished(uint32_t now) const
 {
     return root && now - started_ms >= 1500 && module_reveal == module_count;
 }
-#endif

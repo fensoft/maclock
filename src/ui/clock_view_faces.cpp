@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 void ClockView::init(lv_obj_t *screen)
 {
     clock_view.initScreensavers(screen);
@@ -17,4 +18,3 @@ void ClockView::update(const ClockRenderSnapshot &snapshot)
 {
     clock_view.updateCustomFace(snapshot);
 }
-#endif

@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 static uint8_t datetime_days_in_month(
     uint16_t year, uint8_t month)
 {
@@ -142,7 +143,7 @@ void BootOptionsView::refreshDateTime()
         boot_options_view.datetime_fields, selected_button);
 }
 
-static void boot_datetime_field_event(lv_event_t *event)
+void boot_datetime_field_event(lv_event_t *event)
 {
     lv_obj_t *matrix =
         (lv_obj_t *)lv_event_get_target(event);
@@ -205,15 +206,14 @@ static void adjust_boot_datetime(int delta)
     boot_options_view.refreshDateTime();
 }
 
-static void boot_datetime_minus_event(lv_event_t *event)
+void boot_datetime_minus_event(lv_event_t *event)
 {
     (void)event;
     adjust_boot_datetime(-1);
 }
 
-static void boot_datetime_plus_event(lv_event_t *event)
+void boot_datetime_plus_event(lv_event_t *event)
 {
     (void)event;
     adjust_boot_datetime(1);
 }
-#endif

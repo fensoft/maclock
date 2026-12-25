@@ -1,4 +1,5 @@
-#ifdef MACLOCK_COMBINED_SOURCE
+#include "view_actions.h"
+
 void MaclockApp::begin()
 {
     active_app = this;
@@ -1162,5 +1163,3 @@ void MaclockApp::tick()
         last_encoder_save_ms_ = now;
     }
 }
-
-#endif
