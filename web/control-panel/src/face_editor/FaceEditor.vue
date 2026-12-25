@@ -1,5 +1,5 @@
 <script setup>
-import { createImageCache, serializeProject } from "./projectAssets";
+import { createImageCache, nextLayerId, serializeProject } from "./projectAssets";
 import { projectOptions } from "./projectOptions";
 import { publishRevision } from "./projectRevision";
 import { projectError } from "./projectContract";
@@ -94,8 +94,7 @@ const objectText = computed({
 });
 
 function makeObject(type) {
-  const n = project.value.objects.length + 1;
-  const base = { id: `${type}_${n}`, type, x: 32, y: 32, width: 100, height: 40, stroke: "#000000", fill: "transparent", stroke_width: 1, border_radius: 0, visible_if: "" };
+  const base = { id: nextLayerId(project.value.objects, type), type, x: 32, y: 32, width: 100, height: 40, stroke: "#000000", fill: "transparent", stroke_width: 1, border_radius: 0, visible_if: "" };
   if (type === "line") Object.assign(base, { angle: "", max: 60 });
   if (type === "flip" || type === "odometer") Object.assign(base, { template: "{hour}:{minute}:{second}", font_family: "lv_font_chicago_48", font_size: 48, align: "center" });
   if (type === "text") Object.assign(base, { template: "{time_min}", font_family: "lv_font_chicago_8", font_size: 8, align: "left", random: [] });
@@ -274,12 +273,36 @@ function beginDrag(event) { if (!object.value || object.value.editor?.locked) re
 function moveDrag(event) { if (!drag.value || !object.value) return; const p = pointer(event); object.value.x = Math.round(drag.value.x + p.x - drag.value.p.x); object.value.y = Math.round(drag.value.y + p.y - drag.value.p.y); render(); }
 function endDrag() { drag.value = null; render(); }
 async function addImage(event) {
-  const file = event.target.files?.[0]; if (!file) return;
-  if (file.size > freeStorage.value) { status.value = t("faceEditorImageStorageFull"); event.target.value = ""; return; }
-  const data = await fileToDataUrl(file); const image = await loadImage(data); const ratio = image.naturalWidth / image.naturalHeight;
-  const scale = Math.min(1, 240 / image.naturalWidth, 160 / image.naturalHeight);
-  const item = { id: `image_${project.value.objects.length + 1}`, type: "image", template: safeFaceName(file.name.replace(/\.[^.]+$/, "")).slice(0, 60) + ".png", x: 20, y: 20, width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale), keep_ratio: true, visible_if: "" };
-  item.assetName = item.template; item.ratio = ratio; images.set(item.id, image); imageUrls.set(item.id, data); localImageTemplates.set(item.id, item.template); project.value.objects.push(item); selected.value = project.value.objects.length - 1; event.target.value = ""; render();
+  const file = event.target.files?.[0];
+  if (!file) return;
+  event.target.value = "";
+  if (file.size > freeStorage.value) {
+    status.value = t("faceEditorImageStorageFull");
+    return;
+  }
+  const draft = project.value;
+  try {
+    const data = await fileToDataUrl(file);
+    const image = await loadImage(data);
+    if (draft !== project.value || lifecycle.signal.aborted) return;
+    const scale = Math.min(1, 240 / image.naturalWidth, 160 / image.naturalHeight);
+    const template = safeFaceName(file.name.replace(/\.[^.]+$/, "")).slice(0, 60) + ".png";
+    const item = {
+      id: nextLayerId(draft.objects, "image"), type: "image", template, assetName: template,
+      ratio: image.naturalWidth / image.naturalHeight, x: 20, y: 20,
+      width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale),
+      keep_ratio: true, visible_if: "",
+    };
+    images.set(item.id, image);
+    imageUrls.set(item.id, data);
+    localImageTemplates.set(item.id, template);
+    draft.objects.push(item);
+    selected.value = draft.objects.length - 1;
+    render();
+  } catch {
+    if (draft === project.value && !lifecycle.signal.aborted)
+      status.value = t("faceEditorImageReadFailed", { name: file.name });
+  }
 }
 function resizeImage(axis) { const item = object.value; if (item?.type === "image" && item.keep_ratio && item.ratio) { if (axis === "height") item.width = Math.round(Number(item.height) * item.ratio); else item.height = Math.round(Number(item.width) / item.ratio); } render(); }
 function insertPlaceholder() { if (!object.value) return; object.value.template = `${object.value.template || ""}{${selectedPlaceholder.value}}`; render(); }

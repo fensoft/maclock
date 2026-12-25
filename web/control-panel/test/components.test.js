@@ -35,7 +35,7 @@ const state = {
   alarms: [alarm, { ...alarm, hour: 8 }], timer: {}, screensaver: {}, mqtt: {},
 };
 
-async function mount(t, component, handle = () => {}, storage = { getItem() {}, setItem() {} }) {
+async function mount(t, component, handle = () => {}, storage = { getItem() {}, setItem() {}, removeItem() {} }) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   globalThis.window = Object.assign(new EventTarget(), {
     location: { hash: "" }, setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {},
@@ -461,4 +461,38 @@ test("changing restore categories invalidates the preview and requires a new one
     "/api/configuration/preview?parts=2",
     "/api/configuration/import?parts=2",
   ]);
+});
+
+test("new layers never reuse a live ID after a removal or replace the wrong project", async t => {
+  const editor = await mount(t, Editor);
+  editor.makeObject("text");
+  editor.makeObject("text");
+  editor.selected = 0;
+  editor.removeObject();
+  editor.makeObject("text");
+  assert.equal(new Set(editor.project.objects.map(item => item.id)).size, 2);
+
+  const pending = [];
+  globalThis.FileReader = class {
+    readAsDataURL(file) { this.result = file.name; this.onload(); }
+  };
+  globalThis.Image = class {
+    naturalWidth = 12;
+    naturalHeight = 8;
+    set src(value) { pending.push(() => this.onload()); }
+  };
+  t.after(() => { delete globalThis.FileReader; delete globalThis.Image; });
+  const add = name => editor.addImage({ target: { files: [{ name, size: 2 }] } });
+  editor.project.objects = [{ id: "image_2", type: "image", template: "existing.png" }];
+  const first = add("next.png");
+  await flush();
+  pending.shift()();
+  await first;
+  assert.notEqual(editor.project.objects[1].id, "image_2");
+  const stale = add("stale.png");
+  await flush();
+  editor.newProject();
+  pending.shift()();
+  await stale;
+  assert.equal(editor.project.objects.length, 0);
 });

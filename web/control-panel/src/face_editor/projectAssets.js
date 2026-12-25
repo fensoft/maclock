@@ -1,3 +1,10 @@
+export function nextLayerId(objects, type) {
+  const ids = new Set(objects.map(item => item.id));
+  let n = objects.length + 1;
+  while (ids.has(`${type}_${n}`)) ++n;
+  return `${type}_${n}`;
+}
+
 export function serializeProject(project) {
   const objects = project.objects.map(({ assetName, ratio, source, editor, ...item }) =>
     item.type === "image" ? { ...item, template: item.template || source || "" } : item);
