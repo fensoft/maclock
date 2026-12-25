@@ -34,9 +34,11 @@ unchanged. Confirmation sends the ZIP again; keep the original file available.
 | Floppy disks, ROM | Replaces only the selected kinds and matching names. Keep an independent copy of irreplaceable files. |
 | Unchecked or absent media | No staging or replacement. Older v2 backups without MQTT leave that configuration intact. |
 
-The preview reports paths and estimated staging space, not a byte-for-byte
-comparison or a reservation. Import recalculates the budget, checks project
-references against staged and retained assets and can still refuse the ZIP.
+Preview checks each selected project and its image references against both
+the archive and retained files, regardless of ZIP order. A count of zero means
+the category was selected but has no entries; unchecked categories have no
+count. Neither deletes files. Empty project PNGs are rejected. The estimate
+is not a reservation: import repeats validation and recalculates free space.
 The limit is 256 entries including the configuration (at most 64 KiB).
 If space is tight, restore fewer groups rather than deleting the only copy.
 

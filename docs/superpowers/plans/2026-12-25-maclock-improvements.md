@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · reviewed through `353918a` · 44/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 45/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**27 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**26 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -26,7 +26,7 @@ The label identifies the next missing evidence; it does not mean the whole featu
 | [LAN](#task-23) and [weather](#task-22) | Verified HTTPS for geocoding and forecast. [Individual access study](../../local-access.md#individual-access-decision) and locked-route tests. | The five-minute grant still covers the trusted LAN. No individual accounts or gateway were deployed. |
 | [Structure](#task-32) and [delivery](#task-29) | [18 UI units](../../../tests/test_ui_structure.py) compile independently; [view state](../../../include/ui/view_context.h) belongs to the application. | Remaining combined sources, navigation coverage and a native Windows build/test run. |
 
-**Local checks:** 26 web tests, five locales, 16 CTest cases, 37 Python cases,
+**Local checks at `353918a`:** 26 web tests, five locales, 16 CTest cases, 37 Python cases,
 17 runtime probes, asset audit, macOS simulator, standard and opt-in DMA
 firmware builds, and LittleFS image build. Local package check: 83 tracked
 assets, 2,612,864-byte firmware in a 3,145,728-byte slot (532,864 bytes free);
@@ -41,7 +41,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 
 | Area | Tasks |
 |---|---|
-| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **0/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **1/3**<br>[04 — Restore audio on every archive exit](#task-04) **1/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **1/3**<br>[07 — Make backup coverage match what users expect](#task-07) **1/3** |
+| [A. Protect data and recover from interruptions](#area-a) | [01 — Make release ownership explicit](#task-01) **0/4**<br>[02 — Stop destructive image uploads](#task-02) **3/3**<br>[03 — Commit a project as a unit](#task-03) **1/3**<br>[04 — Restore audio on every archive exit](#task-04) **1/3**<br>[05 — Make short manual firmware uploads retryable](#task-05) **2/3**<br>[06 — Make restore reversible across files, NVS and EEPROM](#task-06) **2/3**<br>[07 — Make backup coverage match what users expect](#task-07) **1/3** |
 | [B. Correct visible behavior](#area-b) | [08 — Fix Continuous Seconds persistence](#task-08) **1/2**<br>[09 — Repair editor duplication](#task-09) **2/2**<br>[10 — Prevent lost autosaves](#task-10) **3/3**<br>[11 — Define and enforce alarm delivery](#task-11) **0/3** |
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **1/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **2/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
@@ -167,7 +167,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 **Evidence:** [`src/configuration_archive_media.cpp:113`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/configuration_archive_media.cpp#L113) removes downloaded media and existing disks before moving staged replacements, and removes the old ROM before rename. [`src/configuration_archive_import.cpp:158–203`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/configuration_archive_import.cpp#L158-L203) changes files before applying settings. [`src/ui/control_panel_bindings.cpp:151`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/ui/control_panel_bindings.cpp#L151) applies successive services with early exits. Parser abort cleans staging, not prior live data.
 
-- [ ] **Partial: Preview lists paths and space; project references are checked at import, not during preview. Empty groups merge rather than clear.** — Introduce a dry-run plan: validate archive format, all settings and project references, determine included categories, inventory replacements, check free space and show what will be removed. Distinguish an omitted group from an explicitly empty one.
+- [x] **Preview now checks selected manifests, resolves retained and incoming assets, and distinguishes zero from excluded categories.** — Introduce a dry-run plan: validate archive format, all settings and project references, determine included categories, inventory replacements, check free space and show what will be removed. Distinguish an omitted group from an explicitly empty one.
 - [x] Persist a small recovery record before the first live change. Retain the previous settings/calibration snapshot and move old files to recoverable names. Check every operation. Apply settings only once validation succeeds; release old copies only after a durable commit. Run recovery before startup scans or emulator launch.
 - [ ] **Partial: Extend the selected rollback faults to every NVS, EEPROM and cleanup boundary with two restarts.** — Inject failure before and after each move, settings write, calibration commit and cleanup. Restart twice. A pre-commit failure must recover the old set; a committed transaction must finish cleanup without reverting. If space is insufficient, refuse before mutation. Use dummy media only.
 

@@ -192,6 +192,16 @@ void ConfigurationArchive::finishUpload(WebServer &server)
         JsonDocument result;
         result["settings"] = settings;
         result["mqttConflict"] = conflict;
+        // Bit order matches the selector. Null means excluded, zero means
+        // selected but empty. Neither removes files from the device.
+        auto counts = result["counts"].to<JsonArray>();
+        for (unsigned bit = Settings; bit <= Rom; bit <<= 1)
+        {
+            if (!state_->restore.selected(bit)) counts.add(nullptr);
+            else if (bit == Settings) counts.add(1);
+            else counts.add(std::count_if(media.begin(), media.end(),
+                [bit](const String &name) { return media_part(name) == bit; }));
+        }
         auto replace = result["replace"].to<JsonArray>();
         auto add = result["add"].to<JsonArray>();
         for (const auto &name : media)
@@ -222,34 +232,6 @@ void ConfigurationArchive::finishUpload(WebServer &server)
         send_result(server, false, "Cannot reuse a saved password for another MQTT broker",
                     warnings, false, 409);
         return;
-    }
-    for (size_t i = 0; i < media.size(); ++i)
-    {
-        const auto &name = media[i];
-        const bool loading = name.startsWith("loading/");
-        if (!loading && !name.startsWith("clockface/")) continue;
-        const char *leaf = strrchr(name.c_str(), '/');
-        if (!leaf || strcmp(leaf, loading ? "/loading.json" : "/clockface.json")) continue;
-        const String prefix = name.substring(0, leaf - name.c_str() + 1);
-        auto file = LittleFS.open(transaction_file("new", i).c_str(), "r");
-        const auto available = [&](const char *asset) {
-            const String path = prefix + asset;
-            for (const auto &entry : media)
-                if (entry == path) return true;
-            return LittleFS.exists((String("/") + path).c_str());
-        };
-        const size_t bytes = file ? file.size() : 0;
-        JsonDocument project;
-        const bool valid = bytes && bytes <= ProjectContract::MaxBytes &&
-            !deserializeJson(project, file) && ProjectContract::valid(project, loading, bytes) &&
-            ProjectContract::hasAssets(project, available);
-        file.close();
-        if (!valid)
-        {
-            cancelUpload();
-            send_result(server, false, "Invalid project in backup", warnings, false, 400);
-            return;
-        }
     }
     bool network_changed = false;
     bool settings_started = false;

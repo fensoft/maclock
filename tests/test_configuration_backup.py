@@ -103,6 +103,35 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(response.status, status, result)
             return result
 
+    def test_project_preview_matches_import(self):
+        manifest = "clockface/mine/clockface.json"
+        project = json.loads(self.archive[manifest])
+        icon = dict(type="image", template="image.png", x=1, y=1, width=8, height=8)
+        project["objects"] = [icon]
+        selected = {"configuration.json": self.archive["configuration.json"]}
+        # An existing asset is usable unless the archive replaces it with an empty file.
+        valid = {**selected, manifest: json.dumps(project)}
+        preview = self.restore(valid, query="?parts=13", preview=True)
+        self.assertEqual(preview.get("counts"), [1, None, 1, 0, None, None, None])
+        invalid = [{**valid, "clockface/mine/image.png": b""}, {**selected, manifest: b"{}"}]
+        icon["template"] = "{weather_asset}.png"
+        dynamic = {**selected, manifest: json.dumps(project)}
+        for weather in ("sunny", "rainy"):
+            dynamic[f"clockface/mine/{weather}.png"] = b"synthetic"
+        invalid.append(dynamic)
+        for entries in invalid:
+            for preview in (True, False):
+                self.restore(entries, 400, preview=preview)
+                self.assertEqual(self.export(), self.archive)
+                self.assertFalse((self.live / ".maclock-restore").exists())
+            self.restore(entries, query="?parts=1", preview=True)
+        dynamic["clockface/mine/cloudy.png"] = b"synthetic"
+        for entries in (dynamic, dict(reversed(list(dynamic.items())))):
+            self.restore(entries, preview=True)
+        self.assertEqual(self.export(), self.archive)
+        self.restore(dynamic, query="?parts=4")
+        self.assertEqual(json.loads(self.export()[manifest]), project)
+
     def test_invalid_project_rejected_before_restore(self):
         for name in ["clockface/mine/clockface.json", "loading/custom/loading.json"]:
             self.restore({**self.archive, name: b"{}"}, 400)

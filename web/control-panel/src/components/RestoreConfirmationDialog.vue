@@ -18,7 +18,7 @@ const parts = defineModel("parts", { type: Array, required: true });
           <div class="restore-groups">
             <label v-for="(label, index) in t('restoreGroups').split(' | ')" :key="index">
               <input v-model="parts" type="checkbox" :value="1 << index" :disabled="!!busy">
-              {{ label }}
+              {{ label }}<span v-if="preview?.counts?.[index] != null"> ({{ preview.counts[index] }})</span>
             </label>
           </div>
           <div v-if="preview" aria-live="polite">

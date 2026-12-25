@@ -59,6 +59,11 @@ public:
                     fail("Could not write a restored file");
                     return false;
                 }
+                if (project_entry_)
+                {
+                    for (size_t i = 0; i < count; ++i)
+                        project_json_ += static_cast<char>(data[i]);
+                }
                 if (current_is_configuration_)
                 {
                     for (size_t index = 0;
@@ -171,6 +176,16 @@ public:
             fail("The ZIP archive is incomplete or invalid");
             return false;
         }
+        // Manifests may precede their images. Only unresolved paths survive
+        // between entries, never the images or a collection of JSON documents.
+        for (const auto &path : missing_assets_)
+        {
+            if (std::find(media_.begin(), media_.end(), path) == media_.end())
+            {
+                fail("A project image is missing from this backup and Maclock");
+                return false;
+            }
+        }
         return true;
     }
 
@@ -192,6 +207,9 @@ public:
         configuration_seen_ = false;
         media_.clear();
         missing_parents_.clear();
+        missing_assets_.clear();
+        project_json_.clear();
+        project_entry_ = false;
     }
 
     const String &configuration() const
@@ -207,7 +225,8 @@ public:
     bool preview() const { return preview_; }
     size_t available() const { return available_; }
     uint64_t required() const { return budget_.peak(); }
-    bool settingsSelected() const { return (parts_ & Settings) != 0; }
+    bool selected(uint8_t part) const { return (parts_ & part) != 0; }
+    bool settingsSelected() const { return selected(Settings); }
 
     const std::vector<String> &media() const { return media_; }
 
@@ -295,6 +314,31 @@ private:
         }
     }
 
+    bool check_project()
+    {
+        const bool loading = name_.startsWith(kLoadingPrefix);
+        JsonDocument project;
+        if (project_json_.length() != entry_size_ ||
+            deserializeJson(project, project_json_.c_str(), entry_size_) ||
+            !ProjectContract::valid(project, loading, entry_size_))
+            return false;
+        const String prefix = name_.substring(0, name_.lastIndexOf("/") + 1);
+        return ProjectContract::hasAssets(project, [&](const char *asset) {
+            const String path = prefix + asset;
+            if (std::find(media_.begin(), media_.end(), path) != media_.end() ||
+                std::find(missing_assets_.begin(), missing_assets_.end(), path) != missing_assets_.end())
+                return true;
+            auto file = LittleFS.open((String("/") + path).c_str(), "r");
+            if (file && !file.isDirectory() && file.size())
+                return true;
+            // Each unresolved path needs its own ZIP entry.
+            if (missing_assets_.size() >= kMaxArchiveEntries)
+                return false;
+            missing_assets_.push_back(path);
+            return true;
+        });
+    }
+
     bool open_entry()
     {
         if (duplicate_name())
@@ -330,6 +374,29 @@ private:
             // Parse and CRC every entry, but never allocate space for excluded media.
             if (!(parts_ & media_part(name_)))
                 return data_remaining_ ? true : finish_entry();
+            const bool loading = name_.startsWith(kLoadingPrefix);
+            if (loading || name_.startsWith("clockface/"))
+            {
+                const char *leaf = strrchr(name_.c_str(), '/');
+                project_entry_ = !strcmp(leaf, loading ? "/loading.json" : "/clockface.json");
+                // An incoming empty image must not pass by resolving to the
+                // previous non-empty file which it would replace.
+                const char *ext = strrchr(leaf, '.');
+                if (!entry_size_ && ext && !strcasecmp(ext, ".png"))
+                {
+                    fail("Empty project image in backup");
+                    return false;
+                }
+                if (project_entry_)
+                {
+                    if (!entry_size_ || entry_size_ > ProjectContract::MaxBytes)
+                    {
+                        fail("Invalid project size in backup");
+                        return false;
+                    }
+                    project_json_.reserve(entry_size_);
+                }
+            }
             include_media(destination);
             if (preview_)
             {
@@ -375,6 +442,16 @@ private:
                 return false;
             }
         }
+        if (project_entry_)
+        {
+            if (!check_project())
+            {
+                fail("Invalid project in backup");
+                return false;
+            }
+            project_json_.clear();
+            project_entry_ = false;
+        }
         ++entry_count_;
         current_is_configuration_ = false;
         state_ = ParserState::Signature;
@@ -394,6 +471,9 @@ private:
 
     ParserState state_ = ParserState::Failed;
     fs::File output_;
+    bool project_entry_ = false;
+    String project_json_;
+    std::vector<String> missing_assets_;
     String configuration_;
     String error_;
     String name_;
