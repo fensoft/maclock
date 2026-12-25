@@ -46,7 +46,9 @@ class UpdateService
 public:
     struct State;
 
-    void begin(Preferences &preferences);
+    bool begin(Preferences &preferences, bool mounted);
+    bool pendingValidation() const;
+    bool confirmBoot(bool display, bool input, bool audio);
     void tick(
         const WifiModeSnapshot &wifi,
         bool allow_device_prompt,

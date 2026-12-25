@@ -24,9 +24,27 @@ void MaclockApp::begin()
         sizeof(g_chime_sound_path));
 
     heap_caps_malloc_extmem_enable(0);
-    LittleFS.begin();
+    const bool mounted = LittleFS.begin();
+    EmulatorHardwareBridge::bind(display_service);
+    display_service.beginPanel();
+    auto show_recovery = [this](const char *detail)
+    {
+        boot_recovery_ = true;
+        Serial.println(detail);
+        auto &panel = display_service.tft();
+        panel.fillScreen(TFT_BLACK);
+        panel.setTextColor(TFT_WHITE, TFT_BLACK);
+        panel.drawString("Maclock recovery", 12, 72);
+        panel.drawString(detail, 12, 96);
+        panel.drawString("Restart to retry. Storage not formatted.", 12, 120);
+        apply_boot_brightness(g_boot_brightness, false);
+    };
+    if (!update_service.begin(settings_store.preferences(), mounted))
+    {
+        show_recovery(mounted ? "Asset recovery incomplete" : "LittleFS mount failed");
+        return;
+    }
     SoundSelector::scan();
-    update_service.begin(settings_store.preferences());
     const String saved_startup_path =
         settings_store.loadStartupSoundPath("/startup.mp3");
     strlcpy(
@@ -43,8 +61,6 @@ void MaclockApp::begin()
         settings_store.loadFloppySoundVolume(60);
     timer_service.begin(settings_store.preferences());
     const bool recovering = ConfigurationArchive::recoveryPending();
-    EmulatorHardwareBridge::bind(display_service);
-    display_service.beginPanel();
     touch_eeprom_begin();
     input_service.begin();
     i2c_bus.begin(I2C_SDA, I2C_SCL);
@@ -69,8 +85,10 @@ void MaclockApp::begin()
     hal_.appReady();
     bool emulator_returned_to_menu = false;
 
-    if (!recovering && !boot_options_requested && g_boot_floppy_emulator &&
-        touchscreen_available_) {
+    const bool direct_emulator = !recovering && !boot_options_requested &&
+        g_boot_floppy_emulator && touchscreen_available_;
+    const bool defer_emulator = direct_emulator && update_service.pendingValidation();
+    if (direct_emulator && !defer_emulator) {
         run_emulator();
         emulator_returned_to_menu = true;
     }
@@ -126,10 +144,21 @@ void MaclockApp::begin()
     if (!ConfigurationArchive::recover(*this))
         Serial.println("Backup rollback incomplete; retaining recovery journal");
     control_panel_service.begin(*this);
-    input_service.startTask();
-
-    audio_service.startTask();
+    const bool input_ready = input_service.startTask();
+    const bool audio_ready = audio_service.startTask();
     weather_service.begin();
+    const bool display_ready = display_service.tft().width() == 320 &&
+        display_service.tft().height() == 240 && lv_display_get_default();
+    if (!update_service.confirmBoot(display_ready, input_ready, audio_ready))
+    {
+        show_recovery("Boot validation failed");
+        return;
+    }
+    if (defer_emulator)
+    {
+        run_emulator();
+        emulator_returned_to_menu = true;
+    }
 
     if (boot_options_requested || emulator_returned_to_menu)
         request_state(UI_STATE_BOOT_OPTIONS);
@@ -138,6 +167,11 @@ void MaclockApp::begin()
 void MaclockApp::tick()
 {
     hal_.pump();
+    if (boot_recovery_)
+    {
+        delay(50);
+        return;
+    }
     unsigned long now = millis();
     InputSnapshot inputs = input_service.read();
     const bool screen_touch_pressed =

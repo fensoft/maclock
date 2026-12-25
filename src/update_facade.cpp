@@ -1,5 +1,10 @@
 #ifdef MACLOCK_UPDATE_COMBINED_SOURCE
-void UpdateService::begin(Preferences &preferences)
+#ifndef MACLOCK_LOCAL
+// Override Arduino's weak early confirmation hook, before setup() runs.
+extern "C" bool verifyRollbackLater() { return true; }
+#endif
+
+bool UpdateService::begin(Preferences &preferences, bool mounted)
 {
 #ifndef MACLOCK_LOCAL
     static bool tls_allocator_configured = false;
@@ -13,6 +18,7 @@ void UpdateService::begin(Preferences &preferences)
     if (!state_)
         state_ = new State();
     state_->preferences = &preferences;
+    state_->mounted = mounted;
     copy_text(
         state_->snapshot.current_version,
         sizeof(state_->snapshot.current_version),
@@ -40,15 +46,15 @@ void UpdateService::begin(Preferences &preferences)
         ota_state == ESP_OTA_IMG_PENDING_VERIFY)
     {
         state_->pending_verify = true;
-        state_->validation_started_ms = millis();
     }
-    state_->recovery_ok = recover_batch(preferences, state_->pending_verify);
+    state_->recovery_ok = mounted && recover_batch(preferences, state_->pending_verify);
     if (!state_->recovery_ok)
     {
         state_->snapshot.supported = false;
         set_error(*state_, "Asset recovery incomplete; restart to retry");
         if (state_->pending_verify)
             esp_ota_mark_app_invalid_rollback_and_reboot();
+        return false;
     }
     copy_text(state_->snapshot.asset_version, sizeof(state_->snapshot.asset_version),
               preferences.getString("assetVer", ""));
@@ -62,6 +68,39 @@ void UpdateService::begin(Preferences &preferences)
         copy_text(state_->snapshot.message, sizeof(state_->snapshot.message),
                   "Assets incomplete; refresh when online");
 #endif
+    return mounted;
+}
+
+bool UpdateService::pendingValidation() const
+{
+    return state_ && state_->pending_verify;
+}
+
+bool UpdateService::confirmBoot(bool display, bool input, bool audio)
+{
+    if (!state_) return false;
+    const bool ready = bootReady(state_->mounted, display, input, audio,
+        state_->pending_verify, state_->recovery_ok && !state_->asset_refresh_requested);
+#ifndef MACLOCK_LOCAL
+    if (state_->pending_verify)
+    {
+        if (!ready)
+        {
+            esp_ota_mark_app_invalid_rollback_and_reboot();
+            return false;
+        }
+        if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) return false;
+        state_->pending_verify = false;
+        auto &prefs = *state_->preferences;
+        if (prefs.getUChar("otaPhase", 0) == static_cast<uint8_t>(AssetPhase::PendingBoot))
+        {
+            if (!commit_batch(prefs)) return false;
+            copy_text(state_->snapshot.asset_version, sizeof(state_->snapshot.asset_version),
+                      prefs.getString("assetVer", ""));
+        }
+    }
+#endif
+    return ready;
 }
 
 void UpdateService::tick(
@@ -71,20 +110,6 @@ void UpdateService::tick(
 {
     if (!state_)
         return;
-#ifndef MACLOCK_LOCAL
-    if (state_->recovery_ok && state_->pending_verify &&
-        millis() - state_->validation_started_ms >=
-            kFirstBootValidationMs)
-    {
-        if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK)
-        {
-            state_->pending_verify = false;
-            if (state_->preferences->getUChar("otaPhase", 0) == static_cast<uint8_t>(AssetPhase::PendingBoot))
-                commit_batch(*state_->preferences);
-        }
-    }
-#endif
-
     const uint32_t now = millis();
     if (allow_network_check && needsNetworkCheck(wifi))
         start_worker(*state_, WorkerAction::Check);

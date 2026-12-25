@@ -179,6 +179,7 @@ private:
     ScreensaverMode screensaver_preview_mode_ = ScreensaverMode::Off;
     bool update_network_guard_active_ = false;
     unsigned network_transfer_depth_ = 0;
+    bool boot_recovery_ = false;
     bool touchscreen_available_ = true;
     bool rotary_menu_active_ = false;
     int rotary_last_position_ = 0;

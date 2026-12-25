@@ -2,6 +2,7 @@
 #include "update_service.h"
 #include "update_admission.h"
 #include "asset_health.h"
+#include "boot_health.h"
 #include "update_transaction.h"
 #include "update_service_internal.h"
 
@@ -66,7 +67,6 @@ static constexpr uint32_t kCheckIntervalMs =
     24UL * 60UL * 60UL * 1000UL;
 static constexpr uint32_t kLaterIntervalMs =
     24UL * 60UL * 60UL * 1000UL;
-static constexpr uint32_t kFirstBootValidationMs = 10000;
 static constexpr uint32_t kNetworkTimeoutMs = 30000;
 #ifndef MACLOCK_LOCAL
 static constexpr size_t kAppSlotSize = 3U * 1024U * 1024U;
@@ -783,7 +783,7 @@ struct UpdateService::State
     bool asset_refresh_requested = false;
     bool first_check_complete = false;
     bool pending_verify = false;
-    uint32_t validation_started_ms = 0;
+    bool mounted = false;
     uint32_t last_check_ms = 0;
     uint32_t prompt_snoozed_until_ms = 0;
     char ignored_version[32] = {};
