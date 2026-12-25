@@ -4,6 +4,7 @@
 #include "maclock_app.h"
 #include "alarm_ui_internal.h"
 #include <esp_heap_caps.h>
+#include <TFT_eSPI.h>
 #include <cstdlib>
 #include <cstdio>
 #include <string>
@@ -29,6 +30,28 @@ static bool checkPreviewOwners()
     lv_obj_send_event(second.play_button, LV_EVENT_CLICKED, nullptr);
     lv_obj_delete(parent);
     return alarm.calls == 1 && alarm.volume == 40 && chime.calls == 1 && chime.volume == 80;
+}
+
+static bool checkPanelWindow(LocalMaclockHal &hal, const std::string &out)
+{
+    TFT_eSPI panel;
+    if (panel.getRotation() != 3 || panel.width() != 320 || panel.height() != 240)
+        return false;
+    panel.fillScreen(TFT_BLACK);
+    const uint16_t rgb[] = {0xf800, 0x07e0, 0x001f, 0xffff, 0xffff};
+    panel.setAddrWindow(0, 16, 2, 2);
+    panel.pushColors(rgb, 1);
+    panel.pushColors(rgb + 1, 4, true); // One extra pixel must not spill into row 18.
+    const uint16_t wire[] = {0x00f8, 0xe007, 0x1f00};
+    panel.setAddrWindow(301, 239, 3, 1);
+    panel.pushColors(wire, 3, false);
+    panel.setAddrWindow(-1, 20, 2, 1);
+    panel.pushColors(rgb, 2);
+    panel.setAddrWindow(20, 30, 2, 0);
+    panel.pushColors(rgb, 1);
+    panel.setAddrWindow(20, 30, 0, 2);
+    panel.pushColors(rgb, 1);
+    return hal.saveFramebuffer(out + "/tft.ppm", false);
 }
 
 // Drive real LVGL views on the app thread, never the interactive SDL window.
@@ -231,5 +254,5 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     app.requestState(UiState::AlarmEditor);
     app.tick();
     return editMinute() && click(lv_obj_get_parent(model.editor.save_label)) &&
-           app.alarms().settings(0).minute == 43 && checkPreviewOwners();
+           app.alarms().settings(0).minute == 43 && checkPreviewOwners() && checkPanelWindow(hal, out);
 }

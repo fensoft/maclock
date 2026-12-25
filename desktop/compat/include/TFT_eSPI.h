@@ -17,10 +17,10 @@ public:
     void setAddrWindow(
         int32_t x, int32_t y, int32_t width, int32_t height);
     void pushColors(
-        uint16_t *pixels, uint32_t count, bool swap_bytes = false);
+        uint16_t *pixels, uint32_t count, bool swap_bytes = true);
     void pushColors(
         const uint16_t *pixels, uint32_t count,
-        bool swap_bytes = false);
+        bool swap_bytes = true);
     void fillScreen(uint16_t color);
     void fillRect(
         int32_t x, int32_t y, int32_t width, int32_t height,

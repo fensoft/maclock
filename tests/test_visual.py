@@ -75,6 +75,16 @@ class Visual(unittest.TestCase):
             capture(SIMULATOR, directory, "legacy")
             frames = {p.stem: self.read_frame(p) for p in directory.glob("*.ppm")}
 
+        # Physical rotation 3: active area x=0..303, y=16..239. The entire
+        # remaining framebuffer, including both borders, must stay black.
+        expected = bytearray(304 * 224 * 3)
+        red, green, blue, white = (bytes.fromhex(c) for c in ("ff0000", "00ff00", "0000ff", "ffffff"))
+        expected[:6] = red + green
+        expected[912:918] = blue + white
+        expected[3648:3651] = green
+        expected[-9:] = red + green + blue
+        self.assertEqual(hashlib.sha256(frames["tft"]).digest(), hashlib.sha256(expected).digest())
+
         # Memory failures must render an error, then the same known-good
         # face must reload in this process without retaining stale layers.
         for key in ("oom-storage", "oom-variant"):

@@ -1208,25 +1208,25 @@ void LocalMaclockHal::writePixels(
 {
     if (!pixels)
         return;
-    (void)swap_bytes;
-    std::lock_guard<std::mutex> lock(
-        impl_->framebuffer_mutex);
+    std::lock_guard<std::mutex> lock(impl_->framebuffer_mutex);
+    if (impl_->window_width <= 0 || impl_->window_height <= 0)
+        return;
+    const auto width = static_cast<size_t>(impl_->window_width);
+    const auto height = static_cast<size_t>(impl_->window_height);
     for (size_t i = 0; i < count; ++i)
     {
-        const size_t offset = impl_->window_position++;
-        const int x = impl_->window_x +
-                      static_cast<int>(
-                          offset % impl_->window_width);
-        const int y = impl_->window_y +
-                      static_cast<int>(
-                          offset / impl_->window_width);
-        if (x >= 0 && x < kDisplayWidth &&
-            y >= 0 && y < kDisplayHeight)
-        {
-            impl_->framebuffer[
-                y * kDisplayWidth + x] =
-                pixels[i];
-        }
+        const size_t offset = impl_->window_position;
+        if (offset / width >= height) break;
+        ++impl_->window_position;
+        const int64_t x = impl_->window_x + static_cast<int64_t>(offset % width);
+        const int64_t y = impl_->window_y + static_cast<int64_t>(offset / width);
+        if (x < 0 || x >= kDisplayWidth || y < 0 || y >= kDisplayHeight)
+            continue;
+        // TFT_eSPI swaps native RGB565 words for the wire by default.
+        // With swap disabled the caller supplies already ordered bytes.
+        const uint16_t pixel = pixels[i];
+        impl_->framebuffer[y * kDisplayWidth + x] = swap_bytes ? pixel :
+            static_cast<uint16_t>((pixel >> 8) | (pixel << 8));
     }
 }
 
