@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 60/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 61/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**11 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**10 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -46,7 +46,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **2/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
 | [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **2/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **1/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **3/3** |
-| [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **1/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
+| [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **2/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
 | [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **2/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **3/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
 
 ## Decision summary
@@ -372,7 +372,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 ### 26 · P2 — Reduce web coupling without changing the Macintosh UI
 
-- [ ] **Partial: Eleven panes and composables are separate. Finish isolating editor asset bookkeeping.** — After 09–10, split the 2,628-line [`web/control-panel/src/App.vue`](../../../web/control-panel/src/App.vue) by behavior: draft persistence, status polling, transfer progress, then individual panel windows. Keep the existing API layer and single-file gzip output. Extract project serialization and asset bookkeeping from [`FaceEditor.vue`](../../../web/control-panel/src/face_editor/FaceEditor.vue) before changing drawing code.
+- [x] **Eleven panes and dedicated composables isolate polling and transfers. Project serialization, decoded previews, draft images and save acknowledgements now have a separate owner.** — After 09–10, split the 2,628-line [`web/control-panel/src/App.vue`](../../../web/control-panel/src/App.vue) by behavior: draft persistence, status polling, transfer progress, then individual panel windows. Keep the existing API layer and single-file gzip output. Extract project serialization and asset bookkeeping from [`FaceEditor.vue`](../../../web/control-panel/src/face_editor/FaceEditor.vue) before changing drawing code.
 - [x] Replace overlapping interval fetches with single-flight polling and cancellation on unmount. Avoid a full settings, disk and photo refresh after unrelated saves. Measure request count for one edit and opening appearance with 13 faces; bound concurrent metadata requests or return a lightweight catalog.
 - [ ] **Partial: Focus and Escape are covered; verify narrow screens, translated overflow and reduced motion.** — Verify keyboard-only operation, focus return, Escape, mobile viewport, modal traps, translated overflow, reduced motion and error recovery. Record gzip header size and firmware size before and after each split. Avoid adding a runtime framework for state that fits local composables.
 

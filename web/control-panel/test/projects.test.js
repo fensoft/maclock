@@ -68,3 +68,34 @@ test("failed replacement at either image or manifest leaves the old revision rea
     assert.equal(original.objects[0].template, "a.png");
   }
 });
+
+test("late image requests and save acknowledgements cannot replace newer pixels", async () => {
+  const { createImageCache } = await import("../src/face_editor/projectAssets.js");
+  const cache = createImageCache();
+  const layer = { type: "image", id: "image", template: "photo.png" };
+  const draft = { objects: [layer] };
+  const revision = { objects: [{ ...layer, template: "rev_a.png" }] };
+  const old = {}, current = {};
+  cache.setLocal(layer, old);
+  const captured = cache.capture(draft);
+  cache.setLocal(layer, current);
+  cache.acknowledge(draft, revision, captured, name => name);
+  assert.equal(layer.template, "photo.png");
+  assert.equal(cache.capture(draft).get(layer.id).image, current);
+  cache.acknowledge(draft, revision, cache.capture(draft), name => name);
+  assert.equal(cache.capture(draft).size, 0);
+  assert.equal(cache.preview(layer.id, layer.template, "rev_a.png"), current);
+
+  const requests = [];
+  const ready = [];
+  const request = () => cache.preview("reused", "a.png", "a.png",
+    () => new Promise(resolve => requests.push(resolve)), image => ready.push(image));
+  request();
+  cache.clear();
+  request();
+  requests[1](current);
+  requests[0](old);
+  await Promise.resolve();
+  assert.deepEqual(ready, [current]);
+  assert.equal(request(), current);
+});

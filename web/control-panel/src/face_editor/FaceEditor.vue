@@ -1,5 +1,5 @@
 <script setup>
-import { createImageCache, nextLayerId, serializeProject } from "./projectAssets";
+import { createImageCache, encodeChanges, nextLayerId, serializeProject } from "./projectAssets";
 import { projectOptions } from "./projectOptions";
 import { publishRevision } from "./projectRevision";
 import { projectError } from "./projectContract";
@@ -42,7 +42,6 @@ const tick = ref(0);
 const previewScale = ref(2);
 const drag = ref(null);
 const imageCache = createImageCache();
-const { images, imageUrls, localImageTemplates } = imageCache;
 const glyphs = new Map();
 const pendingGlyphs = new Set();
 const project = ref({
@@ -220,11 +219,9 @@ function resolveImageUrl(item, context) {
 function ensureImage(item, context, cacheId = item.id) {
   const url = resolveImageUrl(item, context);
   const template = format(item.template || item.source || "", context);
-  if (images.has(cacheId) && localImageTemplates.get(cacheId) === template)
-    return;
-  if (!url || imageUrls.get(cacheId) === url) return;
-  imageUrls.set(cacheId, url);
-  loadImage(url).then((image) => { if (imageUrls.get(cacheId) === url) { images.set(cacheId, image); item.ratio = image.naturalWidth / image.naturalHeight; render(); } }).catch(() => { if (imageUrls.get(cacheId) === url) images.delete(cacheId); });
+  const image = imageCache.preview(cacheId, template, url, loadImage, render);
+  if (image) item.ratio = image.naturalWidth / image.naturalHeight;
+  return image;
 }
 function color(input) { const probe = document.createElement("canvas").getContext("2d"); probe.fillStyle = input; const hex = probe.fillStyle; const bits = hex.match(/[\da-f]{2}/gi); return bits ? bits.map((v) => parseInt(v, 16)) : [0, 0, 0]; }
 function render() {
@@ -249,9 +246,8 @@ function render() {
         Object.entries(values.i2c).forEach(([i2c, available], index) => {
           const module = { ...item, x: x + index * offsetX, y: y + index * offsetY };
           const cacheId = `${item.id}:${i2c}`;
-          ensureImage(module, { ...values, i2c }, cacheId);
-          if (!images.has(cacheId)) return;
-          const image = images.get(cacheId);
+          const image = ensureImage(module, { ...values, i2c }, cacheId);
+          if (!image) return;
           if (available) ctx.drawImage(image, module.x, module.y, w, h);
           else {
             const tinted = document.createElement("canvas");
@@ -264,7 +260,10 @@ function render() {
             ctx.drawImage(tinted, module.x, module.y, w, h);
           }
         });
-      } else { ensureImage(item); if (images.has(item.id)) ctx.drawImage(images.get(item.id), x, y, w, h); }
+      } else {
+        const image = ensureImage(item);
+        if (image) ctx.drawImage(image, x, y, w, h);
+      }
     }
   });
   if (object.value) { const bounds = objectBounds(object.value); ctx.save(); ctx.setLineDash([2, 2]); ctx.strokeStyle = "#147ef5"; ctx.strokeRect(bounds.x - 2, bounds.y - 2, bounds.w + 4, bounds.h + 4); ctx.restore(); }
@@ -294,9 +293,7 @@ async function addImage(event) {
       width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale),
       keep_ratio: true, visible_if: "",
     };
-    images.set(item.id, image);
-    imageUrls.set(item.id, data);
-    localImageTemplates.set(item.id, template);
+    imageCache.setLocal(item, image);
     draft.objects.push(item);
     selected.value = draft.objects.length - 1;
     render();
@@ -387,11 +384,7 @@ async function openFromMaclock(name = selectedFace.value) {
       prepared.push({ id: item.id, image, url });
     }
     // Commit selection, manifest and pixels together only after decoding succeeds.
-    imageCache.clear();
-    for (const { id, image, url } of prepared) {
-      images.set(id, image);
-      imageUrls.set(id, url);
-    }
+    imageCache.replace(prepared);
     project.value = loaded;
     selectedFace.value = name;
     selected.value = loaded.objects.length ? 0 : -1;
@@ -468,11 +461,9 @@ async function saveToMaclock(name) {
   try {
     if (face.length >= (isLoading.value ? 48 : 40) || (create && savedFaces.value.includes(face))) throw new Error();
     const snapshot = JSON.parse(json);
-    const changed = new Map();
-    for (const item of snapshot.objects) {
-      if (item.type === "image" && localImageTemplates.get(item.id) === item.template)
-        changed.set(item.id, await imagePng(images.get(item.id)));
-    }
+    const draft = project.value;
+    const captured = imageCache.capture(snapshot);
+    const changed = await encodeChanges(captured, imagePng);
     if (create && source) {
       // Save As must retain unpreviewed weather and module variants too.
       for (const asset of (await listAssets(source)).assets) {
@@ -486,14 +477,8 @@ async function saveToMaclock(name) {
       upload: (asset, blob) => uploadAsset(face, asset, blob, "fresh"),
       commit: data => saveProject(face, data, create),
     });
-    if (source !== selectedFace.value) return;
-    for (const item of revision.objects) {
-      if (!changed.has(item.id)) continue;
-      const layer = project.value.objects.find(layer => layer.id === item.id);
-      if (!layer || layer.template !== localImageTemplates.get(item.id)) continue;
-      layer.template = layer.assetName = item.template;
-      localImageTemplates.delete(item.id);
-    }
+    if (source !== selectedFace.value || project.value !== draft || lifecycle.signal.aborted) return;
+    imageCache.acknowledge(draft, revision, captured, asset => assetUrl(face, asset));
     selectedFace.value = face;
     rememberProject(face);
     await refreshSavedFaces();
@@ -539,10 +524,8 @@ async function duplicateLoadingProject() {
     const error = projectError(copy, true);
     if (error) { status.value = error; return; }
     const local = new Map();
-    for (const item of copy.objects) {
-      if (item.type === "image" && localImageTemplates.get(item.id) === item.template)
-        local.set(item.template, images.get(item.id));
-    }
+    for (const { template, image } of imageCache.capture(copy).values())
+      local.set(template, image);
     const { screens } = await fetchLoadingScreens();
     if (!Array.isArray(screens) || screens.includes(name)) throw new Error();
     const { assets } = await listLoadingScreenAssets(source);
@@ -571,7 +554,7 @@ async function duplicateLoadingProject() {
     if (saved.ok !== true) throw new Error();
     project.value = copy;
     selectedFace.value = name;
-    localImageTemplates.clear();
+    imageCache.clear();
     rememberProject(name);
     await refreshSavedFaces();
     emit("project-changed");
@@ -622,7 +605,7 @@ onMounted(async () => {
   timer = window.setInterval(() => { tick.value = Math.floor(Date.now() / 1000); render(); }, 1000);
 });
 onMounted(() => { window.addEventListener("pointerdown", closeMenuOnOutsideClick); window.addEventListener("keydown", closeMenuOnEscape, true); });
-onBeforeUnmount(() => { lifecycle.abort(); window.clearInterval(timer); window.removeEventListener("keydown", nudge); window.removeEventListener("keydown", closeMenuOnEscape, true); window.removeEventListener("pointerdown", closeMenuOnOutsideClick); window.removeEventListener("resize", updatePreviewScale); previewResizeObserver?.disconnect(); });
+onBeforeUnmount(() => { lifecycle.abort(); imageCache.clear(); window.clearInterval(timer); window.removeEventListener("keydown", nudge); window.removeEventListener("keydown", closeMenuOnEscape, true); window.removeEventListener("pointerdown", closeMenuOnOutsideClick); window.removeEventListener("resize", updatePreviewScale); previewResizeObserver?.disconnect(); });
 watch(project, () => nextTick(render), { deep: true });
 </script>
 

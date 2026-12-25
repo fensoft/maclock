@@ -72,13 +72,11 @@ test("duplicating the same reactive layer twice keeps unique IDs, nested edits a
   editor.object.editor.locked = false;
   assert.equal(editor.project.objects[0].editor.locked, true);
   editor.selected = 3;
-  editor.images.set("icon", image);
-  editor.imageUrls.set("icon", "data:image/png;base64,abc");
-  editor.localImageTemplates.set("icon", "icon.png");
+  editor.imageCache.setLocal(editor.object, image);
   editor.duplicateObject();
-  assert.equal(editor.images.get(editor.object.id), image);
-  assert.equal(editor.imageUrls.get(editor.object.id), "data:image/png;base64,abc");
-  assert.equal(editor.localImageTemplates.get(editor.object.id), "icon.png");
+  const copied = editor.imageCache.capture(editor.project).get(editor.object.id);
+  assert.equal(copied.image, image);
+  assert.equal(copied.template, "icon.png");
   const saved = JSON.parse(editor.projectJson());
   assert.equal(new Set(saved.objects.map(item => item.id)).size, 5);
   assert.deepEqual(saved.objects.slice(0, 3).map(item => item.random), [["{tr.hi}"], ["changed"], ["{tr.hi}"]]);
@@ -524,4 +522,25 @@ test("a failed image decode leaves the previous draft intact", async t => {
   assert.equal(await editor.openFromMaclock("broken"), false);
   assert.equal(editor.project, draft);
   assert.equal(editor.selectedFace, "previous");
+});
+
+test("remote preview cannot replace an unsaved local image", async t => {
+  const editor = await mount(t, Editor);
+  const local = { naturalWidth: 10, naturalHeight: 10 };
+  const layer = { type: "image", id: "image_1", template: "local.png" };
+  editor.imageCache.setLocal(layer, local);
+  let resolve;
+  globalThis.Image = class {
+    naturalWidth = 12;
+    naturalHeight = 8;
+    set src(_) { resolve = () => this.onload(); }
+  };
+  t.after(() => { delete globalThis.Image; });
+  layer.template = "remote.png";
+  editor.ensureImage(layer);
+  resolve();
+  await flush();
+  layer.template = "local.png";
+  assert.equal(editor.ensureImage(layer), local);
+  assert.equal(editor.imageCache.capture({ objects: [layer] }).get(layer.id).image, local);
 });

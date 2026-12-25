@@ -11,16 +11,83 @@ export function serializeProject(project) {
   return JSON.stringify({ ...project, objects }, null, 2);
 }
 
-// Keep decoded HTMLImageElements outside the reactive, serializable draft.
+// A draft image is a save input, not a decoded preview. Swapping the
+// weather, editing a template or completing an old fetch must not replace it.
 export function createImageCache() {
-  const images = new Map(), imageUrls = new Map(), localImageTemplates = new Map();
-  const caches = [images, imageUrls, localImageTemplates];
+  const local = new Map();
+  const previews = new Map();
+  function clear() {
+    local.clear();
+    previews.clear();
+  }
+  function capture(project) {
+    const changed = new Map();
+    for (const layer of project.objects) {
+      const entry = local.get(layer.id);
+      if (layer.type === "image" && entry && entry.template === layer.template)
+        changed.set(layer.id, entry);
+    }
+    return changed;
+  }
   return {
-    images, imageUrls, localImageTemplates,
-    copy(from, to) {
-      for (const cache of caches) if (cache.has(from)) cache.set(to, cache.get(from));
+    clear,
+    capture,
+    setLocal(layer, image) {
+      local.set(layer.id, { template: layer.template, image });
+      previews.delete(layer.id);
     },
-    remove(id) { for (const cache of caches) cache.delete(id); },
-    clear() { for (const cache of caches) cache.clear(); },
+    replace(prepared) {
+      clear();
+      for (const { id, url, image } of prepared) previews.set(id, { url, image });
+    },
+    copy(from, to) {
+      if (local.has(from)) local.set(to, local.get(from));
+      if (previews.get(from)?.image) previews.set(to, previews.get(from));
+    },
+    remove(id) {
+      local.delete(id);
+      previews.delete(id);
+      if (id === "module")
+        for (const key of previews.keys()) if (String(key).startsWith("module:")) previews.delete(key);
+    },
+    preview(id, template, url, load, ready) {
+      const draft = local.get(id);
+      if (draft && draft.template === template) {
+        previews.delete(id);
+        return draft.image;
+      }
+      if (!url) {
+        previews.delete(id);
+        return;
+      }
+      const cached = previews.get(id);
+      if (cached?.url === url) return cached.image;
+      const request = { url };
+      previews.set(id, request);
+      load(url).then(image => {
+        if (previews.get(id) !== request) return;
+        request.image = image;
+        ready(image);
+      }, () => {
+        // Leave a failed URL cached until it changes; rendering runs every second.
+      });
+    },
+    acknowledge(draft, revision, captured, urlFor) {
+      for (const saved of revision.objects) {
+        const entry = captured.get(saved.id);
+        if (!entry || local.get(saved.id) !== entry) continue;
+        const layer = draft.objects.find(item => item.id === saved.id);
+        if (layer?.type !== "image" || layer.template !== entry.template) continue;
+        layer.template = layer.assetName = saved.template;
+        local.delete(saved.id);
+        previews.set(saved.id, { url: urlFor(saved.template), image: entry.image });
+      }
+    },
   };
+}
+
+export async function encodeChanges(captured, encode) {
+  const blobs = new Map();
+  for (const [id, entry] of captured) blobs.set(id, await encode(entry.image));
+  return blobs;
 }
