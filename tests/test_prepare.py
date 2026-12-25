@@ -89,6 +89,23 @@ fi
         self.assertFalse(list(self.root.glob(".prepare.*")))
         self.assertEqual(self.archive.read_bytes(), damaged)
 
+    def test_asc_patch_applies_inside_a_file_without_fuzz(self):
+        # GNU patch treats unequal leading/trailing context as a file
+        # boundary at fuzz 0. Keep code on both sides of the actual hunk.
+        patch = ROOT / "patches/asc_interrupt_pulsenotify.patch"
+        source = self.root / "src/minivmac/src/ASCEMDEV.c"
+        source.parent.mkdir(parents=True)
+        prefix = ("// preceding code\n" * 60 + "#ifdef ASC_interrupt_PulseNtfy\n"
+                  "IMPORTPROC ASC_interrupt_PulseNtfy(void);\n")
+        suffix = "#endif\nvoid next_function(void) {}\n"
+        source.write_text(prefix + suffix)
+        with patch.open("rb") as stream:
+            result = subprocess.run(["patch", "-p0", "-f", "-F", "0"], stdin=stream,
+                                    cwd=self.root, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(source.read_text(), prefix + "#else\n"
+                         "#define ASC_interrupt_PulseNtfy() do { } while (0)\n" + suffix)
+
     def test_patch_once_then_detect_change(self):
         for _ in range(2):
             run = self.prepare()
