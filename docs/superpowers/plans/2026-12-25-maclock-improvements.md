@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 67/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 68/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**3 partial**, **22 board-dependent**, **1 Windows cross-check**.
+**2 partial**, **22 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -46,7 +46,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 | [C. Make updates safe to resume](#area-c) | [12 — Coordinate application and asset activation](#task-12) **1/3**<br>[13 — Preflight actual space and diagnose incomplete assets](#task-13) **1/3**<br>[14 — Validate the new boot, including direct emulator launch](#task-14) **1/2**<br>[15 — Shorten critical sections and unify update admission](#task-15) **2/2**<br>[16 — Align package production with device consumption](#task-16) **3/3** |
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
 | [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **2/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **2/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **3/3** |
-| [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **3/3**<br>[27 — Make visual regressions visible](#task-27) **2/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
+| [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **3/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **3/3**<br>[27 — Make visual regressions visible](#task-27) **2/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
 | [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **3/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **4/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
 
 ## Decision summary
@@ -366,7 +366,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 - [x] [`src/control_panel_clockface.cpp:331–348`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/control_panel_clockface.cpp#L331-L348) accepts format and dimensions without all the runtime checks in [`src/ui/clock_view_custom.cpp:1–7`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/ui/clock_view_custom.cpp#L1-L7), [`829–846`](https://github.com/fensoft/maclock/blob/6869594b5264bd9ec15529a58e81a23013c088d0/src/ui/clock_view_custom.cpp#L829-L846). A 304×224 face with missing objects or unsupported version can save but fail to render. Add a common C++ non-rendering validator used by save, select, import and runtime.
 - [x] Publish fixtures for version 1, 32,768 JSON bytes, 64 objects, 32 dynamic texts and 8 dynamic images; test each limit and limit+1. Keep the loading-screen subset distinct, including module templates, offsets and project audio. Check missing files and unsupported placeholders in [`scripts/audit_littlefs_assets.mjs`](../../../scripts/audit_littlefs_assets.mjs) instead of silently skipping unknown templates.
-- [ ] **Partial: All 15 projects pass editor, native and simulator save checks. Sixty time/weather cases, localized byte limits and random text variants pass. The missing-module preview is checked pixel by pixel in Chrome; finish randomized image and variant checks.** — Mirror diagnostics in the editor with layer ID and field. Test all 15 tracked projects plus invalid fixtures through editor, firmware validator and simulator. Preview parity cases: 12/24 hour, seconds, five languages, missing modules, random images, weather and long labels.
+- [x] **All 15 projects round-trip in the simulator. The editor and native fixtures cover UTF-8 limits and variant timing; Chrome checks randomized weather images and a missing module pixel by pixel.** — Mirror diagnostics in the editor with layer ID and field. Test all 15 tracked projects plus invalid fixtures through editor, firmware validator and simulator. Preview parity cases: 12/24 hour, seconds, five languages, missing modules, random images, weather and long labels.
 
 <a id="task-26"></a>
 

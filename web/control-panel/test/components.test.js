@@ -722,3 +722,17 @@ test("face preview respects clock format, seconds, language and weather independ
   assert.equal(editor.format("{weather}"), "--");
   assert.equal(editor.projectJson(), original);
 });
+
+test("random text preview matches firmware bucket boundaries including a zero interval", async t => {
+  const editor = await mount(t, Editor, () => {}, undefined, "face");
+  const layer = { type: "text", random: ["alpha", "beta", "gamma"] };
+  for (const [interval, duration] of [[0, 1], [1, 1], [60, 60], [undefined, 60]]) {
+    editor.project.random_interval_seconds = interval;
+    for (let bucket = 0; bucket < 7; bucket++) {
+      for (const delta of [0, duration - 1]) {
+        editor.tick = bucket * duration + delta;
+        assert.equal(editor.randomText(layer), layer.random[bucket % 3]);
+      }
+    }
+  }
+});

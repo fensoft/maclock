@@ -173,7 +173,8 @@ function isVisible(expression = "") {
 }
 function randomText(item) {
   if (!item.random?.length) return item.template || "";
-  const interval = Math.max(1, Number(project.value.random_interval_seconds) || 60);
+  const configured = project.value.random_interval_seconds;
+  const interval = Number.isInteger(configured) ? Math.max(1, configured) : 60;
   const bucket = Math.floor(tick.value / interval);
   return item.random[bucket % item.random.length];
 }

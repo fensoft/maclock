@@ -1,6 +1,7 @@
 """Opt-in browser checks against a disposable headless Maclock, not a live clock."""
 import io
 import os
+import random
 import unittest
 from urllib.parse import urlsplit
 import zipfile
@@ -91,6 +92,42 @@ class PanelBrowser(unittest.TestCase):
                         expect(page.locator(f'[data-app="{name}"]')).to_be_focused()
                 page.close()
         self.assertFalse(issues, issues)
+
+    def test_randomized_weather_images(self):
+        page = self.panel(0, 1000)
+        page.evaluate("localStorage.setItem('maclock.face-editor.last-face', 'macintosh')")
+        page.locator('[data-app="faceEditor"]').press("Enter")
+        expect(page.locator(".face-editor__status")).to_contain_text("Loaded macintosh")
+        page.locator(".face-editor__menu > button").nth(3).click()
+        menu = page.locator(".face-editor__availability")
+        available = menu.get_by_role("checkbox", name="Weather available")
+        available.uncheck()
+        # Compose each expected crop from the actual background with the
+        # weather layer hidden, and the corresponding project-local PNG.
+        page.evaluate("""async () => {
+          const preview = document.querySelector(".face-editor canvas").getContext("2d");
+          const background = preview.getImageData(267, 164, 12, 12);
+          const expected = {};
+          for (const key of ["sunny", "cloudy", "rainy"]) {
+            const response = await fetch('/api/clockface/asset?face=macintosh&name=' + key + '.png');
+            const icon = await createImageBitmap(await response.blob());
+            const ctx = new OffscreenCanvas(12, 12).getContext("2d");
+            ctx.putImageData(background, 0, 0);
+            ctx.drawImage(icon, 0, 0);
+            expected[key] = ctx.getImageData(0, 0, 12, 12).data;
+          }
+          window.weatherMatches = key => {
+            const pixels = preview.getImageData(267, 164, 12, 12).data;
+            return pixels.every((value, i) => value === expected[key][i]);
+          };
+        }""")
+        available.check()
+        weather = menu.locator("select:has(option[value=sunny])")
+        sequence = ["sunny", "cloudy", "rainy"] * 3
+        random.Random(42).shuffle(sequence)
+        for key in sequence:
+            weather.select_option(key)
+            page.wait_for_function("key => weatherMatches(key)", arg=key)
 
     def test_missing_module_preserves_the_icon_artwork(self):
         page = self.panel(0, 1000)

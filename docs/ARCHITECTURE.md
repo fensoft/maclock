@@ -456,7 +456,12 @@ loading projects similarly expand `{tr.*}` entries. The web panel's
 conditional and time-dependent content is recreated. The web editor initializes
 its preview from those two settings, using a fixed 16:42:37 example. Preview
 changes are local to the editor. Weather labels follow the preview language,
-but weather image filenames always use the English asset key.
+but weather image filenames always use the English asset key. The v1
+`random` list selects text variants by time bucket (60 seconds if omitted,
+one second for a zero interval); it does not select arbitrary PNGs. The
+browser test shuffles weather image changes and compares each rendered
+crop against its project PNG. Missing-module tests check the tint and
+restoration of every pixel in the 32×32 codec icon.
 
 Text layers must fit the renderer after translation for all five languages:
 191 UTF-8 bytes per clock-face variant, 159 per loading label, and 47 bytes
