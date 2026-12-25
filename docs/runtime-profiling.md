@@ -64,6 +64,17 @@ capture before enforcing either goal. Desktop numbers are not board evidence.
 Run `sh tests/runtime/metrics.sh` for deterministic percentiles, saturation,
 concurrent updates, coalescing and microsecond wrap.
 
+## Linked firmware, without a board
+
+After `pio run -e lolin_s3`, run
+`python3 scripts/firmware_memory.py > build/linked-memory.md`.
+An optional positional argument selects another build directory containing
+both `firmware.elf` and `firmware.map`. Use `--prefix /path/to/xtensa-esp-elf-`
+for a custom toolchain. The report checks output section addresses and sizes
+against the map and ranks the eight largest symbols per section. The DRAM
+subtotal excludes debug metadata and dummy mapping windows. It does not
+include allocations made at boot or show the largest available heap block.
+
 ## Heap trends
 
 The clock loop samples internal memory and PSRAM once a minute, before the
