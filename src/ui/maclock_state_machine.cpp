@@ -371,6 +371,28 @@ void MaclockApp::tick()
         inputs.alarm = false;
     }
 
+    // The last applied PWM includes user brightness, night mode and alerts.
+    // Keep LVGL input timers running in the dark so a touch can still wake us.
+    const bool pause_render = face_render::pauseClock(last_backlight_pwm_,
+        current_state_ == UI_STATE_NORMAL && current_state_ == last_state_,
+        inputs.clock || inputs.alarm || inputs.touch || screen_touch_pressed ||
+        rotary_activity || screensaver_launch_pending_ ||
+        static_cast<int32_t>(full_brightness_until_ms_ - now) > 0);
+    if (face_render::changed(clock_view.render_paused, pause_render))
+    {
+        lv_display_enable_invalidation(nullptr, !pause_render);
+        if (!pause_render)
+        {
+            clock_view.last_update_ms = 0;
+            clock_view.custom_line_ms = 0;
+            clock_view.custom_last_refresh_ms = 0;
+            clock_view.screensaver_snapshot_ms = 0;
+            clock_view.screensaver_last_move_ms = 0;
+            lv_obj_invalidate(lv_screen_active());
+            lv_timer_ready(lv_display_get_refr_timer(nullptr));
+        }
+    }
+
     switch (current_state_)
     {
     case UiState::None:
@@ -602,6 +624,11 @@ void MaclockApp::tick()
     break;
     case UI_STATE_NORMAL: // normal state
     {
+        if (pause_render)
+        {
+            lv_timer_handler();
+            break;
+        }
         static constexpr unsigned long kDualKeyHoldMs = 2000;
         if (current_state_ != last_state_)
         {

@@ -63,4 +63,8 @@ int main()
     transfer.finish(panel);
     transfer.finish(panel);
     assert(panel.starts == 1 && panel.waits == 1 && panel.ends == 1);
+    assert(face_render::pauseClock(0, true, false));
+    assert(!face_render::pauseClock(-1, true, false));
+    assert(!face_render::pauseClock(0, true, true));
+    assert(!face_render::pauseClock(0, false, false));
 }

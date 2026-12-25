@@ -199,6 +199,11 @@ constexpr uint32_t cacheBytes(size_t freePsram)
     return freePsram >= (4U << 20) ? (1U << 20) : 0;
 }
 
+constexpr bool pauseClock(int pwm, bool steadyClock, bool wake)
+{
+    return pwm == 0 && steadyClock && !wake;
+}
+
 constexpr bool holdPhoto(unsigned phase, uint32_t now, uint32_t due)
 {
     return phase >= 16 && static_cast<int32_t>(now - due) < 0;

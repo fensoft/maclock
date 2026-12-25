@@ -517,6 +517,7 @@ public:
     uint32_t custom_random_interval_seconds = 0;
     uint32_t custom_random_bucket = 0;
     bool custom_loaded = false;
+    bool render_paused = false;
     uint32_t custom_last_refresh_ms = 0;
     lv_obj_t *screensaver;
     lv_obj_t *screensaver_star_layer;
