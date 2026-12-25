@@ -348,18 +348,12 @@ static void save_clockface_project()
     }
     LittleFS.mkdir("/clockface");
     LittleFS.mkdir((String("/clockface/") + name).c_str());
-    File file = LittleFS.open(
-        (String("/clockface/") + name + "/clockface.json").c_str(), "w");
-    if (!file || file.write(
-            reinterpret_cast<const uint8_t *>(json.c_str()),
-            json.length()) != json.length())
+    if (!ControlPanelUpload::saveJson(
+            String("/clockface/") + name + "/clockface.json", json))
     {
-        if (file)
-            file.close();
         send_result(false, "Could not save clock face", 500);
         return;
     }
-    file.close();
     send_result(true, "Clock face saved");
 }
 
@@ -394,62 +388,28 @@ static void select_clockface_project()
 static void receive_clockface_asset_upload()
 {
     auto &state = active_control_panel->state();
-    HTTPUpload &upload = g_server.upload();
+    HTTPUpload &upload = state.server.upload();
     if (upload.status == UPLOAD_FILE_START)
     {
-        state.clockface_upload_started = true;
-        state.clockface_upload_error = "";
-        state.clockface_upload_size = 0;
-        String face;
-        const String asset = safe_clockface_asset_name(upload.filename);
-        if (!requested_clockface_name(face) || !asset.length())
-            state.clockface_upload_error = "Only PNG clock-face assets are accepted";
-        else
+        String target;
+        String project;
+        const String name = safe_clockface_asset_name(upload.filename);
+        if (requested_clockface_name(project) && name.length() && name == upload.filename)
         {
             LittleFS.mkdir("/clockface");
-            LittleFS.mkdir((String("/clockface/") + face).c_str());
-            state.clockface_upload_path =
-                String("/clockface/") + face + "/" + asset;
-            state.clockface_upload = LittleFS.open(
-                state.clockface_upload_path.c_str(), "w");
-            if (!state.clockface_upload)
-                state.clockface_upload_error = "Could not create clock-face asset";
+            LittleFS.mkdir((String("/clockface/") + project).c_str());
+            target = String("/clockface/") + project + "/" + name;
         }
+        state.clockface_upload.begin(target, ControlPanelUpload::Type::Png);
     }
-    else if (upload.status == UPLOAD_FILE_WRITE)
-    {
-        if (!state.clockface_upload_error.length() &&
-            state.clockface_upload.write(upload.buf, upload.currentSize) !=
-                upload.currentSize)
-            state.clockface_upload_error = "Could not write clock-face asset";
-        state.clockface_upload_size += upload.currentSize;
-        if (state.clockface_upload_size > 1024U * 1024U)
-            state.clockface_upload_error = "Clock-face assets are limited to 1 MB";
-    }
-    else if (upload.status == UPLOAD_FILE_END ||
-             upload.status == UPLOAD_FILE_ABORTED)
-    {
-        if (state.clockface_upload)
-            state.clockface_upload.close();
-        if (upload.status == UPLOAD_FILE_ABORTED)
-            state.clockface_upload_error = "Clock-face upload was cancelled";
-        if (state.clockface_upload_error.length())
-            LittleFS.remove(state.clockface_upload_path.c_str());
-    }
+    else
+        state.clockface_upload.receive(upload);
 }
 
 static void finish_clockface_asset_upload()
 {
-    auto &state = active_control_panel->state();
-    if (!state.clockface_upload_started || state.clockface_upload_error.length())
-    {
-        send_result(false, state.clockface_upload_error.length()
-            ? state.clockface_upload_error.c_str()
-            : "No clock-face asset was uploaded", 400);
-        return;
-    }
-    state.clockface_upload_started = false;
-    send_result(true, "Clock-face asset saved");
+    const char *error = active_control_panel->state().clockface_upload.finish();
+    send_result(!error, error ? error : "Clock-face asset saved", error ? 400 : 200);
 }
 
 static void send_clockface_asset()

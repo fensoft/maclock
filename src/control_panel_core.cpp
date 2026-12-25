@@ -155,6 +155,14 @@ void ControlPanelService::begin(ControlPanelEventSink &events)
 #endif
 }
 
+static void discard_unfinished_uploads(ControlPanelService::State &state)
+{
+    reset_control_firmware_upload();
+    state.photo_upload.reset();
+    state.clockface_upload.reset();
+    state.loading_upload.reset();
+}
+
 void ControlPanelService::tick(const WifiModeSnapshot &wifi)
 {
     active_control_panel = this;
@@ -178,6 +186,9 @@ void ControlPanelService::tick(const WifiModeSnapshot &wifi)
         start_minivmac_bootstrap(*this);
     }
     g_server.handleClient();
+    // Multipart callbacks are synchronous. A disconnected client may not
+    // reach the final request handler.
+    discard_unfinished_uploads(*state_);
 }
 
 void ControlPanelService::stop()
@@ -185,6 +196,7 @@ void ControlPanelService::stop()
     if (!state_)
         return;
     active_control_panel = this;
+    discard_unfinished_uploads(*state_);
     if (g_server_running)
     {
         g_server.stop();

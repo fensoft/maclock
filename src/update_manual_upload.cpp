@@ -1,4 +1,29 @@
 #ifdef MACLOCK_UPDATE_COMBINED_SOURCE
+#ifndef MACLOCK_LOCAL
+namespace
+{
+bool close_manual_upload(
+    UpdateService::State &state, bool success, const String &message)
+{
+    // Capture the SDK error in message before abort can replace it.
+    if (!success && state.manual_update_started && Update.isRunning())
+        Update.abort();
+    portENTER_CRITICAL(&state.mux);
+    state.manual_upload = false;
+    state.manual_update_started = false;
+    state.manual_prefix_length = 0;
+    state.manual_written = 0;
+    state.snapshot.stage = success ? UpdateStage::ReadyToReboot : UpdateStage::Error;
+    state.snapshot.busy = false;
+    state.snapshot.progress = success ? 100 : 0;
+    state.snapshot.reboot_required = success;
+    copy_text(state.snapshot.message, sizeof(state.snapshot.message), message);
+    portEXIT_CRITICAL(&state.mux);
+    return success;
+}
+} // namespace
+#endif
+
 bool UpdateService::beginManualFirmware(const char *filename)
 {
     const size_t filename_length =
@@ -16,12 +41,14 @@ bool UpdateService::beginManualFirmware(const char *filename)
     return false;
 #else
     portENTER_CRITICAL(&state_->mux);
-    if (state_->snapshot.busy || state_->manual_upload)
+    if (state_->worker || state_->snapshot.busy ||
+        state_->snapshot.reboot_required || state_->manual_upload)
     {
         portEXIT_CRITICAL(&state_->mux);
         return false;
     }
     state_->manual_upload = true;
+    state_->snapshot.busy = true;
     state_->manual_written = 0;
     state_->manual_update_started = false;
     state_->manual_prefix_length = 0;
@@ -29,9 +56,7 @@ bool UpdateService::beginManualFirmware(const char *filename)
     String partition_error;
     if (!validate_ota_partitions(1, partition_error))
     {
-        state_->manual_upload = false;
-        set_error(*state_, partition_error);
-        return false;
+        return close_manual_upload(*state_, false, partition_error);
     }
     set_stage(
         *state_, UpdateStage::UploadingFirmware,
@@ -48,11 +73,16 @@ bool UpdateService::writeManualFirmware(
     (void)length;
     return false;
 #else
-    if (!state_ || !state_->manual_upload ||
-        !data || !length)
-    {
+    if (!state_ || !state_->manual_upload)
         return false;
-    }
+    if (!length)
+        return true;
+    if (!data)
+        return close_manual_upload(*state_, false, "Missing firmware data");
+    const size_t received = state_->manual_update_started
+        ? state_->manual_written : state_->manual_prefix_length;
+    if (length > kAppSlotSize - received)
+        return close_manual_upload(*state_, false, "Firmware exceeds the OTA slot");
     if (!state_->manual_update_started)
     {
         const size_t required =
@@ -79,11 +109,9 @@ bool UpdateService::writeManualFirmware(
                 state_->manual_prefix_length, error) ||
             !Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH))
         {
-            state_->manual_upload = false;
-            set_error(
-                *state_,
+            return close_manual_upload(
+                *state_, false,
                 error.length() ? error : Update.errorString());
-            return false;
         }
         state_->manual_update_started = true;
         const size_t prefix_written = Update.write(
@@ -91,15 +119,16 @@ bool UpdateService::writeManualFirmware(
             state_->manual_prefix_length);
         state_->manual_written = prefix_written;
         if (prefix_written != state_->manual_prefix_length)
-            return false;
+            return close_manual_upload(*state_, false, Update.errorString());
     }
     if (!length)
         return true;
     const size_t written =
         Update.write(const_cast<uint8_t *>(data), length);
     state_->manual_written += written;
-    return written == length &&
-           state_->manual_written <= kAppSlotSize;
+    if (written != length)
+        return close_manual_upload(*state_, false, Update.errorString());
+    return true;
 #endif
 }
 
@@ -108,30 +137,13 @@ bool UpdateService::finishManualFirmware()
 #ifdef MACLOCK_LOCAL
     return false;
 #else
-    if (!state_ || !state_->manual_upload ||
-        !state_->manual_update_started ||
-        !state_->manual_written)
-    {
+    if (!state_ || !state_->manual_upload)
         return false;
-    }
-    const bool finished = Update.end(true);
-    state_->manual_upload = false;
-    if (!finished)
-    {
-        set_error(*state_, Update.errorString());
-        return false;
-    }
-    portENTER_CRITICAL(&state_->mux);
-    state_->snapshot.stage = UpdateStage::ReadyToReboot;
-    state_->snapshot.busy = false;
-    state_->snapshot.progress = 100;
-    state_->snapshot.reboot_required = true;
-    copy_text(
-        state_->snapshot.message,
-        sizeof(state_->snapshot.message),
-        "Firmware uploaded; reboot to finish");
-    portEXIT_CRITICAL(&state_->mux);
-    return true;
+    if (!state_->manual_update_started || state_->manual_written <= kFirmwarePrefixSize)
+        return close_manual_upload(*state_, false, "The firmware image is incomplete");
+    if (!Update.end(true))
+        return close_manual_upload(*state_, false, Update.errorString());
+    return close_manual_upload(*state_, true, "Firmware uploaded; reboot to finish");
 #endif
 }
 
@@ -140,10 +152,7 @@ void UpdateService::abortManualFirmware()
 #ifndef MACLOCK_LOCAL
     if (!state_ || !state_->manual_upload)
         return;
-    if (state_->manual_update_started)
-        Update.abort();
-    state_->manual_upload = false;
-    set_error(*state_, "Firmware upload was cancelled");
+    close_manual_upload(*state_, false, "Firmware upload was cancelled");
 #endif
 }
 

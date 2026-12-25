@@ -11,6 +11,7 @@
 
 #include "configuration_archive.h"
 #include "control_panel_sound_library.h"
+#include "control_panel_upload.h"
 
 struct ControlPanelService::State
 {
@@ -37,21 +38,9 @@ struct ControlPanelService::State
     uint8_t progress_value = 0;
     bool progress_dirty = false;
     bool progress_hide_pending = false;
-    File photo_upload;
-    String photo_upload_path;
-    String photo_upload_error;
-    size_t photo_upload_size = 0;
-    bool photo_upload_started = false;
-    File clockface_upload;
-    String clockface_upload_path;
-    String clockface_upload_error;
-    size_t clockface_upload_size = 0;
-    bool clockface_upload_started = false;
-    File loading_upload;
-    String loading_upload_path;
-    String loading_upload_error;
-    size_t loading_upload_size = 0;
-    bool loading_upload_started = false;
+    ControlPanelUpload photo_upload;
+    ControlPanelUpload clockface_upload;
+    ControlPanelUpload loading_upload;
 };
 
 extern ControlPanelService *active_control_panel;
@@ -81,5 +70,6 @@ void register_control_panel_loading_routes(WebServer &server);
 void register_control_panel_screensaver_routes(WebServer &server);
 void register_control_panel_minivmac_routes(WebServer &server);
 void register_control_panel_update_routes(WebServer &server);
+void reset_control_firmware_upload();
 void start_minivmac_bootstrap(ControlPanelService &service);
 void append_update_json(JsonObject update, const UpdateSnapshot &snapshot);

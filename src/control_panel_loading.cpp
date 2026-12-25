@@ -198,73 +198,40 @@ void save_loading_project()
     }
     LittleFS.mkdir("/loading");
     LittleFS.mkdir((String("/loading/") + name).c_str());
-    File file = LittleFS.open(
-        (String("/loading/") + name + "/loading.json").c_str(), "w");
-    if (!file || file.write(reinterpret_cast<const uint8_t *>(json.c_str()),
-                            json.length()) != json.length())
+    if (!ControlPanelUpload::saveJson(
+            String("/loading/") + name + "/loading.json", json))
     {
-        if (file) file.close();
         send_result(false, "Could not save loading screen", 500);
         return;
     }
-    file.close();
     send_result(true, "Loading screen saved");
 }
 
 void receive_loading_asset_upload()
 {
     auto &state = active_control_panel->state();
-    WebServer &server = state.server;
-    HTTPUpload &upload = server.upload();
+    HTTPUpload &upload = state.server.upload();
     if (upload.status == UPLOAD_FILE_START)
     {
-        state.loading_upload_started = true;
-        state.loading_upload_error = "";
-        state.loading_upload_size = 0;
-        String screen;
-        const String asset = safe_loading_asset_name(upload.filename);
-        if (!requested_loading_name(screen) || !asset.length())
-            state.loading_upload_error = "Only PNG loading-screen assets are accepted";
-        else
+        String target;
+        String project;
+        const String name = safe_loading_asset_name(upload.filename);
+        if (requested_loading_name(project) && name.length() && name == upload.filename)
         {
             LittleFS.mkdir("/loading");
-            LittleFS.mkdir((String("/loading/") + screen).c_str());
-            state.loading_upload_path = String("/loading/") + screen + "/" + asset;
-            state.loading_upload = LittleFS.open(state.loading_upload_path.c_str(), "w");
-            if (!state.loading_upload)
-                state.loading_upload_error = "Could not create loading-screen asset";
+            LittleFS.mkdir((String("/loading/") + project).c_str());
+            target = String("/loading/") + project + "/" + name;
         }
+        state.loading_upload.begin(target, ControlPanelUpload::Type::Png);
     }
-    else if (upload.status == UPLOAD_FILE_WRITE)
-    {
-        if (!state.loading_upload_error.length() &&
-            state.loading_upload.write(upload.buf, upload.currentSize) != upload.currentSize)
-            state.loading_upload_error = "Could not write loading-screen asset";
-        state.loading_upload_size += upload.currentSize;
-        if (state.loading_upload_size > 1024U * 1024U)
-            state.loading_upload_error = "Loading-screen assets are limited to 1 MB";
-    }
-    else if (upload.status == UPLOAD_FILE_END || upload.status == UPLOAD_FILE_ABORTED)
-    {
-        if (state.loading_upload) state.loading_upload.close();
-        if (upload.status == UPLOAD_FILE_ABORTED)
-            state.loading_upload_error = "Loading-screen upload was cancelled";
-        if (state.loading_upload_error.length())
-            LittleFS.remove(state.loading_upload_path.c_str());
-    }
+    else
+        state.loading_upload.receive(upload);
 }
 
 void finish_loading_asset_upload()
 {
-    auto &state = active_control_panel->state();
-    if (!state.loading_upload_started || state.loading_upload_error.length())
-    {
-        send_result(false, state.loading_upload_error.length()
-            ? state.loading_upload_error.c_str() : "No loading-screen asset was uploaded", 400);
-        return;
-    }
-    state.loading_upload_started = false;
-    send_result(true, "Loading-screen asset saved");
+    const char *error = active_control_panel->state().loading_upload.finish();
+    send_result(!error, error ? error : "Loading-screen asset saved", error ? 400 : 200);
 }
 
 void send_loading_asset()

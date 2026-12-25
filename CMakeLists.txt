@@ -339,6 +339,24 @@ if(BUILD_TESTING)
     target_include_directories(maclock-asset-policy-test PRIVATE include)
     add_test(NAME maclock-asset-policy COMMAND maclock-asset-policy-test)
 
+    add_executable(maclock-manual-upload-test tests/manual_upload_test.cpp)
+    target_include_directories(maclock-manual-upload-test PRIVATE desktop/compat/include)
+    add_test(NAME maclock-manual-upload COMMAND maclock-manual-upload-test)
+
+    add_executable(maclock-image-upload-test
+        tests/image_upload_test.cpp src/control_panel.cpp)
+    target_include_directories(maclock-image-upload-test PRIVATE
+        desktop/compat/include desktop/include include)
+    target_compile_definitions(maclock-image-upload-test PRIVATE
+        MACLOCK_LOCAL=1 LV_CONF_INCLUDE_SIMPLE)
+    target_link_libraries(maclock-image-upload-test PRIVATE lvgl ArduinoJson)
+    if(WIN32)
+        target_compile_definitions(maclock-manual-upload-test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+        target_compile_definitions(maclock-image-upload-test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
+    endif()
+    add_test(NAME maclock-image-upload COMMAND maclock-image-upload-test
+        "${CMAKE_CURRENT_SOURCE_DIR}/data/clockface/macintosh/alarm_indicator.png")
+
     add_test(
         NAME maclock-local-config-startup
         COMMAND $<TARGET_FILE:maclock-local>

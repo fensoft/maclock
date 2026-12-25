@@ -140,68 +140,27 @@ static void send_screensaver_photo()
 
 static void receive_screensaver_photo_upload()
 {
-    HTTPUpload &upload = g_server.upload();
     auto &state = active_control_panel->state();
+    HTTPUpload &upload = state.server.upload();
     if (upload.status == UPLOAD_FILE_START)
     {
-        state.photo_upload_error = "";
-        state.photo_upload_size = 0;
-        state.photo_upload_started = true;
+        String target;
         const String name = safe_photo_name(upload.filename);
-        if (!name.length())
+        if (name.length() && name == upload.filename)
         {
-            state.photo_upload_error = "Only JPEG photos are accepted";
-            return;
+            LittleFS.mkdir("/screensaver");
+            target = String("/screensaver/") + name;
         }
-        if (!LittleFS.exists("/screensaver") &&
-            !LittleFS.mkdir("/screensaver"))
-        {
-            state.photo_upload_error = "Could not create photo folder";
-            return;
-        }
-        state.photo_upload_path = String("/screensaver/") + name;
-        state.photo_upload = LittleFS.open(
-            state.photo_upload_path.c_str(), "w");
-        if (!state.photo_upload)
-            state.photo_upload_error = "Could not create photo file";
+        state.photo_upload.begin(target, ControlPanelUpload::Type::Jpeg);
     }
-    else if (upload.status == UPLOAD_FILE_WRITE)
-    {
-        if (!state.photo_upload_error.length() &&
-            state.photo_upload.write(upload.buf, upload.currentSize) !=
-                upload.currentSize)
-            state.photo_upload_error = "Could not write photo file";
-        state.photo_upload_size += upload.currentSize;
-        if (state.photo_upload_size > 1024U * 1024U)
-            state.photo_upload_error = "Photo file is too large";
-    }
-    else if (upload.status == UPLOAD_FILE_END ||
-             upload.status == UPLOAD_FILE_ABORTED)
-    {
-        if (state.photo_upload)
-            state.photo_upload.close();
-        if (upload.status == UPLOAD_FILE_ABORTED)
-            state.photo_upload_error = "Photo upload was cancelled";
-        if (state.photo_upload_error.length())
-            LittleFS.remove(state.photo_upload_path.c_str());
-    }
+    else
+        state.photo_upload.receive(upload);
 }
 
 static void finish_screensaver_photo_upload()
 {
-    auto &state = active_control_panel->state();
-    if (!state.photo_upload_started)
-    {
-        send_result(false, "No photo was uploaded", 400);
-        return;
-    }
-    state.photo_upload_started = false;
-    if (state.photo_upload_error.length())
-    {
-        send_result(false, state.photo_upload_error.c_str(), 400);
-        return;
-    }
-    send_result(true, "Photo uploaded");
+    const char *error = active_control_panel->state().photo_upload.finish();
+    send_result(!error, error ? error : "Photo uploaded", error ? 400 : 200);
 }
 
 static void delete_screensaver_photo()
