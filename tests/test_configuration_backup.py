@@ -138,6 +138,27 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(json.loads(manifest.read_text()), original)
         self.assertFalse((self.live / "loading/new-boot").exists())
 
+    def test_project_translation_limits_before_publication(self):
+        for kind, name, maximum in (("clockface", "mine", 191), ("loading", "custom", 159)):
+            with self.subTest(kind=kind):
+                path = f"{kind}/{name}/{kind}.json"
+                base = json.loads(self.archive[path])
+                label = dict(type="text", id="welcome", x=1, y=1, width=280, height=12,
+                             template="{tr.hello}")
+                base.update(objects=[label], translations={"hello": {"en": "Hi", "fr": "é" * (maximum // 2) + "!"}})
+                url = self.base.split("configuration/")[0] + kind + "/project"
+                def save():
+                    return urlopen(url, urlencode(dict(name=name, json=json.dumps(base))).encode(), timeout=4)
+                with save() as response:
+                    self.assertTrue(json.load(response)["ok"])
+                original = self.export()[path]
+                base["translations"]["hello"]["fr"] += "!"
+                with self.assertRaises(HTTPError) as response:
+                    save().close()
+                with response.exception as denied:
+                    self.assertEqual(denied.code, 400)
+                self.assertEqual(self.export()[path], original)
+
     def test_project_preview_matches_import(self):
         manifest = "clockface/mine/clockface.json"
         project = json.loads(self.archive[manifest])

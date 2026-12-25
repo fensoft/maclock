@@ -1,6 +1,36 @@
+const encoder = new TextEncoder();
+
+// Measure the intermediate localized program, not JavaScript UTF-16 units.
+// The firmware reserves one byte for the terminating NUL.
+function textError(source, translations, loading) {
+  const max = loading ? 159 : 191;
+  for (const language of ["en", "fr", "es", "de", "it"]) {
+    let length = 0, offset = 0;
+    for (;;) {
+      const start = source.indexOf("{tr.", offset);
+      if (start < 0) {
+        length += encoder.encode(source.slice(offset)).length;
+        break;
+      }
+      const end = source.indexOf("}", start + 4);
+      const key = source.slice(start + 4, end);
+      if (end < 0 || !key || encoder.encode(key).length >= 48) return "translation key";
+      const entry = translations?.[key];
+      const text = entry?.[language];
+      const fallback = typeof entry?.en === "string" ? entry.en : "";
+      const value = typeof text === "string" && (!loading || text) ? text : fallback;
+      length += encoder.encode(source.slice(offset, start)).length + encoder.encode(value).length;
+      if (length > max) break;
+      offset = end + 1;
+    }
+    if (length > max) return `${language} > ${max} bytes`;
+  }
+  return "";
+}
+
 // Keep in sync with project_contract.h. Both run the same fixtures in projects.test.js.
 export function projectError(project, loading, json = JSON.stringify(project)) {
-  if (new TextEncoder().encode(json).length > 32768) return "JSON > 32768 bytes";
+  if (encoder.encode(json).length > 32768) return "JSON > 32768 bytes";
   if (project.format !== (loading ? "maclock-loading-screen" : "maclock-clock-face")) return "format";
   if (project.version !== 1) return "version";
   if (project.width !== 304 || project.height !== 224) return "width / height";
@@ -20,6 +50,12 @@ export function projectError(project, loading, json = JSON.stringify(project)) {
     if (["line", "rectangle", "circle"].includes(layer.type)) continue;
     if (layer.type === "text") {
       if (!loading && ++texts > 32) return at + "text > 32";
+      const variants = !loading && Array.isArray(layer.random) && layer.random.length;
+      const template = typeof layer.template === "string" ? layer.template : "";
+      for (const [i, source] of (variants ? layer.random : [template]).entries()) {
+        const error = textError(typeof source === "string" ? source : template, project.translations, loading);
+        if (error) return at + (variants ? `random[${i}]` : "template") + ": " + error;
+      }
       if (loading && !/^lv_font_chicago_(8|24|32|48)$/.test(layer.font_family ?? "lv_font_chicago_8")) return at + "font_family";
     } else if (layer.type === "image") {
       const asset = layer.template ?? layer.source ?? "";

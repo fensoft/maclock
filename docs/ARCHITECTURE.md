@@ -455,6 +455,12 @@ its preview from those two settings, using a fixed 16:42:37 example. Preview
 changes are local to the editor. Weather labels follow the preview language,
 but weather image filenames always use the English asset key.
 
+Text layers must fit the renderer after translation for all five languages:
+191 UTF-8 bytes per clock-face variant, 159 per loading label, and 47 bytes
+per translation key. These limits apply before the clock replaces live
+values. The editor names the layer, field and overflowing language. The
+firmware validates with the same expansion routine it uses to draw text.
+
 Holding Clock and Alarm together for two seconds remains an alternate
 Configuration shortcut. The floppy level controls the small disk icon.
 

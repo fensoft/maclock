@@ -31,6 +31,24 @@ test("tracked projects and boundary fixtures match the firmware contract", () =>
     for (const n of [limit, limit + 1]) check({ ...base, objects: Array(n).fill(item) }, n === limit);
     check({ ...base, objects: [{ ...item, width: 305 }] }, false);
   }
+  for (const loading of [false, true]) {
+    const limit = loading ? 159 : 191;
+    const label = { type: "text", id: "welcome", x: 0, y: 0, width: 280, height: 12, template: "{tr.hello}" };
+    const project = { ...base, format: loading ? "maclock-loading-screen" : base.format, objects: [label],
+      translations: { hello: { en: "Hello", fr: "é".repeat((limit - 1) / 2) + "!" } } };
+    check(project, true, loading);
+    project.translations.hello.fr += "!";
+    check(project, false, loading);
+    assert.match(projectError(project, loading), /^welcome: template.*fr/);
+    label.template = "{tr." + "a".repeat(48) + "}";
+    check(project, false, loading);
+    if (!loading) {
+      label.template = "OK";
+      label.random = ["OK", "{tr.hello}"];
+      check(project, false);
+      assert.match(projectError(project, false), /^welcome: random\[1\].*fr/);
+    }
+  }
   if (process.env.PROJECT_VALIDATOR) {
     const result = spawnSync(process.env.PROJECT_VALIDATOR, [], {
       input: fixtures.map(([kind, json]) => kind + json).join("\n"), encoding: "utf8"

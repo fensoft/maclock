@@ -97,45 +97,9 @@ static bool custom_face_localize_template(
     const char *source, JsonObjectConst translations,
     char *destination, size_t destination_size)
 {
-    if (!source || !destination || !destination_size)
-        return false;
-    const char *value = source;
-    size_t length = 0;
-    while (*value && length + 1 < destination_size)
-    {
-        if (strncmp(value, "{tr.", 4))
-        {
-            destination[length++] = *value++;
-            continue;
-        }
-        const char *end = strchr(value, '}');
-        if (!end)
-            return false;
-        const size_t key_length = static_cast<size_t>(end - value - 4);
-        char key[48] = {};
-        if (!key_length || key_length >= sizeof(key))
-            return false;
-        memcpy(key, value + 4, key_length);
-        JsonObjectConst translated = translations[key];
-        const char *language = "en";
-        switch (ui().settings.language)
-        {
-        case UI_LANGUAGE_FRENCH: language = "fr"; break;
-        case UI_LANGUAGE_SPANISH: language = "es"; break;
-        case UI_LANGUAGE_GERMAN: language = "de"; break;
-        case UI_LANGUAGE_ITALIAN: language = "it"; break;
-        default: break;
-        }
-        const char *replacement = translated[language] | translated["en"] | "";
-        const size_t replacement_length = strlen(replacement);
-        if (length + replacement_length >= destination_size)
-            return false;
-        memcpy(destination + length, replacement, replacement_length);
-        length += replacement_length;
-        value = end + 1;
-    }
-    destination[length] = '\0';
-    return !*value;
+    static_assert(sizeof(face_render::Variant::program) == ProjectContract::FaceTextCapacity);
+    return ProjectContract::localize(source, translations, ui().settings.language, false,
+                                     destination, destination_size);
 }
 
 static void set_face_visibility(lv_obj_t *object, bool visible)

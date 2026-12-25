@@ -147,7 +147,8 @@ function moveObject(direction) { if (!object.value) return; const next = selecte
 function toggleObjectFlag(key) { if (!object.value) return; object.value.editor ||= {}; object.value.editor[key] = !object.value.editor[key]; render(); }
 function translation(key) {
   const entry = project.value.translations?.[key];
-  return entry?.[previewLanguage.value] ?? entry?.en ?? "";
+  const value = entry?.[previewLanguage.value];
+  return (isLoading.value && !value ? entry?.en : value) ?? entry?.en ?? "";
 }
 function format(template = "", context = values) {
   // Firmware localizes a template before expanding its clock placeholders.

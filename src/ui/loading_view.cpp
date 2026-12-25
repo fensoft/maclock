@@ -40,43 +40,6 @@ bool loading_name_valid(const char *name)
     return true;
 }
 
-bool loading_text(const char *source, JsonObjectConst translations, char *out, size_t out_size)
-{
-    if (!source || !out || !out_size) return false;
-    const char *cursor = source;
-    size_t length = 0;
-    while (*cursor && length + 1 < out_size)
-    {
-        if (strncmp(cursor, "{tr.", 4)) { out[length++] = *cursor++; continue; }
-        const char *end = strchr(cursor, '}');
-        if (!end || end - cursor <= 4) return false;
-        char key[48] = {};
-        const size_t key_size = end - cursor - 4;
-        if (key_size >= sizeof(key)) return false;
-        memcpy(key, cursor + 4, key_size);
-        const char *language = "en";
-        switch (ui().settings.language)
-        {
-        case UI_LANGUAGE_FRENCH: language = "fr"; break;
-        case UI_LANGUAGE_SPANISH: language = "es"; break;
-        case UI_LANGUAGE_GERMAN: language = "de"; break;
-        case UI_LANGUAGE_ITALIAN: language = "it"; break;
-        default: break;
-        }
-        JsonObjectConst entry = translations[key];
-        const char *translated = entry[language] | "";
-        if (!translated[0]) translated = entry["en"] | "";
-        const size_t translated_size = strlen(translated);
-        if (length + translated_size >= out_size) return false;
-        memcpy(out + length, translated, translated_size);
-        length += translated_size;
-        cursor = end + 1;
-    }
-    if (*cursor) return false;
-    out[length] = '\0';
-    return true;
-}
-
 bool loading_project_path(const char *name, String &path)
 {
     if (!loading_name_valid(name)) return false;
@@ -195,8 +158,9 @@ bool LoadingView::begin(uint32_t now)
             else if (!strcmp(type, "text"))
             {
                 const lv_font_t *font = loading_font(item["font_family"] | "lv_font_chicago_8");
-                char text[160];
-                if (!font || !loading_text(item["template"] | "", translations, text, sizeof(text))) { valid = false; break; }
+                char text[ProjectContract::LoadingTextCapacity];
+                if (!font || !ProjectContract::localize(item["template"] | "", translations,
+                        ui().settings.language, true, text, sizeof(text))) { valid = false; break; }
                 lv_obj_t *object = create_clock_face_label(root, font, stroke);
                 lv_label_set_text(object, text); lv_obj_set_pos(object, x, y); lv_obj_set_width(object, width);
                 const char *align = item["align"] | "left";
