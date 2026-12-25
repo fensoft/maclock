@@ -118,8 +118,6 @@ public:
     bool displayActive() const;
     MqttSnapshot snapshot() const;
 
-    State &state();
-
 private:
     State *state_ = nullptr;
 };

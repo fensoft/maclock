@@ -195,6 +195,14 @@ offset cannot authorize a clock correction. Geocoding and forecast requests
 use verified HTTPS. The board can obtain UTC from NTP before the first TLS
 request; this does not establish a local timezone or make the RTC valid.
 
+## MQTT delivery
+
+The service, transport, command dispatcher, display queue and Home Assistant
+publisher compile separately. The client callback captures its own service
+state and only queues frames. The main loop processes commands and advances
+the display queue. See the [broker integration check](../example/homeassistant/README.md)
+for replay, availability and discovery behavior.
+
 ## Web Portals
 
 Read [local maintenance access](local-access.md) before testing protected

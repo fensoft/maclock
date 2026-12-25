@@ -1,5 +1,11 @@
-#ifdef MACLOCK_MQTT_COMBINED_SOURCE
+#include "mqtt_service_internal.h"
+#include "brightness.h"
+#include "sound_selector.h"
+#include <ArduinoJson.h>
+#include <WiFi.h>
 
+namespace mqtt_detail
+{
 void publish_status(MqttService::State &state)
 {
     if (!state.connected)
@@ -329,5 +335,4 @@ void publish_discovery(MqttService::State &state)
         state.snapshot.device_id);
     state.client.publish(discovery_topic, payload, true, 1);
 }
-
-#endif
+} // namespace mqtt_detail

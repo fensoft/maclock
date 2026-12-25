@@ -16,6 +16,15 @@ class UiSources(unittest.TestCase):
             self.assertEqual(cmake.count("src/ui/" + unit.name), 1)
             self.assertFalse(unit.read_text().startswith("#ifdef MACLOCK_COMBINED_SOURCE"))
 
+    def test_mqtt_units_do_not_depend_on_an_active_service(self):
+        cmake = (ROOT / "CMakeLists.txt").read_text().split("include(CTest)")[0]
+        for unit in (ROOT / "src").glob("mqtt_*.cpp"):
+            source = unit.read_text()
+            self.assertEqual(cmake.count("src/" + unit.name), 1)
+            self.assertNotIn("MACLOCK_MQTT_COMBINED_SOURCE", source, unit.name)
+            self.assertNotIn("active_mqtt_service", source, unit.name)
+            self.assertNotRegex(source, r'#include ".*\.cpp"')
+
     def test_application_owns_view_state_without_service_macros(self):
         private = ROOT / "src/ui"
         context = (ROOT / "include/ui/view_context.h").read_text()

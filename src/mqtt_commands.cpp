@@ -1,4 +1,22 @@
-#ifdef MACLOCK_MQTT_COMBINED_SOURCE
+#include "mqtt_service_internal.h"
+#include "audio_volume.h"
+#include "brightness.h"
+#include "checked_preferences.h"
+#include "sound_selector.h"
+
+namespace mqtt_detail
+{
+static int option_index(
+    const String &value,
+    const char *const *options, size_t count)
+{
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (value.equalsIgnoreCase(options[i]))
+            return static_cast<int>(i);
+    }
+    return -1;
+}
 
 void process_inbound(MqttService::State &state, uint32_t now_ms,
                      const String &topic, const String &payload)
@@ -203,7 +221,4 @@ void process_inbound(MqttService::State &state, uint32_t now_ms,
     if (parse_message(state, payload, kind, message))
         queue_message(state, message);
 }
-
-
-
-#endif
+} // namespace mqtt_detail

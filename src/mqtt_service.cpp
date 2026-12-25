@@ -1,15 +1,9 @@
 #include "checked_preferences.h"
-#include "runtime_metrics.h"
 #include "mqtt_service.h"
 #include "mqtt_service_internal.h"
-
-#include <ArduinoJson.h>
-
 #include "audio_volume.h"
 #include "brightness.h"
 #include "maclock_version.h"
-#include "sound_selector.h"
-#include <WiFi.h>
 
 #ifndef MACLOCK_LOCAL
 #include <Esp.h>
@@ -19,27 +13,6 @@ using namespace mqtt_detail;
 
 namespace
 {
-#define MACLOCK_MQTT_COMBINED_SOURCE
-MqttService *active_mqtt_service = nullptr;
-static constexpr const char *kScreensaverNames[] = {
-    "Off", "After Dark", "Starfield", "Bouncing Mac",
-    "Matrix Rain", "Pipes", "Flying Clocks", "Random",
-    "Flying Toasters", "Marquee Message", "Digital Rain Clock",
-    "Mystify", "Aquarium", "Game of Life", "Maze", "Error Parade",
-    "Rainy Window", "Fireworks", "Photo Slideshow"};
-
-int option_index(
-    const String &value,
-    const char *const *options, size_t count)
-{
-    for (size_t i = 0; i < count; ++i)
-    {
-        if (value.equalsIgnoreCase(options[i]))
-            return static_cast<int>(i);
-    }
-    return -1;
-}
-
 bool valid_host(const char *host)
 {
     if (!host || !host[0] || strlen(host) > kMqttHostMaxLength)
@@ -53,27 +26,13 @@ bool valid_host(const char *host)
     return true;
 }
 
-void build_topic(
-    char *destination, size_t size,
-    const MqttService::State &state,
-    const char *suffix);
-#include "mqtt_home_assistant.cpp"
-#include "mqtt_commands.cpp"
-#include "mqtt_transport.cpp"
 } // namespace
-
-
-MqttService::State &MqttService::state()
-{
-    return *state_;
-}
 
 void MqttService::begin(
     Preferences &preferences, MqttEventSink &events)
 {
     if (!state_)
         state_ = new State();
-    active_mqtt_service = this;
     state_->preferences = &preferences;
     state_->events = &events;
     state_->settings.enabled = preferences.getBool("mqtt_on", false);
@@ -117,11 +76,10 @@ void MqttService::begin(
         sizeof(state_->snapshot.device_id),
         "maclock_%012llx",
         static_cast<unsigned long long>(chip_id & 0xFFFFFFFFFFFFULL));
-    state_->client.onMessage(mqtt_message_received);
 #else
     copy_text(state_->snapshot.device_id, "maclock_simulator");
-    state_->client.onMessage(mqtt_message_received);
 #endif
+    state_->client.onMessage(inbound_callback(*state_));
     snprintf(
         state_->snapshot.topic_base,
         sizeof(state_->snapshot.topic_base),
@@ -212,7 +170,6 @@ void MqttService::tick(
 {
     if (!state_)
         return;
-    active_mqtt_service = this;
     const bool timer_active =
         state_->events && state_->events->mqttTimerActive();
     if (state_->snapshot.wifi_rssi != wifi.rssi ||

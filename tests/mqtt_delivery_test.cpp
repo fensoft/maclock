@@ -30,6 +30,16 @@ int main()
     Display display;
     MqttService::State state;
     state.events = &display;
+    MqttService::State other;
+    auto first = inbound_callback(state);
+    auto second = inbound_callback(other);
+    String topic = "fixture", payload = "first";
+    first(topic, payload);
+    payload = "second";
+    second(topic, payload);
+    MqttInbox::Frame frame;
+    assert(state.inbox.pop(frame) && frame.payload == "first" && !state.inbox.pop(frame));
+    assert(other.inbox.pop(frame) && frame.payload == "second" && !other.inbox.pop(frame));
     auto beacon = [&](const char *id, int seconds) {
         const auto json = std::string(R"({"message":"test","id":")") + id +
                           R"(","timeout":)" + std::to_string(seconds) + "}";

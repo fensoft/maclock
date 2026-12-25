@@ -1,5 +1,8 @@
-#ifdef MACLOCK_MQTT_COMBINED_SOURCE
+#include "mqtt_service_internal.h"
+#include "runtime_metrics.h"
 
+namespace mqtt_detail
+{
 void build_topic(
     char *destination, size_t size,
     const MqttService::State &state,
@@ -9,19 +12,6 @@ void build_topic(
         destination, size, "%s/%s",
         state.snapshot.topic_base, suffix);
 }
-
-void mqtt_message_received(String &topic, String &payload)
-{
-    if (!active_mqtt_service)
-        return;
-    MqttService::State &state = active_mqtt_service->state();
-    if (!state.inbox.push(topic, payload))
-    {
-        ++state.snapshot.dropped_inbound;
-        set_last(state, "", "rejected", "MQTT inbox full or frame too large");
-    }
-}
-
 
 void connected_client(MqttService::State &state)
 {
@@ -108,7 +98,4 @@ bool connect_client(MqttService::State &state)
     return true;
 #endif
 }
-
-
-
-#endif
+} // namespace mqtt_detail
