@@ -13,4 +13,8 @@ int main()
     assert(!face_render::changedImage("S:/old.png", "S:/missing.png", exists));
     assert(face_render::changedImage("S:/old.png", "S:/new.png", exists));
     assert(probes == 2);
+    char path[25];
+    assert(face_render::imagePath(path, "x", "y.png"));
+    assert(!strcmp(path, "S:/clockface/x/y.png"));
+    assert(!face_render::imagePath(path, "x", "too-long-name.png"));
 }

@@ -1019,17 +1019,14 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         if (!custom_face_expand(image_template, snapshot, {},
                                 asset, sizeof(asset)) || !asset[0] || strchr(asset, '/'))
                         { valid = false; break; }
-                        const String asset_path = String("/clockface/") + name + "/" + asset;
-                        if (!LittleFS.exists(asset_path.c_str())) { valid = false; break; }
+                        auto &path = custom_image_paths[object_index];
+                        if (!face_render::imagePath(path, name, asset) ||
+                            !LittleFS.exists(path + 2))
+                        { valid = false; break; }
                         object = lv_image_create(custom_face);
                         lv_obj_set_pos(object, x, y);
                         lv_obj_set_size(object, width, height);
-                        snprintf(
-                            custom_image_paths[object_index],
-                            sizeof(custom_image_paths[object_index]),
-                            "S:%s", asset_path.c_str());
-                        lv_image_set_src(
-                            object, custom_image_paths[object_index]);
+                        lv_image_set_src(object, path);
                         if (strchr(image_template, '{'))
                         {
                             if (custom_image_count >=
@@ -1229,10 +1226,9 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
         if (!custom_face_expand(image.template_text, snapshot, {},
                 asset, sizeof(asset)) || !asset[0] || strchr(asset, '/'))
             continue;
-        const String asset_path = String("/clockface/") +
-            custom_loaded_name + "/" + asset;
-        char path[128];
-        snprintf(path, sizeof(path), "S:%s", asset_path.c_str());
+        char path[sizeof(custom_image_paths[0])];
+        if (!face_render::imagePath(path, custom_loaded_name, asset))
+            continue;
         char *stored_path = custom_image_paths[image.path_index];
         if (face_render::changedImage(stored_path, path,
                 [](const char *name) { return LittleFS.exists(name); }))
