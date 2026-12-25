@@ -1,5 +1,6 @@
 """Run with python -m scripts.soak_simulator; never mount an interactive profile."""
 import argparse
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ import tempfile
 import time
 from urllib.request import build_opener, ProxyHandler
 
-from scripts.profile_runtime import NoRedirect, profile, runtime_url, sample
+from scripts.profile_runtime import NoRedirect, TargetExited, profile, runtime_url, sample
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -53,15 +54,23 @@ def soak(executable, output, seconds, interval):
                    "--http-port", str(port), "--run-for-ms", str((seconds + 90) * 1000)]
         process = subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL)
         try:
-            def read():
+            def check_alive():
                 if process.poll() is not None:
-                    raise RuntimeError(f"Simulator exited unexpectedly: {process.returncode}")
-                data = sample(url, opener)
-                if data["target"] != "desktop":
-                    raise RuntimeError("Unexpected diagnostics source")
-                if os.name == "posix":
-                    rss = subprocess.check_output(["ps", "-o", "rss=", "-p", str(process.pid)])
-                    data["hostRssBytes"] = int(rss) * 1024
+                    raise TargetExited(process.returncode)
+
+            def read():
+                check_alive()
+                try:
+                    data = sample(url, opener)
+                    if data["target"] != "desktop":
+                        raise RuntimeError("Unexpected diagnostics source")
+                    if os.name == "posix":
+                        rss = subprocess.check_output(["ps", "-o", "rss=", "-p", str(process.pid)])
+                        data["hostRssBytes"] = int(rss) * 1024
+                except (OSError, HTTPException, subprocess.CalledProcessError) as error:
+                    check_alive()
+                    raise OSError("Diagnostics sample failed") from error
+                check_alive()
                 return data
 
             deadline = time.monotonic() + 30

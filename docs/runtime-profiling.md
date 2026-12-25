@@ -101,7 +101,10 @@ It does not use or stop the interactive simulator. Use a new output directory
 each time. Keep the computer awake. A short rehearsal uses
 `--seconds 20 --interval 2`. On macOS/Linux each successful row also reports
 `hostRssBytes`, resident process memory, **not** ESP32 RAM or free heap.
-The runner stops its child after the last sample. Missed intervals, restarts,
+The summary records peak sampled RSS. If the simulator exits during
+sampling, the partial summary includes its exit code and the failing sample
+instead of waiting for the rest of the day. The runner stops its child after
+the last sample. Missed intervals, restarts,
 failures or interruption produce a nonzero exit. A samples file alone is
 not evidence that the full run completed.
 

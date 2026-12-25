@@ -9,6 +9,13 @@ from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler
 
 
+class TargetExited(RuntimeError):
+    """The supervised simulator cannot recover on a later sample."""
+    def __init__(self, code):
+        super().__init__(f"Simulator exited unexpectedly: {code}")
+        self.code = code
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
@@ -72,8 +79,15 @@ def profile(directory, seconds, interval, read, *, clock=time.monotonic, sleep=t
                     for key, value in blocks.items():
                         low = report["lowestLargestBytes"]
                         low[key] = min(low.get(key, value), value)
+                    if "hostRssBytes" in data:
+                        report["peakHostRssBytes"] = max(report.get("peakHostRssBytes", 0),
+                                                         int(data["hostRssBytes"]))
                     report["successes"] += 1
                     row["metrics"] = data
+                except TargetExited as error:
+                    report["failures"] += 1
+                    report["exitCode"] = error.code
+                    row.update(error="TargetExited", exitCode=error.code)
                 except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
                     report["failures"] += 1
                     row["error"] = type(error).__name__
@@ -81,7 +95,7 @@ def profile(directory, seconds, interval, read, *, clock=time.monotonic, sleep=t
                 rows.write(json.dumps(row, separators=(",", ":")) + "\n")
                 rows.flush()
                 report["attempts"] += 1
-                if due >= seconds:
+                if "exitCode" in report or due >= seconds:
                     break
                 due += interval
                 while due < seconds and due < clock() - start:

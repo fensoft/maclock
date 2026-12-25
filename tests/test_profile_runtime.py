@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from scripts.profile_runtime import profile, runtime_url
+from scripts.profile_runtime import TargetExited, profile, runtime_url
 
 
 class RuntimeProfileTests(unittest.TestCase):
@@ -28,6 +28,24 @@ class RuntimeProfileTests(unittest.TestCase):
         self.assertEqual(summary["successes"], 1441)
         self.assertEqual(summary["worstMaxUs"]["tick"], 33)
         self.assertEqual(summary["durationSeconds"], 86400)
+
+    def test_early_exit_keeps_partial_summary(self):
+        samples = iter([1000, 2048, None])
+
+        def read():
+            rss = next(samples)
+            if rss is None:
+                raise TargetExited(17)
+            return {"target": "desktop", "unit": "us", "uptimeMs": rss,
+                    "latency": {}, "hostRssBytes": rss}
+
+        summary = self.run_profile(86400, read)
+        self.assertEqual(summary["successes"], 2)
+        self.assertEqual(summary["failures"], 1)
+        self.assertEqual(summary["attempts"], 3)
+        self.assertEqual(summary["durationSeconds"], 120)
+        self.assertEqual(summary["exitCode"], 17)
+        self.assertEqual(summary["peakHostRssBytes"], 2048)
 
     def test_outage_and_restart(self):
         samples = iter([123000, None, 200, 60400])
