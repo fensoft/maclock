@@ -1,3 +1,26 @@
+// Match the firmware's replace_black_with_red without tinting white fills,
+// colored artwork, or the background visible through transparent pixels.
+const missingIcons = new WeakMap();
+export function missingModuleImage(image) {
+  if (missingIcons.has(image)) return missingIcons.get(image);
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = pixels;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] && data[i] <= 8 && data[i + 1] <= 8 && data[i + 2] <= 8) {
+      data[i] = 255;
+      data[i + 1] = data[i + 2] = 0;
+    }
+  }
+  context.putImageData(pixels, 0, 0);
+  missingIcons.set(image, canvas);
+  return canvas;
+}
+
 export function nextLayerId(objects, type) {
   const ids = new Set(objects.map(item => item.id));
   let n = objects.length + 1;

@@ -92,6 +92,45 @@ class PanelBrowser(unittest.TestCase):
                 page.close()
         self.assertFalse(issues, issues)
 
+    def test_missing_module_preserves_the_icon_artwork(self):
+        page = self.panel(0, 1000)
+        page.evaluate("localStorage.setItem('maclock.loading-editor.last-screen', 'macintosh')")
+        page.locator('[data-app="loadingEditor"]').press("Enter")
+        page.locator(".face-editor canvas").wait_for()
+        page.evaluate("""() => {
+          window.modulePixels = () => {
+            const context = document.querySelector(".face-editor canvas").getContext("2d");
+            return Array.from(new Uint32Array(context.getImageData(8, 184, 32, 32).data.buffer));
+          };
+        }""")
+        mask = page.evaluate("""async () => {
+          const response = await fetch('/api/loading/asset?name=plugin_0x18.png&screen=macintosh');
+          const icon = await createImageBitmap(await response.blob());
+          const ctx = new OffscreenCanvas(32, 32).getContext('2d');
+          ctx.drawImage(icon, 0, 0);
+          return Array.from(new Uint32Array(ctx.getImageData(0, 0, 32, 32).data.buffer));
+        }""")
+        # The background has black pixels too. Wait for the complete
+        # opaque icon, not just an arbitrary number of dark pixels.
+        page.wait_for_function("""mask => {
+          const pixels = modulePixels();
+          return mask.every((ink, i) => !ink || pixels[i] === ink);
+        }""", arg=mask)
+        original = page.evaluate("modulePixels()")
+        page.locator(".face-editor__menu > button").nth(3).click()
+        codec = page.locator(".face-editor__availability label").filter(has_text="0x18").locator("input")
+        codec.uncheck()
+        page.wait_for_function("modulePixels().includes(0xff0000ff)")
+        missing = page.evaluate("modulePixels()")
+        # RGBA on Chromium's little-endian hosts. Only opaque black changes
+        # on this stock icon; its white fill and transparent corners survive.
+        expected = [0xff0000ff if ink == 0xff000000 else pixel
+                    for pixel, ink in zip(original, mask)]
+        self.assertEqual(missing.count(0xff0000ff), expected.count(0xff0000ff))
+        self.assertEqual(sum(a != b for a, b in zip(missing, expected)), 0)
+        codec.check()
+        self.assertEqual(sum(a != b for a, b in zip(page.evaluate("modulePixels()"), original)), 0)
+
     def test_keyboard_restore_and_retry(self):
         page = self.panel(1, 360)
         icon = '[data-app="backup"]'

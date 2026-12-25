@@ -1,5 +1,5 @@
 <script setup>
-import { createImageCache, encodeChanges, nextLayerId, planProjectCopy, serializeProject } from "./projectAssets";
+import { createImageCache, encodeChanges, missingModuleImage, nextLayerId, planProjectCopy, serializeProject } from "./projectAssets";
 import { projectOptions } from "./projectOptions";
 import { publishRevision } from "./projectRevision";
 import { projectError } from "./projectContract";
@@ -273,17 +273,7 @@ function render() {
           const cacheId = `${item.id}:${i2c}`;
           const image = ensureImage(module, { ...values, i2c }, cacheId);
           if (!image) return;
-          if (available) ctx.drawImage(image, module.x, module.y, w, h);
-          else {
-            const tinted = document.createElement("canvas");
-            tinted.width = image.naturalWidth; tinted.height = image.naturalHeight;
-            const tint = tinted.getContext("2d");
-            tint.drawImage(image, 0, 0);
-            tint.globalCompositeOperation = "source-in";
-            tint.fillStyle = "#ff0000";
-            tint.fillRect(0, 0, tinted.width, tinted.height);
-            ctx.drawImage(tinted, module.x, module.y, w, h);
-          }
+          ctx.drawImage(available ? image : missingModuleImage(image), module.x, module.y, w, h);
         });
       } else {
         const image = ensureImage(item);
