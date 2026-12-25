@@ -289,7 +289,11 @@ target_include_directories(maclock-local PRIVATE
     src/minivmac/src
     "${miniaudio_SOURCE_DIR}")
 
+# Form escaping can triple the 32 KiB project JSON, plus its name and flags.
+# The shared project validator still applies the decoded size limit.
+math(EXPR MACLOCK_FORM_LIMIT "3 * 32768 + 256")
 target_compile_definitions(maclock-local PRIVATE
+    CPPHTTPLIB_FORM_URL_ENCODED_PAYLOAD_MAX_LENGTH=${MACLOCK_FORM_LIMIT}
     MACLOCK_LOCAL=1
     MACLOCK_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
     LV_CONF_INCLUDE_SIMPLE

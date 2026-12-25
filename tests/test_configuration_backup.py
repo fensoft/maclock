@@ -138,6 +138,49 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(json.loads(manifest.read_text()), original)
         self.assertFalse((self.live / "loading/new-boot").exists())
 
+    def test_builtin_projects_pass_simulator_save_validation(self):
+        # Only the temporary overlay is writable; no user projects or media.
+        self.stop()
+        root = Path(__file__).resolve().parents[1] / "data"
+        projects = []
+        for kind in ("clockface", "loading"):
+            for path in sorted((root / kind).glob(f"*/{kind}.json")):
+                project = path.parent.name
+                if project.startswith("."):
+                    continue
+                target = self.data / kind / project
+                target.mkdir(parents=True, exist_ok=True)
+                for image in path.parent.glob("*.png"):
+                    if not image.name.startswith("."):
+                        shutil.copyfile(image, target / image.name)
+                shutil.copyfile(path, target / path.name)
+                projects.append((kind, project, path.read_bytes()))
+        self.assertGreaterEqual(len(projects), 15)
+        self.start()
+        for kind, name, data in projects:
+            with self.subTest(kind=kind, name=name):
+                url = self.base.split("configuration/")[0] + kind + "/project"
+                with urlopen(url, urlencode(dict(name=name, json=data)).encode(), timeout=4) as response:
+                    self.assertTrue(json.load(response)["ok"])
+                with urlopen(url + "?" + urlencode(dict(name=name)), timeout=4) as response:
+                    self.assertEqual(json.load(response), json.loads(data))
+
+    def test_urlencoded_project_payload_boundary(self):
+        for kind, name in (("loading", "custom"), ("clockface", "mine")):
+            path = f"{kind}/{name}/{kind}.json"
+            endpoint = self.base.split("configuration/")[0] + kind + "/project"
+            # Every tab expands to three bytes in application/x-www-form-urlencoded.
+            valid = self.archive[path].ljust(32768, b"\t")
+            body = urlencode(dict(name=name, json=valid, create=0)).encode()
+            self.assertGreater(len(body), 97000)
+            with urlopen(endpoint, body, timeout=5) as response:
+                self.assertTrue(json.load(response)["ok"])
+            with self.assertRaises(HTTPError) as response:
+                urlopen(endpoint, urlencode(dict(name=name, json=valid + b" ")).encode(), timeout=5).close()
+            with response.exception as denied:
+                self.assertEqual(denied.code, 400)  # firmware validator, not a transport rejection
+            self.assertEqual(self.export()[path], valid)
+
     def test_project_translation_limits_before_publication(self):
         for kind, name, maximum in (("clockface", "mine", 191), ("loading", "custom", 159)):
             with self.subTest(kind=kind):

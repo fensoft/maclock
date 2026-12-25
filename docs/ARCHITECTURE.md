@@ -234,7 +234,10 @@ Loading-project routes are `/api/loading/list`, `/api/loading/project`,
 `/api/loading/rename`, `/api/loading/delete`, and `/api/loading/preview`.
 Appearance persists the selected project after checking that its
 `/loading/<id>/loading.json` exists. The editor owns project and PNG asset
-creation; loading assets accept PNG files only.
+creation; loading assets accept PNG files only. The simulator allows up to
+98,560 bytes for URL-encoded forms: a 32 KiB project can triple in size after
+escaping, plus the name and flags. Both targets still validate the decoded
+project against the 32 KiB limit before publication.
 
 Project images, photos, MP3s and Mini vMac files use request-owned temporary
 paths. Multipart END seals a file but does not publish it. A final request
