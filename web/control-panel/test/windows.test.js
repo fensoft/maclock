@@ -46,3 +46,25 @@ test("dialog focuses Cancel, wraps in both directions and returns focus", async 
   assert.equal(ownerDocument.activeElement, trigger);
   assert.equal(tab(false), true);
 });
+
+test("every extracted pane owns its content and resolves its template bindings", () => {
+  for (const pane of ["Appearance", "Location", "Screensaver", "Timer", "Alarms",
+    "NightMode", "HourlyChime", "Mqtt", "MiniVmacFiles", "SoftwareUpdate", "SoundManager"]) {
+    const filename = pane + "App.vue";
+    const source = readFileSync(new URL("../src/apps/" + filename, import.meta.url), "utf8");
+    const { descriptor } = parse(source, { filename });
+    assert.doesNotMatch(descriptor.template.content, /<slot/, pane);
+    const compiled = compileScript(descriptor, { id: pane, inlineTemplate: true });
+    assert.deepEqual(compiled.content.match(/_ctx\.\w+/g) || [], [], pane);
+  }
+});
+
+test("timer shows the live countdown and disables actions while busy", async () => {
+  const { default: Timer } = await import("../src/apps/TimerApp.vue");
+  const html = await renderToString(h(Timer, {
+    panelState: { timer: { active: true, minutes: 1 } }, timerText: "00:55",
+    busy: "timer", t: key => key, volumeOptions: [], sounds: [],
+  }));
+  assert.match(html, /00:55/);
+  assert.match(html, /<button[^>]* disabled/);
+});

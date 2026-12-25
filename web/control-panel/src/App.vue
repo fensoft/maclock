@@ -105,8 +105,6 @@ const selectedApp = ref(null);
 const activeApp = ref(null);
 const launcherRef = ref(null);
 const activeWindowRef = ref(null);
-const soundFileInput = ref(null);
-const firmwareFileInput = ref(null);
 const soundDragActive = ref(false);
 const soundImportUrl = ref("");
 const myInstantsQuery = ref("");
@@ -114,7 +112,6 @@ const myInstantsResults = ref([]);
 const myInstantsSearched = ref(false);
 const deleteSoundTarget = ref(null);
 const screensaverPhotos = ref([]);
-const screensaverPhotoInput = ref(null);
 const faceOptions = ref([]);
 const loadingScreenOptions = ref([]);
 const colonBlinkEnabled = computed({
@@ -149,19 +146,6 @@ const t = (key, replacements) =>
 const activeAppEntry = computed(
   () => launcherApps.find((app) => app.id === activeApp.value) || null,
 );
-const activePane = computed(() => ({
-  appearance: AppearanceApp,
-  location: LocationApp,
-  mqtt: MqttApp,
-  screensaver: ScreensaverApp,
-  timer: TimerApp,
-  alarms: AlarmsApp,
-  night: NightModeApp,
-  chime: HourlyChimeApp,
-  sounds: SoundManagerApp,
-  update: SoftwareUpdateApp,
-  minivmac: MiniVmacFilesApp,
-}[activeApp.value]));
 const activeAppTitle = computed(() =>
   activeAppEntry.value ? t(activeAppEntry.value.titleKey) : "",
 );
@@ -425,13 +409,12 @@ async function addScreensaverPhoto(file) {
     showNotice(t("photoOperationError"), "error");
   } finally {
     busy.value = "";
-    if (screensaverPhotoInput.value)
-      screensaverPhotoInput.value.value = "";
   }
 }
 
 function chooseScreensaverPhoto(event) {
   addScreensaverPhoto(event.target.files?.[0]);
+  event.target.value = "";
 }
 
 async function removeScreensaverPhoto(photo) {
@@ -622,12 +605,12 @@ async function addSoundFile(file) {
   } finally {
     busy.value = "";
     soundDragActive.value = false;
-    if (soundFileInput.value) soundFileInput.value.value = "";
   }
 }
 
 function chooseSoundFile(event) {
   addSoundFile(event.target.files?.[0]);
+  event.target.value = "";
 }
 
 function dropSoundFile(event) {
@@ -772,9 +755,7 @@ async function chooseFirmware(event) {
     showNotice(t("firmwareUploadError"), "error");
   } finally {
     busy.value = "";
-    if (firmwareFileInput.value) {
-      firmwareFileInput.value.value = "";
-    }
+    event.target.value = "";
   }
 }
 
@@ -888,7 +869,7 @@ onBeforeUnmount(() => {
 
         <ControlPanelLauncher v-if="!activeApp" ref="launcherRef" :apps="launcherApps" :selected-app="selectedApp" :t="t" @select="selectApp" @open="openApp" />
 
-        <component :is="activePane || 'div'" v-if="activeApp" class="active-window-slot">
+        <div v-if="activeApp" class="active-window-slot">
           <ActiveAppWindow
             v-if="activeApp === 'faceEditor'"
             ref="activeWindowRef"
@@ -911,1315 +892,139 @@ onBeforeUnmount(() => {
           >
             <FaceEditor mode="loading" @project-changed="loadState({ quiet: true })" />
           </ActiveAppWindow>
-          <MacWindow
-            v-if="activeApp === 'appearance'"
-            id="appearance"
+          <ActiveAppWindow
+            v-if="!['faceEditor', 'loadingEditor'].includes(activeApp)"
+            :key="activeApp"
             ref="activeWindowRef"
+            :app-id="activeApp"
             :title="activeAppTitle"
-            closable
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <form class="panel-form" @submit.prevent>
-              <label class="field">
-                <span>{{ t("language") }}</span>
-                <select v-model.number="panelState.appearance.language">
-                  <option
-                    v-for="(name, index) in languageOptions"
-                    :key="name"
-                    :value="index"
-                  >
-                    {{ name }}
-                  </option>
-                </select>
-              </label>
-
-              <fieldset class="radio-box icon-sets">
-                <legend>{{ t("browserIcons") }}</legend>
-                <label class="classic-radio" data-icon-set="classic">
-                  <input v-model="iconSet" type="radio" name="iconSet" value="classic" />
-                  <span class="pixel-icon" data-icon="appearance" aria-hidden="true"></span>
-                  {{ t("classicIcons") }}
-                </label>
-                <label class="classic-radio" data-icon-set="mini">
-                  <input v-model="iconSet" type="radio" name="iconSet" value="mini" />
-                  <span class="pixel-icon" data-icon="appearance" aria-hidden="true"></span>
-                  {{ t("miniIcons") }}
-                </label>
-              </fieldset>
-
-              <label class="field">
-                <span>{{ t("clockFace") }}</span>
-                <select v-model="panelState.appearance.customClockFace">
-                  <option
-                    v-for="face in faceOptions"
-                    :key="face.id"
-                    :value="face.id"
-                  >
-                    {{ face.name }}
-                  </option>
-                </select>
-              </label>
-
-              <label class="field">
-                <span>{{ t("loadingScreen") }}</span>
-                <select v-model="panelState.appearance.loadingScreen">
-                  <option value="">{{ t("firstAvailable") }}</option>
-                  <option
-                    v-for="screen in loadingScreenOptions"
-                    :key="screen.id"
-                    :value="screen.id"
-                  >
-                    {{ screen.name }}
-                  </option>
-                </select>
-              </label>
-
-              <label class="field"><span>{{ t("animationSpeed") }}</span><select v-model.number="panelState.appearance.animationSpeed"><option value="0">{{ t("slow") }}</option><option value="1">{{ t("normal") }}</option><option value="2">{{ t("fast") }}</option></select></label>
-              <label class="check-line"><input v-model="colonBlinkEnabled" type="checkbox"><span>{{ t("colonBlink") }}</span></label>
-              <label class="check-line"><input v-model="panelState.appearance.continuousSeconds" type="checkbox"><span>{{ t("continuousSeconds") }}</span></label>
-              <label class="check-line"><input v-model="panelState.appearance.showSeconds" type="checkbox"><span>{{ t("showSeconds") }}</span></label>
-
-              <fieldset class="radio-box">
-                <legend>{{ t("hourFormat") }}</legend>
-                <label
-                  v-for="(name, index) in hourFormatOptions"
-                  :key="name"
-                  class="classic-radio"
-                >
-                  <input
-                    v-model.number="panelState.appearance.hourFormat"
-                    type="radio"
-                    :value="index"
-                  />
-                  <span>{{ name }}</span>
-                </label>
-              </fieldset>
-
-
-              <label class="field">
-                <span class="field-line">
-                  <span>{{ t("brightness") }}</span>
-                  <output>{{ panelState.appearance.brightness }} / 12</output>
-                </span>
-                <input
-                  v-model.number="panelState.appearance.brightness"
-                  type="range"
-                  min="0"
-                  max="12"
-                />
-              </label>
-
-            </form>
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'location'"
-            id="location"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <form class="panel-form" @submit.prevent>
-              <div class="two-column location-fields">
-                <label class="field">
-                  <span>{{ t("city") }}</span>
-                  <input
-                    v-model.trim="panelState.location.city"
-                    type="text"
-                    maxlength="48"
-                    autocomplete="address-level2"
-                    required
-                  />
-                </label>
-
-                <label class="field">
-                  <span>{{ t("countryCode") }}</span>
-                  <input
-                    v-model.trim="panelState.location.country"
-                    type="text"
-                    maxlength="2"
-                    pattern="[A-Za-z]{2}"
-                    autocomplete="country"
-                    placeholder="FR"
-                  />
-                </label>
-              </div>
-
-              <p class="help-text">{{ t("countryHelp") }}</p>
-
-              <dl class="location-summary">
-                <div>
-                  <dt>{{ t("resolvedLocation") }}</dt>
-                  <dd>
-                    {{
-                      panelState.location.resolved ||
-                      panelState.location.city
-                    }}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{{ t("timezone") }}</dt>
-                  <dd>
-                    {{ panelState.location.timezone || t("updating") }}
-                  </dd>
-                </div>
-              </dl>
-
-            </form>
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'screensaver'"
-            id="screensaver"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <form
-              class="panel-form"
-              @submit.prevent
-            >
-              <div
-                class="saver-status"
-                :class="{ active: panelState.screensaver.active }"
-                role="status"
-              >
-                <span aria-hidden="true"></span>
-                {{
-                  panelState.screensaver.active
-                    ? t("screensaverRunning")
-                    : t("screensaverReady")
-                }}
-              </div>
-
-              <fieldset class="radio-box screensaver-modes">
-                <legend>{{ t("screensaverMode") }}</legend>
-                <div
-                  v-for="(name, index) in screensaverOptions"
-                  :key="name"
-                  class="screensaver-mode-row"
-                >
-                  <label class="classic-radio">
-                    <input
-                      v-model.number="panelState.screensaver.mode"
-                      type="radio"
-                      :value="index"
-                    />
-                    <span>{{ name }}</span>
-                  </label>
-                  <MacButton
-                    class="screensaver-play"
-                    :disabled="!!busy || index === 0"
-                    :aria-label="`${t('launchNow')}: ${name}`"
-                    :title="`${t('launchNow')}: ${name}`"
-                    @click="screensaverAction('launch', index)"
-                  >
-                    ▶
-                  </MacButton>
-                </div>
-              </fieldset>
-
-              <label class="field">
-                <span>{{ t("startAfter") }}</span>
-                <select v-model.number="panelState.screensaver.delay">
-                  <option
-                    v-for="(name, index) in screensaverDelayOptions"
-                    :key="name"
-                    :value="index"
-                  >
-                    {{ name }}
-                  </option>
-                </select>
-              </label>
-
-              <p class="help-text">{{ t("screensaverHelp") }}</p>
-
-              <fieldset class="photo-manager">
-                <legend>{{ t("slideshowPhotos") }}</legend>
-                <div class="photo-upload-row">
-                  <input
-                    ref="screensaverPhotoInput"
-                    class="visually-hidden"
-                    type="file"
-                    accept="image/jpeg,.jpg,.jpeg"
-                    @change="chooseScreensaverPhoto"
-                  />
-                  <MacButton
-                    :disabled="!!busy"
-                    @click="screensaverPhotoInput?.click()"
-                  >
-                    {{ t("addPhoto") }}
-                  </MacButton>
-                  <span class="help-text">{{ t("photoResizeHelp") }}</span>
-                </div>
-                <p v-if="!screensaverPhotos.length" class="empty-state">
-                  {{ t("noSlideshowPhotos") }}
-                </p>
-                <div v-else class="photo-grid">
-                  <article
-                    v-for="photo in screensaverPhotos"
-                    :key="photo.name"
-                    class="photo-card"
-                  >
-                    <a
-                      :href="screensaverPhotoUrl(photo.name)"
-                      target="_blank"
-                      rel="noopener"
-                    >
-                      <img
-                        :src="screensaverPhotoUrl(photo.name)"
-                        :alt="photo.name"
-                        width="152"
-                        height="112"
-                      />
-                    </a>
-                    <div class="photo-card-footer">
-                      <span :title="photo.name">{{ photo.name }}</span>
-                      <MacButton
-                        danger
-                        :disabled="!!busy"
-                        @click="removeScreensaverPhoto(photo)"
-                      >
-                        {{ t("remove") }}
-                      </MacButton>
-                    </div>
-                  </article>
-                </div>
-              </fieldset>
-
-            </form>
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'timer'"
-            id="timer"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <form class="panel-form" @submit.prevent="timerAction('start')">
-              <div
-                class="timer-display"
-                :class="{ active: panelState.timer.active }"
-                aria-live="polite"
-              >
-                {{ panelState.timer.active ? timerText : t("ready") }}
-              </div>
-
-              <div class="timer-fields">
-                <label class="field">
-                  <span>{{ t("minutes") }}</span>
-                  <input
-                    v-model.number="panelState.timer.minutes"
-                    type="number"
-                    min="1"
-                    max="1440"
-                  />
-                </label>
-                <label class="field">
-                  <span>{{ t("volume") }}</span>
-                  <select v-model.number="panelState.timer.volume">
-                    <option
-                      v-for="(name, index) in volumeOptions"
-                      :key="name"
-                      :value="index"
-                    >
-                      {{ name }}
-                    </option>
-                  </select>
-                </label>
-              </div>
-
-              <label class="field">
-                <span>{{ t("sound") }}</span>
-                <div class="sound-line">
-                  <select v-model="panelState.timer.sound">
-                    <option
-                      v-for="sound in sounds"
-                      :key="sound.path"
-                      :value="sound.path"
-                    >
-                      {{ sound.name }}
-                    </option>
-                  </select>
-                  <MacButton
-                    secondary
-                    :aria-label="t('previewTimer')"
-                    :disabled="!!busy"
-                    @click="
-                      previewSound(
-                        panelState.timer.sound,
-                        panelState.timer.volume,
-                        true,
-                      )
-                    "
-                  >
-                    ▶
-                  </MacButton>
-                </div>
-              </label>
-
-              <div class="button-row button-row--split">
-                <MacButton
-                  v-if="panelState.timer.active"
-                  danger
-                  :disabled="!!busy"
-                  @click="timerAction('cancel')"
-                >
-                  {{ t("cancel") }}
-                </MacButton>
-                <MacButton
-                  default-action
-                  type="submit"
-                  :disabled="!!busy"
-                >
-                  {{ t("start") }}
-                </MacButton>
-              </div>
-            </form>
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'alarms'"
-            id="alarms"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            wide
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <div class="upcoming-alarm-preview" role="status">
-              <span class="pixel-icon" data-icon="alarm" aria-hidden="true"></span>
-              <strong>{{ upcomingAlarmText }}</strong>
-            </div>
-
-            <div class="alarm-grid">
-              <form
-                v-for="(alarm, alarmIndex) in panelState.alarms"
-                :key="alarmIndex"
-                class="alarm-card"
-                @submit.prevent
-              >
-                <div class="alarm-heading">
-                  <strong>{{ t("alarm") }} {{ alarmIndex + 1 }}</strong>
-                  <label class="switch-label">
-                    <input v-model="alarm.enabled" type="checkbox" />
-                    <span>{{ alarm.enabled ? t("on") : t("off") }}</span>
-                  </label>
-                </div>
-
-                <label class="field">
-                  <span>{{ t("alarmLabel") }}</span>
-                  <input
-                    v-model.trim="alarm.label"
-                    type="text"
-                    maxlength="24"
-                    :placeholder="`${t('alarm')} ${alarmIndex + 1}`"
-                  />
-                </label>
-
-                <div class="time-entry">
-                  <label>
-                    <span>{{ t("hour") }}</span>
-                    <input
-                      v-model.number="alarm.hour"
-                      type="number"
-                      min="0"
-                      max="23"
-                    />
-                  </label>
-                  <b aria-hidden="true">:</b>
-                  <label>
-                    <span>{{ t("minute") }}</span>
-                    <input
-                      v-model.number="alarm.minute"
-                      type="number"
-                      min="0"
-                      max="59"
-                    />
-                  </label>
-                </div>
-
-                <label class="check-line alarm-option">
-                  <input v-model="alarm.oneTime" type="checkbox" />
-                  <span>{{ t("oneTimeAlarm") }}</span>
-                </label>
-
-                <fieldset
-                  class="weekdays"
-                  :disabled="alarm.oneTime"
-                >
-                  <legend>{{ t("repeat") }}</legend>
-                  <button
-                    v-for="(day, dayIndex) in weekdays"
-                    :key="dayIndex"
-                    type="button"
-                    :class="{
-                      selected: alarmWeekdayEnabled(alarm, dayIndex),
-                    }"
-                    :aria-pressed="alarmWeekdayEnabled(alarm, dayIndex)"
-                    @click="toggleAlarmWeekday(alarm, dayIndex)"
-                  >
-                    {{ day }}
-                  </button>
-                </fieldset>
-
-                <label class="field">
-                  <span>{{ t("sound") }}</span>
-                  <div class="sound-line">
-                    <select v-model="alarm.sound">
-                      <option
-                        v-for="sound in sounds"
-                        :key="sound.path"
-                        :value="sound.path"
-                      >
-                        {{ sound.name }}
-                      </option>
-                    </select>
-                    <MacButton
-                      secondary
-                      :aria-label="t('previewAlarm')"
-                      :disabled="!!busy"
-                      @click="
-                        previewSound(alarm.sound, alarm.volume, true)
-                      "
-                    >
-                      ▶
-                    </MacButton>
-                  </div>
-                </label>
-
-                <label class="field">
-                  <span>{{ t("volume") }}</span>
-                  <select v-model.number="alarm.volume">
-                    <option
-                      v-for="(name, index) in volumeOptions"
-                      :key="name"
-                      :value="index"
-                    >
-                      {{ name }}
-                    </option>
-                  </select>
-                </label>
-
-                <div class="alarm-options">
-                  <label class="check-line">
-                    <input
-                      v-model="alarm.gradualVolume"
-                      type="checkbox"
-                    />
-                    <span>{{ t("gradualVolume") }}</span>
-                  </label>
-                  <label class="check-line">
-                    <input v-model="alarm.sunrise" type="checkbox" />
-                    <span>{{ t("sunriseScreen") }}</span>
-                  </label>
-                </div>
-
-              </form>
-            </div>
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'night'"
-            id="night"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <form class="panel-form" @submit.prevent>
-              <label class="check-line">
-                <input v-model="panelState.night.enabled" type="checkbox" />
-                <span>{{ t("automaticDim") }}</span>
-              </label>
-
-              <div class="two-column">
-                <label class="field">
-                  <span>{{ t("dimFrom") }}</span>
-                  <select v-model.number="panelState.night.start">
-                    <option v-for="hour in 24" :key="hour" :value="hour - 1">
-                      {{ String(hour - 1).padStart(2, "0") }}:00
-                    </option>
-                  </select>
-                </label>
-                <label class="field">
-                  <span>{{ t("normalAt") }}</span>
-                  <select v-model.number="panelState.night.end">
-                    <option v-for="hour in 24" :key="hour" :value="hour - 1">
-                      {{ String(hour - 1).padStart(2, "0") }}:00
-                    </option>
-                  </select>
-                </label>
-              </div>
-
-              <hr />
-
-              <label class="check-line">
-                <input v-model="panelState.night.screenOff" type="checkbox" />
-                <span>{{ t("screenOff") }}</span>
-              </label>
-
-              <label class="field">
-                <span>{{ t("screenOffTime") }}</span>
-                <select
-                  v-model.number="panelState.night.offHour"
-                  :disabled="!panelState.night.screenOff"
-                >
-                  <option v-for="hour in 24" :key="hour" :value="hour - 1">
-                    {{ String(hour - 1).padStart(2, "0") }}:00
-                  </option>
-                </select>
-              </label>
-              <p class="help-text">{{ t("wakeHelp") }}</p>
-
-            </form>
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'chime'"
-            id="chime"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <form class="panel-form" @submit.prevent>
-              <label class="field">
-                <span>{{ t("schedule") }}</span>
-                <select v-model.number="panelState.chime.mode">
-                  <option
-                    v-for="(name, index) in chimeOptions"
-                    :key="name"
-                    :value="index"
-                  >
-                    {{ name }}
-                  </option>
-                </select>
-              </label>
-
-              <label class="field">
-                <span>{{ t("sound") }}</span>
-                <div class="sound-line">
-                  <select v-model="panelState.chime.sound">
-                    <option
-                      v-for="sound in sounds"
-                      :key="sound.path"
-                      :value="sound.path"
-                    >
-                      {{ sound.name }}
-                    </option>
-                  </select>
-                  <MacButton
-                    secondary
-                    :aria-label="t('previewChime')"
-                    :disabled="!!busy"
-                    @click="
-                      previewSound(
-                        panelState.chime.sound,
-                        panelState.chime.volume,
-                        true,
-                      )
-                    "
-                  >
-                    ▶
-                  </MacButton>
-                </div>
-              </label>
-
-              <label class="field">
-                <span>{{ t("volume") }}</span>
-                <select v-model.number="panelState.chime.volume">
-                  <option
-                    v-for="(name, index) in volumeOptions"
-                    :key="name"
-                    :value="index"
-                  >
-                    {{ name }}
-                  </option>
-                </select>
-              </label>
-
-              <label class="check-line">
-                <input v-model="panelState.chime.quiet" type="checkbox" />
-                <span>{{ t("quietHours") }}</span>
-              </label>
-
-              <div class="two-column">
-                <label class="field">
-                  <span>{{ t("quietFrom") }}</span>
-                  <select v-model.number="panelState.chime.quietStart">
-                    <option v-for="hour in 24" :key="hour" :value="hour - 1">
-                      {{ String(hour - 1).padStart(2, "0") }}:00
-                    </option>
-                  </select>
-                </label>
-                <label class="field">
-                  <span>{{ t("resumeAt") }}</span>
-                  <select v-model.number="panelState.chime.quietEnd">
-                    <option v-for="hour in 24" :key="hour" :value="hour - 1">
-                      {{ String(hour - 1).padStart(2, "0") }}:00
-                    </option>
-                  </select>
-                </label>
-              </div>
-
-            </form>
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'mqtt'"
-            id="mqtt"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <form class="panel-form" @submit.prevent="saveMqtt">
-              <label class="check-line">
-                <input
-                  v-model="panelState.mqtt.enabled"
-                  type="checkbox"
-                />
-                <span>{{ t("mqttEnabled") }}</span>
-              </label>
-
-              <label class="field">
-                <span>{{ t("mqttBroker") }}</span>
-                <input
-                  v-model.trim="panelState.mqtt.host"
-                  type="text"
-                  maxlength="64"
-                  placeholder="192.168.1.10"
-                  :required="panelState.mqtt.enabled"
-                />
-              </label>
-
-              <div class="two-column">
-                <label class="field">
-                  <span>{{ t("mqttPort") }}</span>
-                  <input
-                    v-model.number="panelState.mqtt.port"
-                    type="number"
-                    min="1"
-                    max="65535"
-                    required
-                  />
-                </label>
-                <label class="field">
-                  <span>{{ t("mqttUsername") }}</span>
-                  <input
-                    v-model.trim="panelState.mqtt.username"
-                    type="text"
-                    maxlength="64"
-                    autocomplete="username"
-                  />
-                </label>
-              </div>
-
-              <label class="field">
-                <span>{{ t("mqttPassword") }}</span>
-                <input
-                  v-model="panelState.mqtt.password"
-                  type="password"
-                  maxlength="64"
-                  autocomplete="new-password"
-                />
-                <small class="help-text">
-                  {{ t("mqttPasswordHelp") }}
-                </small>
-              </label>
-
-              <label class="check-line">
-                <input
-                  v-model="panelState.mqtt.clearPassword"
-                  type="checkbox"
-                />
-                <span>{{ t("mqttClearPassword") }}</span>
-              </label>
-
-              <dl class="location-summary">
-                <div>
-                  <dt>{{ t("mqttConnection") }}</dt>
-                  <dd>{{ panelState.mqtt.status }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t("mqttTopicBase") }}</dt>
-                  <dd>{{ panelState.mqtt.topicBase }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t("mqttDisplayState") }}</dt>
-                  <dd>{{ panelState.mqtt.displayState }}</dd>
-                </div>
-              </dl>
-
-              <div class="button-row">
-                <MacButton
-                  default-action
-                  type="submit"
-                  :disabled="!!busy"
-                >
-                  {{ t("saveMqtt") }}
-                </MacButton>
-              </div>
-            </form>
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'minivmac'"
-            id="minivmac"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            wide
+            :wide="['alarms', 'minivmac', 'update', 'sounds'].includes(activeApp)"
             :close-label="t('closeWindow', { title: activeAppTitle })"
             @close="closeActiveApp()"
           >
-            <section class="panel-form">
-              <h2>{{ t("miniVmacFiles") }}</h2>
-              <p class="help-text">{{ t("miniVmacFilesHelp") }}</p>
-              <table class="classic-table">
-                <thead>
-                  <tr>
-                    <th>{{ t("file") }}</th>
-                    <th>{{ t("status") }}</th>
-                    <th>{{ t("actions") }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="file in miniVmacFiles" :key="file.slot">
-                    <td><strong>{{ file.name }}</strong></td>
-                    <td>
-                      {{
-                        file.exists
-                          ? t("installedFileSize", {
-                              size: formatSoundSize(file.size),
-                            })
-                          : t("notInstalled")
-                      }}
-                    </td>
-                    <td>
-                      <div class="button-row">
-                        <label class="mac-button mac-button--secondary">
-                          {{ t("upload") }}
-                          <input
-                            class="visually-hidden"
-                            type="file"
-                            accept=".rom,.ROM,.dsk,.DSK,application/octet-stream"
-                            :disabled="!!busy"
-                            @change="chooseMiniVmacFile($event, file.slot)"
-                          />
-                        </label>
-                        <a
-                          v-if="file.exists"
-                          class="mac-button"
-                          :href="miniVmacDownloadUrl(file.slot)"
-                          :download="file.name"
-                        >
-                          {{ t("download") }}
-                        </a>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-              <p class="help-text">{{ t("miniVmacReplaceWarning") }}</p>
-            </section>
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'backup'"
-            id="backup"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <ConfigurationBackupApp :busy="busy" :unsaved="unsaved" :t="t"
+            <AppearanceApp
+              v-if="activeApp === 'appearance'"
+              :t="t"
+              :panelState="panelState"
+              :languageOptions="languageOptions"
+              :faceOptions="faceOptions"
+              :loadingScreenOptions="loadingScreenOptions"
+              :hourFormatOptions="hourFormatOptions"
+              v-model:iconSet="iconSet"
+              v-model:colonBlinkEnabled="colonBlinkEnabled"
+            />
+            <LocationApp
+              v-if="activeApp === 'location'"
+              :t="t"
+              :panelState="panelState"
+            />
+            <ScreensaverApp
+              v-if="activeApp === 'screensaver'"
+              :t="t"
+              :panelState="panelState"
+              :screensaverOptions="screensaverOptions"
+              :busy="busy"
+              :screensaverAction="screensaverAction"
+              :screensaverDelayOptions="screensaverDelayOptions"
+              :chooseScreensaverPhoto="chooseScreensaverPhoto"
+              :screensaverPhotos="screensaverPhotos"
+              :screensaverPhotoUrl="screensaverPhotoUrl"
+              :removeScreensaverPhoto="removeScreensaverPhoto"
+            />
+            <TimerApp
+              v-if="activeApp === 'timer'"
+              :t="t"
+              :panelState="panelState"
+              :timerAction="timerAction"
+              :timerText="timerText"
+              :volumeOptions="volumeOptions"
+              :sounds="sounds"
+              :busy="busy"
+              :previewSound="previewSound"
+            />
+            <AlarmsApp
+              v-if="activeApp === 'alarms'"
+              :t="t"
+              :panelState="panelState"
+              :upcomingAlarmText="upcomingAlarmText"
+              :weekdays="weekdays"
+              :alarmWeekdayEnabled="alarmWeekdayEnabled"
+              :toggleAlarmWeekday="toggleAlarmWeekday"
+              :sounds="sounds"
+              :busy="busy"
+              :previewSound="previewSound"
+              :volumeOptions="volumeOptions"
+            />
+            <NightModeApp
+              v-if="activeApp === 'night'"
+              :t="t"
+              :panelState="panelState"
+            />
+            <HourlyChimeApp
+              v-if="activeApp === 'chime'"
+              :t="t"
+              :panelState="panelState"
+              :chimeOptions="chimeOptions"
+              :sounds="sounds"
+              :busy="busy"
+              :previewSound="previewSound"
+              :volumeOptions="volumeOptions"
+            />
+            <MqttApp
+              v-if="activeApp === 'mqtt'"
+              :t="t"
+              :panelState="panelState"
+              :saveMqtt="saveMqtt"
+              :busy="busy"
+            />
+            <MiniVmacFilesApp
+              v-if="activeApp === 'minivmac'"
+              :t="t"
+              :miniVmacFiles="miniVmacFiles"
+              :formatSoundSize="formatSoundSize"
+              :busy="busy"
+              :chooseMiniVmacFile="chooseMiniVmacFile"
+              :miniVmacDownloadUrl="miniVmacDownloadUrl"
+            />
+            <ConfigurationBackupApp v-if="activeApp === 'backup'" :busy="busy" :unsaved="unsaved" :t="t"
               @download="downloadConfigurationBackup" @choose="chooseConfigurationBackup" />
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'update'"
-            id="update"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            wide
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <section class="panel-form update-panel">
-              <div class="update-computer" aria-hidden="true">
-                <span>1.0</span>
-              </div>
-
-              <dl class="location-summary update-summary">
-                <div>
-                  <dt>{{ t("installedFirmware") }}</dt>
-                  <dd>{{ panelState.update.currentVersion }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t("installedAssets") }}</dt>
-                  <dd>{{ panelState.update.assetVersion }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t("latestRelease") }}</dt>
-                  <dd>
-                    {{ panelState.update.latestVersion || t("notChecked") }}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{{ t("changedAssets") }}</dt>
-                  <dd>{{ panelState.update.changedAssets }}</dd>
-                </div>
-              </dl>
-
-              <div
-                class="update-status"
-                :class="{
-                  error: panelState.update.stage === 'error',
-                  ready: panelState.update.rebootRequired,
-                }"
-                role="status"
-                aria-live="polite"
-              >
-                <strong>{{ t(`updateStage_${panelState.update.stage}`) }}</strong>
-                <span>{{ panelState.update.message }}</span>
-              </div>
-
-              <div
-                v-if="panelState.update.busy"
-                class="update-progress"
-                role="progressbar"
-                :aria-valuenow="panelState.update.progress"
-                aria-valuemin="0"
-                aria-valuemax="100"
-              >
-                <span
-                  :style="{ width: `${panelState.update.progress}%` }"
-                ></span>
-              </div>
-
-              <p
-                v-if="panelState.update.releaseNotes"
-                class="update-release-notes"
-              >
-                {{ panelState.update.releaseNotes }}
-              </p>
-
-              <div class="button-row update-actions">
-                <MacButton
-                  secondary
-                  :disabled="!!busy || panelState.update.busy"
-                  @click="checkForUpdates"
-                >
-                  {{ t("checkNow") }}
-                </MacButton>
-                <MacButton
-                  v-if="panelState.update.available"
-                  default-action
-                  :disabled="!!busy || panelState.update.busy"
-                  @click="installUpdate"
-                >
-                  {{ t("installUpdate") }}
-                </MacButton>
-                <MacButton
-                  v-if="panelState.update.available"
-                  secondary
-                  :disabled="!!busy"
-                  @click="dismissUpdate('later')"
-                >
-                  {{ t("later") }}
-                </MacButton>
-                <MacButton
-                  v-if="panelState.update.available"
-                  secondary
-                  :disabled="!!busy"
-                  @click="dismissUpdate('ignore')"
-                >
-                  {{ t("ignoreVersion") }}
-                </MacButton>
-                <MacButton
-                  v-if="panelState.update.rebootRequired"
-                  default-action
-                  :disabled="!!busy"
-                  @click="rebootForUpdate"
-                >
-                  {{ t("rebootNow") }}
-                </MacButton>
-              </div>
-
-              <section class="firmware-upload">
-                <h2>{{ t("manualFirmware") }}</h2>
-                <p class="help-text">{{ t("manualFirmwareWarning") }}</p>
-                <MacButton
-                  secondary
-                  :disabled="!!busy || panelState.update.busy"
-                  @click="firmwareFileInput?.click()"
-                >
-                  {{ t("chooseFirmware") }}
-                </MacButton>
-                <input
-                  ref="firmwareFileInput"
-                  class="visually-hidden"
-                  type="file"
-                  accept=".bin,application/octet-stream"
-                  @change="chooseFirmware"
-                />
-              </section>
-            </section>
-          </MacWindow>
-
-          <MacWindow
-            v-if="activeApp === 'sounds'"
-            id="sounds"
-            ref="activeWindowRef"
-            :title="activeAppTitle"
-            closable
-            wide
-            :close-label="
-              t('closeWindow', { title: activeAppTitle })
-            "
-            @close="closeActiveApp()"
-          >
-            <form class="sound-manager" @submit.prevent>
-              <div class="speaker-icon" aria-hidden="true">
-                <span></span>
-              </div>
-
-              <div class="sound-settings">
-                <div class="sound-setting">
-                  <strong>{{ t("startupSound") }}</strong>
-                  <label class="field">
-                    <span>{{ t("soundFile") }}</span>
-                    <div class="sound-line">
-                      <select v-model="panelState.systemSounds.startup">
-                        <option
-                          v-for="sound in sounds"
-                          :key="sound.path"
-                          :value="sound.path"
-                        >
-                          {{ sound.name }}
-                        </option>
-                      </select>
-                      <MacButton
-                        secondary
-                        :aria-label="t('previewStartup')"
-                        :disabled="!!busy"
-                        @click="
-                          previewSound(
-                            panelState.systemSounds.startup,
-                            panelState.systemSounds.startupVolume,
-                          )
-                        "
-                      >
-                        ▶
-                      </MacButton>
-                    </div>
-                  </label>
-                  <label class="field">
-                    <span class="field-line">
-                      <span>{{ t("volume") }}</span>
-                      <output>
-                        {{ panelState.systemSounds.startupVolume }}%
-                      </output>
-                    </span>
-                    <select
-                      v-model.number="panelState.systemSounds.startupVolume"
-                    >
-                      <option
-                        v-for="volume in volumeLevels"
-                        :key="volume"
-                        :value="volume"
-                      >
-                        {{ volume }}%
-                      </option>
-                    </select>
-                  </label>
-                </div>
-
-                <div class="sound-setting">
-                  <strong>{{ t("floppySound") }}</strong>
-                  <label class="field">
-                    <span>{{ t("soundFile") }}</span>
-                    <div class="sound-line">
-                      <select v-model="panelState.systemSounds.floppy">
-                        <option
-                          v-for="sound in sounds"
-                          :key="sound.path"
-                          :value="sound.path"
-                        >
-                          {{ sound.name }}
-                        </option>
-                      </select>
-                      <MacButton
-                        secondary
-                        :aria-label="t('previewFloppy')"
-                        :disabled="!!busy"
-                        @click="
-                          previewSound(
-                            panelState.systemSounds.floppy,
-                            panelState.systemSounds.floppyVolume,
-                          )
-                        "
-                      >
-                        ▶
-                      </MacButton>
-                    </div>
-                  </label>
-                  <label class="field">
-                    <span class="field-line">
-                      <span>{{ t("volume") }}</span>
-                      <output>
-                        {{ panelState.systemSounds.floppyVolume }}%
-                      </output>
-                    </span>
-                    <select
-                      v-model.number="panelState.systemSounds.floppyVolume"
-                    >
-                      <option
-                        v-for="volume in volumeLevels"
-                        :key="volume"
-                        :value="volume"
-                      >
-                        {{ volume }}%
-                      </option>
-                    </select>
-                  </label>
-                </div>
-              </div>
-
-              <section class="sound-library" :aria-label="t('soundLibrary')">
-                <h2>{{ t("soundLibrary") }}</h2>
-
-                <section class="sound-browser">
-                  <div class="sound-browser-heading">
-                    <h3>{{ t("installedSounds") }}</h3>
-                    <span>{{
-                      t("soundStorage", {
-                        count: downloadedSounds.length,
-                        used: formatSoundSize(downloadedSoundBytes),
-                        free: formatSoundSize(panelState.storage?.free),
-                      })
-                    }}</span>
-                  </div>
-                  <ul v-if="downloadedSounds.length" class="sound-file-list">
-                    <li
-                      v-for="sound in downloadedSounds"
-                      :key="sound.path"
-                      class="sound-file-row"
-                    >
-                      <div class="pixel-icon" data-icon="soundFile" aria-hidden="true"></div>
-                      <div class="sound-file-details">
-                        <strong>{{ sound.name }}</strong>
-                        <span>
-                          {{ formatSoundSize(sound.size) }}
-                          <template v-if="sound.inUse">
-                            · {{ t("inUse") }}
-                          </template>
-                        </span>
-                      </div>
-                      <div class="sound-file-actions">
-                        <MacButton
-                          secondary
-                          :aria-label="
-                            t('previewNamedSound', { name: sound.name })
-                          "
-                          :disabled="!!busy"
-                          @click="previewSound(sound.path, 60)"
-                        >
-                          ▶
-                        </MacButton>
-                        <MacButton
-                          danger
-                          :aria-label="
-                            t('removeNamedSound', { name: sound.name })
-                          "
-                          :title="
-                            sound.inUse
-                                ? t('inUseCannotRemove')
-                                : t('removeSound')
-                          "
-                          :disabled="!!busy || sound.inUse"
-                          @click="requestSoundDeletion(sound)"
-                        >
-                          {{ t("remove") }}
-                        </MacButton>
-                      </div>
-                    </li>
-                  </ul>
-                  <p v-else class="empty-sound-list">
-                    {{ t("noSoundsInstalled") }}
-                  </p>
-                </section>
-
-                <div
-                  class="sound-drop-zone"
-                  :class="{ dragging: soundDragActive }"
-                  role="button"
-                  tabindex="0"
-                  @click="soundFileInput?.click()"
-                  @keydown.enter.prevent="soundFileInput?.click()"
-                  @keydown.space.prevent="soundFileInput?.click()"
-                  @dragenter.prevent="soundDragActive = true"
-                  @dragover.prevent="soundDragActive = true"
-                  @dragleave.prevent="soundDragActive = false"
-                  @drop.prevent="dropSoundFile"
-                >
-                  <span class="pixel-icon" data-icon="soundDrop" aria-hidden="true"></span>
-                  <strong>{{ t("dropMp3") }}</strong>
-                  <span>{{ t("orChooseFile") }}</span>
-                  <small>{{ t("mp3Limit") }}</small>
-                </div>
-                <input
-                  ref="soundFileInput"
-                  class="visually-hidden"
-                  type="file"
-                  accept=".mp3,audio/mpeg"
-                  @change="chooseSoundFile"
-                />
-
-                <div class="sound-source-grid">
-                  <section class="sound-source-box">
-                    <h3>{{ t("importFromUrl") }}</h3>
-                    <p>{{ t("importUrlHelp") }}</p>
-                    <div class="sound-import-line">
-                      <input
-                        v-model="soundImportUrl"
-                        type="url"
-                        inputmode="url"
-                        :placeholder="t('mp3UrlPlaceholder')"
-                        :aria-label="t('mp3UrlPlaceholder')"
-                        @keydown.enter.prevent="importSound"
-                      />
-                      <MacButton
-                        default-action
-                        :disabled="!!busy || !soundImportUrl.trim()"
-                        @click="importSound"
-                      >
-                        {{ t("importSound") }}
-                      </MacButton>
-                    </div>
-                  </section>
-
-                  <section class="sound-source-box">
-                    <h3>{{ t("browseMyInstants") }}</h3>
-                    <p>{{ t("myInstantsHelp") }}</p>
-                    <div class="sound-import-line">
-                      <input
-                        v-model="myInstantsQuery"
-                        type="search"
-                        :placeholder="t('searchSounds')"
-                        :aria-label="t('searchSounds')"
-                        @keydown.enter.prevent="searchMyInstants"
-                      />
-                      <MacButton
-                        secondary
-                        :disabled="
-                          !!busy || myInstantsQuery.trim().length < 2
-                        "
-                        @click="searchMyInstants"
-                      >
-                        {{
-                          busy === "myinstants-search"
-                            ? t("searching")
-                            : t("search")
-                        }}
-                      </MacButton>
-                    </div>
-
-                    <div
-                      v-if="myInstantsSearched"
-                      class="myinstants-browser"
-                      aria-live="polite"
-                    >
-                      <div class="myinstants-browser-heading">
-                        <strong>{{ t("myInstantsResults") }}</strong>
-                        <span>
-                          {{
-                            t("resultCount", {
-                              count: myInstantsResults.length,
-                            })
-                          }}
-                        </span>
-                      </div>
-                      <ul
-                        v-if="myInstantsResults.length"
-                        class="myinstants-result-list"
-                      >
-                        <li
-                          v-for="result in myInstantsResults"
-                          :key="result.mp3Url"
-                          class="myinstants-result-row"
-                        >
-                          <span>{{ result.name }}</span>
-                          <div class="sound-file-actions">
-                            <MacButton
-                              secondary
-                              :aria-label="
-                                t('previewNamedSound', {
-                                  name: result.name,
-                                })
-                              "
-                              :disabled="!!busy"
-                              @click="previewMyInstants(result)"
-                            >
-                              ▶
-                            </MacButton>
-                            <MacButton
-                              default-action
-                              :disabled="!!busy"
-                              @click="importMyInstantsResult(result)"
-                            >
-                              {{ t("addSound") }}
-                            </MacButton>
-                          </div>
-                        </li>
-                      </ul>
-                      <p v-else class="empty-sound-list">
-                        {{ t("noMyInstantsResults") }}
-                      </p>
-                    </div>
-                  </section>
-                </div>
-
-              </section>
-            </form>
-          </MacWindow>
-        </component>
+            <SoftwareUpdateApp
+              v-if="activeApp === 'update'"
+              :t="t"
+              :panelState="panelState"
+              :busy="busy"
+              :checkForUpdates="checkForUpdates"
+              :installUpdate="installUpdate"
+              :dismissUpdate="dismissUpdate"
+              :rebootForUpdate="rebootForUpdate"
+              :chooseFirmware="chooseFirmware"
+            />
+            <SoundManagerApp
+              v-if="activeApp === 'sounds'"
+              :t="t"
+              :panelState="panelState"
+              :sounds="sounds"
+              :busy="busy"
+              :previewSound="previewSound"
+              :volumeLevels="volumeLevels"
+              :downloadedSounds="downloadedSounds"
+              :formatSoundSize="formatSoundSize"
+              :downloadedSoundBytes="downloadedSoundBytes"
+              :requestSoundDeletion="requestSoundDeletion"
+              :dropSoundFile="dropSoundFile"
+              :chooseSoundFile="chooseSoundFile"
+              :importSound="importSound"
+              :searchMyInstants="searchMyInstants"
+              :myInstantsSearched="myInstantsSearched"
+              :myInstantsResults="myInstantsResults"
+              :previewMyInstants="previewMyInstants"
+              :importMyInstantsResult="importMyInstantsResult"
+              v-model:soundDragActive="soundDragActive"
+              v-model:soundImportUrl="soundImportUrl"
+              v-model:myInstantsQuery="myInstantsQuery"
+            />
+          </ActiveAppWindow>
+        </div>
 
         <footer class="corner-footer">
           <a
