@@ -288,3 +288,22 @@ operations, not torn flash writes or a physical power cut.
 The fixture runner uses temporary data and profile directories. Use
 [the runtime profiling guide](docs/runtime-profiling.md) for measurements and
 [the recovery matrix](docs/RECOVERY.md) for the separate hardware checks.
+
+### Compare release packages
+
+Run from the root with two local manifests produced by the packager:
+
+```sh
+python3 -B -m scripts.release_report dist/release/v1.8.1/maclock-lolin-s3-update.json \
+  --previous dist/release/v1.8.0/maclock-lolin-s3-update.json
+```
+
+Omit `--previous` for absolute sizes. The Markdown summary and JSON details
+under `build/release-report/` show the OTA slot margin, firmware and ZIP size
+deltas, and asset paths added, changed or absent in the new package. The
+comparison uses digests, so equal-length replacements are visible. It does
+not estimate real LittleFS free space or instruct the updater to remove files.
+
+Release CI compares with the latest public release manifest when available,
+without fetching a prior firmware or filesystem image. The report is a
+separate validation artifact, not part of the four published OTA files.

@@ -75,16 +75,6 @@ jobs:
         run: |
           pio run -e lolin_s3
           pio run -e lolin_s3 -t buildfs
-          python - <<'PYTHON'
-          from pathlib import Path
-          import os
-          slot = int(next(row.split(",")[4] for row in Path("partitions.csv").read_text().splitlines() if row.startswith("app0,")), 0)
-          size = Path(".pio/build/lolin_s3/firmware.bin").stat().st_size
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              print(f"Firmware: {size:,} bytes · OTA margin: {slot-size:,} bytes", file=summary)
-          if size > slot:
-              raise SystemExit("Firmware exceeds OTA slot")
-          PYTHON
 
       - name: Package and validate release assets
         env:
@@ -95,6 +85,28 @@ jobs:
             --output "dist/release/v$RELEASE_VERSION"
           test ! -e data/downloaded
           ! git ls-files data | grep -E '^data/downloaded(/|$)'
+
+      - name: Compare with the last published release
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          file=maclock-lolin-s3-update.json
+          current="dist/release/v$RELEASE_VERSION/$file"
+          previous="$RUNNER_TEMP/previous-update.json"
+          if ! curl --proto '=https' --proto-redir '=https' -fsSL --max-time 30 --max-filesize 1048576 \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/$file" -o "$previous" ||
+              ! python -m scripts.release_report "$current" --previous "$previous"; then
+            echo "::warning::No compatible published manifest; reporting absolute sizes only"
+            python -m scripts.release_report "$current"
+          fi
+          cat build/release-report/comparison.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload validation reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: maclock-report-v${{ steps.version.outputs.version }}
+          path: build/release-report/
+          if-no-files-found: error
 
       - name: Upload validated release artifacts
         uses: actions/upload-artifact@v4

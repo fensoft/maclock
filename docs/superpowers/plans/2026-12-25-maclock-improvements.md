@@ -12,10 +12,10 @@
 
 ## Current status
 
-**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 64/93 criteria checked across 32 tasks.**
+**2026-12-25 · initial validation at `353918a`, checklist updated incrementally · 65/93 criteria checked across 32 tasks.**
 Each ratio in the [task index](#contents) counts complete criteria, not commits.
 An open line starts with the remaining gap, followed by its original scope.
-**7 partial**, **21 board-dependent**, **1 Windows cross-check**.
+**6 partial**, **21 board-dependent**, **1 Windows cross-check**.
 The label identifies the next missing evidence; it does not mean the whole feature is absent.
 
 | Priority | What is in place | What still blocks sign-off |
@@ -47,7 +47,7 @@ publication or remote CI run is implied. See the [hardware matrix](#hardware-evi
 | [D. Preserve the clock under load](#area-d) | [17 — Give time an explicit validity state](#task-17) **3/3**<br>[18 — Replace forced suspension with acknowledged handoffs](#task-18) **2/3**<br>[19 — Handle resource exhaustion without a blank screen](#task-19) **1/3**<br>[20 — Reject incomplete touch samples and bad calibration writes](#task-20) **2/3**<br>[21 — Measure loop latency before moving work to other cores](#task-21) **1/3** |
 | [E. Network and integrations](#area-e) | [22 — Separate network readiness from English status text](#task-22) **2/2**<br>[23 — Define local-control permissions and media provenance](#task-23) **3/3**<br>[24 — Make MQTT delivery semantics testable](#task-24) **3/3** |
 | [F. Editing, rendering and simulator fidelity](#area-f) | [25 — Share the project contract](#task-25) **2/3**<br>[26 — Reduce web coupling without changing the Macintosh UI](#task-26) **2/3**<br>[27 — Make visual regressions visible](#task-27) **1/3**<br>[28 — Close host/device behavioral gaps](#task-28) **2/3** |
-| [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **2/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **3/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
+| [G. Delivery and long-term structure](#area-g) | [29 — Build a fast regression gate](#task-29) **3/3**<br>[30 — Make builds reproducible and media-safe](#task-30) **3/4**<br>[31 — Correct the operating notes](#task-31) **2/3**<br>[32 — Extract modules at tested boundaries](#task-32) **1/3** |
 
 ## Decision summary
 
@@ -404,7 +404,7 @@ No firmware, LittleFS, desktop or production web build was run during the initia
 
 - [x] Extend [`.github/workflows/release.yml`](../../../.github/workflows/release.yml) or add shared validation for pull requests and pushes. Run Python packaging tests, tracked asset audit, web i18n and production build before expensive firmware packaging. Preserve tag-only publishing. Include data, scripts and tests in relevant desktop path filters.
 - [x] Upgrade [`scripts/check_control_panel.sh`](../../../scripts/check_control_panel.sh) from literal whitespace matches and ZIP `strings` to parsed JSON and ZIP entry/CRC checks. Run against an isolated headless simulator with a temporary profile, controlled network dependencies, readiness check and teardown. Keep the existing three CTest cases.
-- [ ] **Partial: Native gates exist; complete the version-to-version artifact and binary delta report.** — Add independent native tests for commands, storage planning and time logic. Require failure evidence for each bug before fixing. Report generated assets, application slot margin and binary changes as build artifacts, not committed binaries.
+- [x] **The release job emits a Markdown summary and JSON artifact with firmware digest changes, partition margin and asset deltas. A missing baseline is explicit.** — Add independent native tests for commands, storage planning and time logic. Require failure evidence for each bug before fixing. Report generated assets, application slot margin and binary changes as build artifacts, not committed binaries.
 
 <a id="task-30"></a>
 
