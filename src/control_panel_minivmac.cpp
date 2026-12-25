@@ -1,4 +1,5 @@
 #include "transfer_slices.h"
+#include "media_provision.h"
 #include "control_panel.h"
 
 #include <ArduinoJson.h>
@@ -245,7 +246,13 @@ static bool download_to_littlefs(
         http.end();
         return false;
     }
-    WiFiClient *stream = http.getStreamPtr();
+    auto *stream = http.getStreamPtr();
+    if (!stream)
+    {
+        output.close();
+        http.end();
+        return false;
+    }
     static constexpr size_t kDownloadBufferSize = 4096;
     uint8_t *buffer = static_cast<uint8_t *>(
         heap_caps_malloc(
@@ -280,8 +287,8 @@ static bool download_to_littlefs(
             delay(1);
             continue;
         }
-        const size_t wanted =
-            min(available, kDownloadBufferSize);
+        size_t wanted = min(available, kDownloadBufferSize);
+        if (remaining > 0) wanted = min(wanted, static_cast<size_t>(remaining));
         const int count = stream->readBytes(buffer, wanted);
         if (count <= 0 ||
             output.write(buffer, count) != static_cast<size_t>(count))
@@ -526,6 +533,7 @@ static bool extract_system7(
         output.close();
         File installed = LittleFS.open(disk_path, "r");
         size = installed ? installed.size() : 0;
+        ok = ok && size == uncompressed_size;
         installed.close();
         break;
     }
@@ -546,51 +554,21 @@ static bool extract_system7(
 
 static void provision_minivmac_defaults()
 {
-    if (!LittleFS.exists("/vMac.ROM"))
-    {
-        Serial.println("[Mini vMac] Downloading missing ROM");
-        if (download_to_littlefs(
-                "http://psychonaut.bplaced.net/MinivMac/vMac.ROM",
-                "/vMac.ROM.download",
-                "Downloading Macintosh ROM..."))
-        {
-            File rom = LittleFS.open("/vMac.ROM.download", "r");
-            const bool valid = rom && rom.size() >= 128 * 1024;
-            rom.close();
-            if (valid && verified_download("/vMac.ROM.download", MACLOCK_ROM_SHA256) &&
-                !LittleFS.exists("/vMac.ROM"))
-                LittleFS.rename("/vMac.ROM.download", "/vMac.ROM");
-            else
-                LittleFS.remove("/vMac.ROM.download");
-        }
-    }
-    if (!LittleFS.exists("/disk1.dsk"))
-    {
-        Serial.println("[Mini vMac] Downloading missing System 7 disk");
-        LittleFS.remove("/System7.zip.download");
-        LittleFS.remove("/disk1.dsk.download");
-        const bool downloaded = download_to_littlefs(
-            "http://psychonaut.bplaced.net/MinivMac/MinivMac_disks/System7.zip",
-            "/System7.zip.download",
-            "Downloading System 7 disk...") &&
-            verified_download("/System7.zip.download", MACLOCK_SYSTEM7_ZIP_SHA256);
-        if (downloaded)
-            control_panel_queue_download_progress(
-                "Installing System 7 disk...", 100);
-        if (!downloaded)
-            Serial.println("[Mini vMac] System 7 download failed");
-        else if (extract_system7(
-                     "/System7.zip.download", "/disk1.dsk.download"))
-        {
-            if (!LittleFS.exists("/disk1.dsk") && LittleFS.rename(
-                    "/disk1.dsk.download", "/disk1.dsk"))
-                Serial.println("[Mini vMac] System 7 disk installed");
-            else
-                Serial.println("[Mini vMac] Could not install System 7 disk");
-        }
-        LittleFS.remove("/System7.zip.download");
-        LittleFS.remove("/disk1.dsk.download");
-    }
+    const bool ok = media_provision::provision(LittleFS,
+        [](const char *path, bool rom) {
+            return download_to_littlefs(
+                rom ? "http://psychonaut.bplaced.net/MinivMac/vMac.ROM"
+                    : "http://psychonaut.bplaced.net/MinivMac/MinivMac_disks/System7.zip",
+                path, rom ? "Downloading Macintosh ROM..." : "Downloading System 7 disk...");
+        },
+        [](const char *path, bool rom) {
+            return verified_download(path, rom ? MACLOCK_ROM_SHA256 : MACLOCK_SYSTEM7_ZIP_SHA256);
+        },
+        [](const char *archive, const char *disk) {
+            control_panel_queue_download_progress("Installing System 7 disk...", 100);
+            return extract_system7(archive, disk);
+        });
+    if (!ok) Serial.println("[Mini vMac] Media installation incomplete");
 }
 
 static void minivmac_bootstrap_task(void *context)
