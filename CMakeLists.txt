@@ -335,6 +335,10 @@ target_compile_definitions(maclock-local PRIVATE
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(maclock-power-cut-test tests/ota_power_cut_test.cpp)
+    target_include_directories(maclock-power-cut-test PRIVATE desktop/compat/include include)
+    add_test(NAME maclock-power-cut COMMAND maclock-power-cut-test)
+
     add_executable(maclock-wifi-readiness-test tests/wifi_readiness_test.cpp)
     target_include_directories(maclock-wifi-readiness-test PRIVATE desktop/compat/include include)
     add_test(NAME maclock-wifi-readiness COMMAND maclock-wifi-readiness-test)
