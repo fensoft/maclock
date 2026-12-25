@@ -1,4 +1,5 @@
 #include "face_render.h"
+#include "src/misc/cache/instance/lv_image_cache.h"
 #include "runtime_metrics.h"
 #define MACLOCK_COMBINED_SOURCE
 

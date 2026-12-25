@@ -42,4 +42,7 @@ int main()
     face_render::Variant variants[2] = {};
     assert(face_render::select(variants, 2, 3) == &variants[1]);
     assert(!face_render::select(nullptr, 0, 3));
+    assert(face_render::cacheBytes(0) == 0);
+    assert(face_render::cacheBytes(2u << 20) == 0);
+    assert(face_render::cacheBytes(8u << 20) == (1u << 20));
 }

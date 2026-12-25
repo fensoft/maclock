@@ -163,6 +163,13 @@ bool changed(T &previous, T next)
     return true;
 }
 
+// LVGL's PNG decoder needs a cache slot large enough for any accepted
+// upload (1 MiB decoded); below this headroom, leave caching disabled.
+constexpr uint32_t cacheBytes(size_t freePsram)
+{
+    return freePsram >= (4U << 20) ? (1U << 20) : 0;
+}
+
 constexpr bool holdPhoto(unsigned phase, uint32_t now, uint32_t due)
 {
     return phase >= 16 && static_cast<int32_t>(now - due) < 0;

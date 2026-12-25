@@ -1,5 +1,8 @@
 #include "runtime_metrics.h"
 #include "display_service.h"
+#include "face_render.h"
+#include "src/draw/lv_draw_buf_private.h"
+#include "src/misc/cache/instance/lv_image_cache.h"
 
 #include <LittleFS.h>
 #include <Wire.h>
@@ -154,6 +157,24 @@ void DisplayService::beginLvgl()
     lv_init();
     lv_log_register_print_cb(log);
     lv_tick_set_cb(millis);
+
+#ifndef MACLOCK_LOCAL
+    const uint32_t cache_size = face_render::cacheBytes(
+        heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+#else
+    const uint32_t cache_size = face_render::cacheBytes(8U << 20);
+#endif
+    if (cache_size)
+    {
+        // Keep LVGL's alignment, stride and copy callbacks. Only decoded
+        // image data uses this allocator, not general LVGL objects.
+        auto *handlers = lv_draw_buf_get_image_handlers();
+        handlers->buf_malloc_cb = [](size_t size, lv_color_format_t) -> void * {
+            return heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        };
+        handlers->buf_free_cb = [](void *data) { heap_caps_free(data); };
+        lv_image_cache_resize(cache_size, false);
+    }
 
     if (!display_buffer_)
     {

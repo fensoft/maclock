@@ -169,6 +169,7 @@ bool MaclockApp::applyControlConfiguration(
     }
 
     // Restore can replace JSON and images without changing the selected ID.
+    lv_image_cache_drop(nullptr);
     clock_view.custom_loaded_name[0] = '\0';
     clock_view.custom_last_refresh_ms = 0;
     if (!applyControlAppearance(
@@ -512,6 +513,8 @@ bool MaclockApp::previewControlSound(
 
 void MaclockApp::clockProjectCommitted(const char *name)
 {
+    // A project swap can replace multiple cached paths, even for inactive faces.
+    lv_image_cache_drop(nullptr);
     if (strcmp(clock_view.custom_loaded_name, name)) return;
     clock_view.custom_loaded_name[0] = '\0';
     clock_view.custom_loaded = false;

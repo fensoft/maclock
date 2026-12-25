@@ -151,6 +151,8 @@ bool MaclockApp::run_emulator()
 
     control_panel_service.stop();
     mqtt_service.stop(false);
+    if (lv_is_initialized())
+        lv_image_cache_drop(nullptr);
     maclock_hal().emulatorModeChanged(true);
     emulator_result = minivmac();
     last_backlight_pwm_ = -1; // emulator owns PWM while active

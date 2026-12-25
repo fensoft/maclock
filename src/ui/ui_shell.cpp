@@ -249,7 +249,11 @@ static lv_draw_buf_t *load_png_once(const char *path)
 {
     runtime_metrics::Scope profile(runtime_metrics::Metric::Image);
     lv_image_decoder_dsc_t dsc;
-    if (lv_image_decoder_open(&dsc, path, NULL) != LV_RESULT_OK)
+    // These long-lived assets already own a copy; avoid retaining another.
+    lv_image_decoder_args_t args{};
+    args.no_cache = true;
+    args.stride_align = LV_DRAW_BUF_STRIDE_ALIGN != 1;
+    if (lv_image_decoder_open(&dsc, path, &args) != LV_RESULT_OK)
         return NULL;
 
     lv_draw_buf_t *dup = lv_draw_buf_dup(dsc.decoded);
