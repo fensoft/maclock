@@ -37,8 +37,8 @@ static bool checkRotarySettings(MaclockApp &app)
         do {
             app.tick();
             delay(10);
-        } while (millis() - release < 150);
-        return changed();
+        } while (app.input().discreteTouchPressed() && millis() - release < 1500);
+        return !app.input().discreteTouchPressed() && changed();
     };
     const bool before = app.settings().face_customization.continuous_seconds;
     auto *display = lv_obj_get_parent(boot.section_labels[BOOT_OPTIONS_SECTION_DISPLAY]);

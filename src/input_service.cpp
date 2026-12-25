@@ -55,6 +55,7 @@ void InputService::resumeTask()
     previous_touch = touch_.update();
     portENTER_CRITICAL(&state_mux_);
     state_ = InputSnapshot{};
+    touch_pressed_ = previous_touch;
     portEXIT_CRITICAL(&state_mux_);
     handoff_.resume();
 }
@@ -85,7 +86,12 @@ void InputService::setEncoderPosition(int value)
 
 bool InputService::discreteTouchPressed() const
 {
-    return const_cast<TouchSensor &>(touch_).touched();
+    // The debounce filter belongs to the polling task. Reading the level
+    // must not consume the rising edge used by the UI loop.
+    portENTER_CRITICAL(&state_mux_);
+    const bool pressed = touch_pressed_;
+    portEXIT_CRITICAL(&state_mux_);
+    return pressed;
 }
 
 bool InputService::readEmulatorMouseButton()
@@ -135,6 +141,7 @@ void InputService::sample()
          (touched && !previous_touch)))
         state_.edge_us = micros();
     state_.floppy = floppy;
+    touch_pressed_ = touched;
     if (alarm && !previous_alarm)
         state_.alarm = true;
     if (clock && !previous_clock)

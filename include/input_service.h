@@ -46,7 +46,8 @@ private:
     TouchSensor touch_;
     ESP32Encoder encoder_;
     InputSnapshot state_;
-    portMUX_TYPE state_mux_ = portMUX_INITIALIZER_UNLOCKED;
+    bool touch_pressed_ = false;
+    mutable portMUX_TYPE state_mux_ = portMUX_INITIALIZER_UNLOCKED;
     WorkerHandoff handoff_;
     TaskHandle_t task_handle_ = nullptr;
 };
