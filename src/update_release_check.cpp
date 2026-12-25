@@ -1,5 +1,6 @@
 #ifdef MACLOCK_UPDATE_COMBINED_SOURCE
 #include "update_service.h"
+#include "update_admission.h"
 #include "update_service_internal.h"
 
 #include <Arduino.h>
@@ -771,7 +772,7 @@ struct UpdateService::State
     mutable portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
     Preferences *preferences = nullptr;
     UpdateSnapshot snapshot;
-    TaskHandle_t worker = nullptr;
+    UpdateAdmission admission;
     WorkerAction requested_action = WorkerAction::None;
     bool action_pending = false;
     bool check_requested = true;
@@ -782,12 +783,13 @@ struct UpdateService::State
     uint32_t validation_started_ms = 0;
     uint32_t last_check_ms = 0;
     uint32_t prompt_snoozed_until_ms = 0;
-    String ignored_version;
+    char ignored_version[32] = {};
     String release_etag;
     String manifest_url;
     String firmware_url;
     String assets_url;
 #ifndef MACLOCK_LOCAL
+    uint32_t manual_generation = 0;
     bool manual_upload = false;
     size_t manual_written = 0;
     bool manual_update_started = false;
@@ -1015,10 +1017,11 @@ bool perform_check(UpdateService::State &state)
     portEXIT_CRITICAL(&state.mux);
     const bool available =
         compare_versions(current_version, version.c_str()) < 0;
-    portENTER_CRITICAL(&state.mux);
+    // Release URLs belong exclusively to the admitted worker.
     state.manifest_url = manifest_url;
     state.firmware_url = firmware_url;
     state.assets_url = assets_url;
+    portENTER_CRITICAL(&state.mux);
     copy_text(
         state.snapshot.latest_version,
         sizeof(state.snapshot.latest_version), version);
@@ -1032,8 +1035,7 @@ bool perform_check(UpdateService::State &state)
         document["body"] | "");
     state.snapshot.update_available = available;
     state.snapshot.prompt_pending =
-        available && !version.equalsIgnoreCase(
-                         state.ignored_version);
+        available && strcasecmp(version.c_str(), state.ignored_version) != 0;
     state.snapshot.stage = available
                                ? UpdateStage::Available
                                : UpdateStage::UpToDate;

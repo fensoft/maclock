@@ -5,6 +5,7 @@ void update_worker(void *context)
         static_cast<UpdateService::State *>(context);
     WorkerAction action = WorkerAction::None;
     portENTER_CRITICAL(&state->mux);
+    const auto generation = state->admission.owner;
     action = state->requested_action;
     state->requested_action = WorkerAction::None;
     portEXIT_CRITICAL(&state->mux);
@@ -33,7 +34,7 @@ void update_worker(void *context)
     }
 
     portENTER_CRITICAL(&state->mux);
-    state->worker = nullptr;
+    state->admission.finish(generation);
     portEXIT_CRITICAL(&state->mux);
     vTaskDelete(nullptr);
 }
@@ -45,23 +46,42 @@ bool start_worker(
         16U * 1024U;
 
     portENTER_CRITICAL(&state.mux);
-    if (state.worker || state.snapshot.busy)
+    const auto generation = state.admission.reserve(
+        state.snapshot.busy || (action == WorkerAction::Install &&
+                                !state.snapshot.update_available),
+        state.snapshot.reboot_required);
+    if (!generation)
     {
         portEXIT_CRITICAL(&state.mux);
         return false;
     }
     state.requested_action = action;
-    state.worker = nullptr;
+    state.snapshot.busy = true;
+    state.snapshot.assets_only = action == WorkerAction::RefreshAssets;
+    state.snapshot.prompt_pending = false;
+    state.snapshot.progress = 0;
+    state.snapshot.stage = action == WorkerAction::Install
+        ? UpdateStage::DownloadingAssets : UpdateStage::Checking;
+    copy_text(state.snapshot.message, sizeof(state.snapshot.message), "Starting update operation");
+    if (action == WorkerAction::Check)
+    {
+        state.check_requested = false;
+        state.first_check_complete = true;
+        state.last_check_ms = millis();
+    }
+    portEXIT_CRITICAL(&state.mux);
     const BaseType_t created = xTaskCreatePinnedToCore(
         update_worker, "MaclockUpdate", kWorkerStackSize,
-        &state, 1, &state.worker, 0);
-    portEXIT_CRITICAL(&state.mux);
+        &state, 1, nullptr, 0);
 
     if (created != pdPASS)
     {
         set_error(
             state,
             "Not enough internal memory to check for updates");
+        portENTER_CRITICAL(&state.mux);
+        state.admission.finish(generation);
+        portEXIT_CRITICAL(&state.mux);
     }
     return created == pdPASS;
 }

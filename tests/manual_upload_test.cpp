@@ -1,3 +1,4 @@
+#include "../include/update_admission.h"
 // Exercise the device-side upload state machine with a deterministic SDK writer.
 #ifdef NDEBUG
 #undef NDEBUG
@@ -26,7 +27,9 @@ struct UpdateService
             int progress = 0;
             char message[160] = {};
         } snapshot;
-        bool worker = false, manual_upload = false, manual_update_started = false;
+        UpdateAdmission admission;
+        uint32_t manual_generation = 0;
+        bool manual_upload = false, manual_update_started = false;
         size_t manual_written = 0, manual_prefix_length = 0;
         uint8_t manual_prefix[kFirmwarePrefixSize] = {};
     } state;

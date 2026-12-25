@@ -23,8 +23,8 @@ void UpdateService::begin(Preferences &preferences)
         state_->snapshot.asset_version,
         sizeof(state_->snapshot.asset_version),
         asset_version);
-    state_->ignored_version =
-        preferences.getString("otaIgnored", "");
+    copy_text(state_->ignored_version, sizeof(state_->ignored_version),
+              preferences.getString("otaIgnored", ""));
     state_->release_etag =
         preferences.getString("otaEtag", "");
     state_->install_requested =
@@ -81,35 +81,20 @@ void UpdateService::tick(
 
     const uint32_t now = millis();
     if (allow_network_check && needsNetworkCheck(wifi))
-    {
-        if (start_worker(*state_, WorkerAction::Check))
-        {
-            state_->check_requested = false;
-            state_->first_check_complete = true;
-            state_->last_check_ms = now;
-        }
-    }
+        start_worker(*state_, WorkerAction::Check);
     if (state_->install_requested &&
-        !state_->snapshot.busy &&
-        state_->snapshot.update_available &&
-        state_->manifest_url.length() &&
-        state_->firmware_url.length() &&
-        state_->assets_url.length())
-    {
-        if (start_worker(*state_, WorkerAction::Install))
-            state_->install_requested = false;
-    }
+        start_worker(*state_, WorkerAction::Install))
+        state_->install_requested = false;
 
     portENTER_CRITICAL(&state_->mux);
-    if (!allow_device_prompt ||
+    if (state_->admission.owner || state_->snapshot.reboot_required || !allow_device_prompt ||
         static_cast<int32_t>(
             state_->prompt_snoozed_until_ms - now) > 0)
     {
         state_->snapshot.prompt_pending = false;
     }
     else if (state_->snapshot.update_available &&
-             !String(state_->snapshot.latest_version)
-                  .equalsIgnoreCase(state_->ignored_version))
+             strcasecmp(state_->snapshot.latest_version, state_->ignored_version) != 0)
     {
         state_->snapshot.prompt_pending = true;
     }
@@ -128,7 +113,7 @@ bool UpdateService::needsNetworkCheck(
     const uint32_t now = millis();
     portENTER_CRITICAL(&state_->mux);
     const bool needed =
-        !state_->worker && !state_->snapshot.busy &&
+        !state_->admission.owner && !state_->snapshot.busy &&
         !state_->snapshot.reboot_required &&
         (state_->check_requested ||
          !state_->first_check_complete ||
@@ -146,7 +131,7 @@ bool UpdateService::needsAssetRefresh(
     portENTER_CRITICAL(&state_->mux);
     const bool needed = state_->snapshot.supported &&
         state_->asset_refresh_requested &&
-        !state_->worker && !state_->snapshot.busy &&
+        !state_->admission.owner && !state_->snapshot.busy &&
         !state_->snapshot.reboot_required;
     portEXIT_CRITICAL(&state_->mux);
     return needed;
@@ -159,7 +144,7 @@ bool UpdateService::networkOperationActive() const
 
     portENTER_CRITICAL(&state_->mux);
     const bool active =
-        state_->worker || state_->snapshot.busy;
+        state_->admission.owner || state_->snapshot.busy;
     portEXIT_CRITICAL(&state_->mux);
     return active;
 }
@@ -180,48 +165,23 @@ bool UpdateService::requestCheck()
     if (!state_)
         return false;
     portENTER_CRITICAL(&state_->mux);
-    state_->snapshot.assets_only = false;
-    state_->check_requested = true;
+    const bool accepted = !state_->admission.owner && !state_->snapshot.reboot_required;
+    if (accepted)
+        state_->check_requested = true;
     portEXIT_CRITICAL(&state_->mux);
-    return true;
+    return accepted;
 }
 
 bool UpdateService::requestInstall()
 {
-    if (!state_)
-        return false;
-    portENTER_CRITICAL(&state_->mux);
-    state_->snapshot.assets_only = false;
-    const bool available =
-        state_->snapshot.update_available &&
-        state_->manifest_url.length() &&
-        state_->firmware_url.length() &&
-        state_->assets_url.length();
-    portEXIT_CRITICAL(&state_->mux);
-    return available &&
-           start_worker(*state_, WorkerAction::Install);
+    return state_ && start_worker(*state_, WorkerAction::Install);
 }
 
 bool UpdateService::requestAssetRefresh()
 {
-    if (!state_)
+    if (!state_ || !snapshot().supported ||
+        !start_worker(*state_, WorkerAction::RefreshAssets))
         return false;
-    portENTER_CRITICAL(&state_->mux);
-    const bool available = state_->snapshot.supported &&
-        !state_->worker && !state_->snapshot.busy &&
-        !state_->snapshot.reboot_required;
-    if (available)
-        state_->snapshot.assets_only = true;
-    portEXIT_CRITICAL(&state_->mux);
-    if (!available)
-        return false;
-    if (!start_worker(*state_, WorkerAction::RefreshAssets))
-    {
-        portENTER_CRITICAL(&state_->mux);
-        state_->snapshot.assets_only = false;
-        portEXIT_CRITICAL(&state_->mux);
-        return false;
-    }
     portENTER_CRITICAL(&state_->mux);
     state_->asset_refresh_requested = false;
     portEXIT_CRITICAL(&state_->mux);
@@ -232,22 +192,19 @@ void UpdateService::dismiss(bool ignore_version)
 {
     if (!state_)
         return;
+    char ignored[32] = {};
     portENTER_CRITICAL(&state_->mux);
     state_->snapshot.prompt_pending = false;
     if (ignore_version)
     {
-        state_->ignored_version =
-            state_->snapshot.latest_version;
-        if (state_->preferences)
-            state_->preferences->putString(
-                "otaIgnored", state_->ignored_version);
+        copy_text(ignored, sizeof(ignored), state_->snapshot.latest_version);
+        copy_text(state_->ignored_version, sizeof(state_->ignored_version), ignored);
     }
     else
-    {
-        state_->prompt_snoozed_until_ms =
-            millis() + kLaterIntervalMs;
-    }
+        state_->prompt_snoozed_until_ms = millis() + kLaterIntervalMs;
     portEXIT_CRITICAL(&state_->mux);
+    if (ignore_version && state_->preferences)
+        state_->preferences->putString("otaIgnored", ignored);
 }
 
 bool UpdateService::consumePrompt()

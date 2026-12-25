@@ -235,9 +235,9 @@ bool perform_asset_refresh(UpdateService::State &state)
     String manifest_url;
     String assets_url;
     char target_version[32] = {};
-    portENTER_CRITICAL(&state.mux);
     manifest_url = state.manifest_url;
     assets_url = state.assets_url;
+    portENTER_CRITICAL(&state.mux);
     strlcpy(target_version, state.snapshot.latest_version,
         sizeof(target_version));
     portEXIT_CRITICAL(&state.mux);

@@ -9,6 +9,7 @@ bool close_manual_upload(
     if (!success && state.manual_update_started && Update.isRunning())
         Update.abort();
     portENTER_CRITICAL(&state.mux);
+    state.admission.finish(state.manual_generation);
     state.manual_upload = false;
     state.manual_update_started = false;
     state.manual_prefix_length = 0;
@@ -41,12 +42,14 @@ bool UpdateService::beginManualFirmware(const char *filename)
     return false;
 #else
     portENTER_CRITICAL(&state_->mux);
-    if (state_->worker || state_->snapshot.busy ||
-        state_->snapshot.reboot_required || state_->manual_upload)
+    const auto generation = state_->admission.reserve(
+        state_->snapshot.busy, state_->snapshot.reboot_required);
+    if (!generation)
     {
         portEXIT_CRITICAL(&state_->mux);
         return false;
     }
+    state_->manual_generation = generation;
     state_->manual_upload = true;
     state_->snapshot.busy = true;
     state_->manual_written = 0;
