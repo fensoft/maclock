@@ -39,7 +39,8 @@ struct UpdateService::State
     bool pending_verify = false;
     bool mounted = false;
     uint32_t last_check_ms = 0;
-    uint32_t prompt_snoozed_until_ms = 0;
+    bool prompt_snoozed = false;
+    uint32_t prompt_snoozed_at_ms = 0;
     char ignored_version[32] = {};
     String release_etag;
     String manifest_url;

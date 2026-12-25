@@ -79,6 +79,26 @@ int main()
     updates.tick(wifi, true, true);
     assert(!scheduled);
     wifi.connected = wifi.services_ready = true;
+    // A zero-initialized deadline is not a snooze. The second half of a
+    // 32-bit uptime must not suppress a new prompt.
+    now = 0x80000010U;
+    device.snapshot.update_available = true;
+    strcpy(device.snapshot.latest_version, "1.5.0");
+    updates.tick(wifi, true, false);
+    assert(updates.consumePrompt());
+    constexpr uint32_t day = 24U * 60 * 60 * 1000;
+    now = UINT32_MAX - day + 1; // delay ends exactly at zero
+    updates.dismiss(false);
+    now += day - 1;
+    updates.tick(wifi, true, false);
+    assert(!updates.consumePrompt());
+    ++now;
+    updates.tick(wifi, true, false);
+    assert(updates.consumePrompt());
+    updates.dismiss(true);
+    updates.tick(wifi, true, false);
+    assert(!updates.consumePrompt());
+    device.snapshot.update_available = false;
     device.pending_verify = true;
     assert(!updates.requestCheck() && !updates.needsNetworkCheck(wifi));
     device.pending_verify = false;
@@ -111,6 +131,15 @@ int main()
     wifi.connected = true;
     updates.tick(wifi, true, true);
     assert(checks == 2 && !updates.networkOperationActive());
+    assert(!updates.consumePrompt());
+    now = day;
+    updates.tick(wifi, false, false);
+    assert(!updates.consumePrompt());
+    updates.tick(wifi, true, false);
+    assert(updates.consumePrompt());
+    now += 0x80000001U;
+    updates.tick(wifi, true, false);
+    assert(updates.consumePrompt()); // the old snooze cannot reactivate
     assert(updates.requestInstall() && installs == 1 && updates.snapshot().reboot_required);
     assert(!updates.requestInstall() && !updates.requestCheck() && !updates.requestAssetRefresh());
     assert(!updates.needsAssetRefresh(wifi) && !updates.needsNetworkCheck(wifi));

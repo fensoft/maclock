@@ -94,21 +94,19 @@ void UpdateService::tick(
 {
     if (!state_)
         return;
-    const uint32_t now = millis();
     if (allow_network_check && needsNetworkCheck(wifi))
         start_worker(*state_, WorkerAction::Check);
+    const uint32_t now = millis();
     portENTER_CRITICAL(&state_->mux);
-    if (state_->admission.owner || state_->snapshot.reboot_required || !allow_device_prompt ||
-        static_cast<int32_t>(
-            state_->prompt_snoozed_until_ms - now) > 0)
-    {
-        state_->snapshot.prompt_pending = false;
-    }
-    else if (state_->snapshot.update_available &&
-             strcasecmp(state_->snapshot.latest_version, state_->ignored_version) != 0)
-    {
-        state_->snapshot.prompt_pending = true;
-    }
+    // Expire the snooze even while the screen is busy. An inactive deadline
+    // must not become a future deadline when the high bit of millis flips.
+    if (state_->prompt_snoozed &&
+        now - state_->prompt_snoozed_at_ms >= kLaterIntervalMs)
+        state_->prompt_snoozed = false;
+    state_->snapshot.prompt_pending =
+        allow_device_prompt && state_->admission.available(*state_) &&
+        !state_->prompt_snoozed && state_->snapshot.update_available &&
+        strcasecmp(state_->snapshot.latest_version, state_->ignored_version) != 0;
     portEXIT_CRITICAL(&state_->mux);
 }
 
@@ -201,13 +199,14 @@ void UpdateService::dismiss(bool ignore_version)
     char ignored[32] = {};
     portENTER_CRITICAL(&state_->mux);
     state_->snapshot.prompt_pending = false;
+    state_->prompt_snoozed = !ignore_version;
     if (ignore_version)
     {
         strlcpy(ignored, state_->snapshot.latest_version, sizeof(ignored));
         strlcpy(state_->ignored_version, ignored, sizeof(state_->ignored_version));
     }
     else
-        state_->prompt_snoozed_until_ms = millis() + kLaterIntervalMs;
+        state_->prompt_snoozed_at_ms = millis();
     portEXIT_CRITICAL(&state_->mux);
     if (ignore_version && state_->preferences)
         state_->preferences->putString("otaIgnored", ignored);

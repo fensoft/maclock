@@ -899,8 +899,9 @@ bool perform_check(UpdateService::State &state)
         sizeof(state.snapshot.release_notes),
         document["body"] | "");
     state.snapshot.update_available = available;
-    state.snapshot.prompt_pending =
-        available && strcasecmp(version.c_str(), state.ignored_version) != 0;
+    // Only the loop scheduler may raise a prompt. A dismissal can race
+    // this response, and the worker has not released admission yet.
+    state.snapshot.prompt_pending = false;
     state.snapshot.stage = available
                                ? UpdateStage::Available
                                : UpdateStage::UpToDate;
