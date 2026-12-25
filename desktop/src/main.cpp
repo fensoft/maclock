@@ -22,6 +22,7 @@ enum class SelfTestMode
     Verify,
     Visual,
     Legacy,
+    Rotary,
     Manual
 };
 
@@ -50,7 +51,7 @@ void print_usage(const char *program)
         << "  --headless\n"
         << "  --run-for-ms MILLISECONDS\n"
         << "  --framebuffer-out PATH\n"
-        << "  --self-test write|verify|visual|legacy|manual\n";
+        << "  --self-test write|verify|visual|legacy|manual|rotary\n";
 }
 
 bool parse_startup(
@@ -173,6 +174,8 @@ bool parse_options(
                 self_test = SelfTestMode::Visual;
             else if (std::strcmp(value, "legacy") == 0)
                 self_test = SelfTestMode::Legacy;
+            else if (std::strcmp(value, "rotary") == 0)
+                self_test = SelfTestMode::Rotary;
             else if (std::strcmp(value, "manual") == 0)
                 self_test = SelfTestMode::Manual;
             else
@@ -226,6 +229,12 @@ int main(int argc, char **argv)
         options.startup = LocalStartupMode::Clock;
         std::srand(42);
     }
+    if (self_test == SelfTestMode::Rotary)
+    {
+        if (options.state_directory.empty() || options.data_directory.empty() ||
+            !options.touch_disconnected) return 2;
+        options.startup = LocalStartupMode::Config;
+    }
     LocalMaclockHal hal(std::move(options));
     signal_hal = &hal;
     maclock_install_hal(hal);
@@ -235,6 +244,13 @@ int main(int argc, char **argv)
     {
         std::cerr << "Could not initialize LocalMaclockHal\n";
         return 1;
+    }
+    if (self_test == SelfTestMode::Rotary)
+    {
+        MaclockApp app(hal);
+        const bool passed = checkRotarySettings(app);
+        maclock_local_freertos_shutdown();
+        return passed ? 0 : 1;
     }
     if (capture)
     {

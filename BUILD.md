@@ -295,6 +295,12 @@ clock view (three storage arrays and ten departure-board variant tables),
 then compares the recovered frame with the reference. The desktop HAL also
 tests capability filtering and retry. These tests do not model fragmentation.
 
+Run `python3 -B -m unittest discover -s tests -k rotary_seconds -v` to
+exercise the panel → restart → encoder → restart → panel path for both
+Continuous Seconds values. It starts the simulator without the FT6336 and
+drives GPIO 2 and encoder counts, not direct LVGL events. The rotary self-test
+changes preferences; keep its state and data directories disposable.
+
 For **disposable profiles only**, setting `MACLOCK_TEST_FREE_BYTES=512` at
 simulator startup caps logical file growth to 512 bytes above the initial
 merged volume. A write crossing the limit returns a short count. Deleting a

@@ -739,6 +739,28 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(neighbor.read_bytes(), b"keep")
         self.assertFalse(list(self.live.glob(".maclock-upload-*")))
 
+    def test_rotary_seconds_round_trip_without_touchscreen(self):
+        for enabled in (1, 0):
+            api = self.base.split("configuration/")[0]
+            values = dict(language=0, brightness=12, hourFormat=0, showSeconds=1,
+                          animationSpeed=0, colonBlink=0, continuousSeconds=enabled,
+                          customClockFace="mine", loadingScreen="custom")
+            with urlopen(api + "appearance", urlencode(values).encode(), timeout=5) as response:
+                self.assertTrue(json.load(response)["ok"])
+            self.stop()
+            run = subprocess.run([
+                os.environ["MACLOCK_SIMULATOR"], "--self-test", "rotary", "--touch-disconnected",
+                "--data-dir", str(self.data), "--state-dir", str(self.live.parent),
+            ], capture_output=True, timeout=30, text=True,
+                env=dict(os.environ, http_proxy="http://127.0.0.1:1", https_proxy="http://127.0.0.1:1"))
+            self.assertEqual(run.returncode, 0, run.stderr + run.stdout)
+            self.assertIn(f"Continuous seconds: {enabled} -> {1 - enabled}", run.stdout)
+            self.start()
+            with urlopen(self.base.split("configuration/")[0] + "state", timeout=5) as response:
+                saved = json.load(response)["appearance"]
+            self.assertEqual(saved["continuousSeconds"], not enabled)
+            self.assertEqual(saved["brightness"], 12)
+
     def test_virtual_flash_short_write_preserves_old_disk_and_allows_retry(self):
         self.stop()
         self.start({"MACLOCK_TEST_FREE_BYTES": "512"})

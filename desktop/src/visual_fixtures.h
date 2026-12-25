@@ -5,9 +5,58 @@
 #include "alarm_ui_internal.h"
 #include <esp_heap_caps.h>
 #include <TFT_eSPI.h>
+#include <Arduino.h>
 #include <cstdlib>
 #include <cstdio>
 #include <string>
+
+// No direct event dispatch: drive the encoder, GPIO debounce and loop.
+static bool checkRotarySettings(MaclockApp &app)
+{
+    app.begin();
+    app.tick();
+    const auto &boot = app.localViews().boot;
+    if (app.touchscreenAvailable() || !boot.panel || lv_obj_has_flag(boot.panel, LV_OBJ_FLAG_HIDDEN))
+        return false;
+    const auto turnAndPress = [&](lv_obj_t *target, int direction, auto changed) {
+        for (unsigned step = 0; step < 96 && !lv_obj_has_state(target, LV_STATE_FOCUSED); ++step)
+        {
+            app.input().setEncoderPosition(app.input().encoderPosition() + direction);
+            app.tick();
+        }
+        if (!lv_obj_has_state(target, LV_STATE_FOCUSED)) return false;
+        digitalWrite(GPIO_TOUCH, LOW);
+        const auto start = millis();
+        while (!changed() && millis() - start < 1500)
+        {
+            app.tick();
+            delay(10);
+        }
+        digitalWrite(GPIO_TOUCH, HIGH);
+        const auto release = millis();
+        do {
+            app.tick();
+            delay(10);
+        } while (millis() - release < 150);
+        return changed();
+    };
+    const bool before = app.settings().face_customization.continuous_seconds;
+    auto *display = lv_obj_get_parent(boot.section_labels[BOOT_OPTIONS_SECTION_DISPLAY]);
+    if (!turnAndPress(display, 1, [&] { return boot.page == BOOT_OPTIONS_CLOCK_FACE; }) ||
+        !turnAndPress(boot.next, -1, [&] { return boot.page == BOOT_OPTIONS_FACE_SETTINGS; }) ||
+        !turnAndPress(boot.continuous_seconds_options, 1, [&] {
+            return app.settings().face_customization.continuous_seconds != before;
+        }) ||
+        !turnAndPress(boot.exit, 1, [&] { return boot.page == BOOT_OPTIONS_HOME; }) ||
+        !turnAndPress(boot.exit, -1, [&] { return lv_obj_has_flag(boot.panel, LV_OBJ_FLAG_HIDDEN); }))
+    {
+        std::fprintf(stderr, "Rotary navigation failed on page %d\n", int(boot.page));
+        return false;
+    }
+    std::printf("Continuous seconds: %d -> %d\n", before,
+                app.settings().face_customization.continuous_seconds);
+    return true;
+}
 
 static bool checkPreviewOwners()
 {
