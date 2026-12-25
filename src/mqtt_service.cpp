@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "mqtt_service.h"
 #include "mqtt_service_internal.h"
 

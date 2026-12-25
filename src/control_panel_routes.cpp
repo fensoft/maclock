@@ -1,4 +1,9 @@
 #include "control_panel_internal.h"
+#include "runtime_metrics.h"
+#if defined(ARDUINO_ARCH_ESP32) && !defined(MACLOCK_LOCAL)
+#include <esp_heap_caps.h>
+#endif
+#include "control_panel_runtime.inc"
 
 #define g_events (active_control_panel->state().events)
 #define g_server (active_control_panel->state().server)
@@ -10,6 +15,7 @@ void register_control_panel_routes()
 {
     if (g_routes_ready) return;
     g_server.on("/", HTTP_GET, send_control_page);
+    g_server.on("/api/diagnostics/runtime", HTTP_GET, send_runtime_metrics);
     register_control_panel_settings_routes(g_server);
     register_control_panel_clockface_routes(g_server);
     register_control_panel_loading_routes(g_server);

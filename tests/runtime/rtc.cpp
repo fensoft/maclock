@@ -12,6 +12,7 @@ TwoWire Wire;
 void HardwareSerial::println(const char *) {}
 const char *tr(const char *text) { return text; }
 void delay(uint32_t n) { ticks += n; }
+uint32_t micros() { return ticks * 1000; }
 uint32_t millis() { return ticks; }
 bool I2cBus::present(uint8_t) { return ::present; }
 TwoWire &I2cBus::wire() { return Wire; }

@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "clock_offset.h"
 #include "checked_preferences.h"
 #include "wifi_mode_internal.h"
@@ -556,6 +557,7 @@ static void wifi_task(void *parameter)
 
     for (;;)
     {
+        runtime_metrics::sampleStack(runtime_metrics::Task::Wifi);
         if (g_pause_requested)
         {
             disconnect_wifi();

@@ -11,6 +11,7 @@
 
 struct InputSnapshot
 {
+    uint32_t edge_us = 0;
     bool floppy = false;
     bool alarm = false;
     bool clock = false;

@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "control_panel_upload.h"
 
 #include <lvgl.h>
@@ -41,6 +42,7 @@ bool valid_signature(File &file, ControlPanelUpload::Type type)
 
 bool decodes(const String &path)
 {
+    runtime_metrics::Scope profile(runtime_metrics::Metric::Image);
     const String source = String("S:") + path;
     lv_image_decoder_dsc_t dsc{};
     lv_image_decoder_args_t args{};

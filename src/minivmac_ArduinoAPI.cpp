@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include <atomic>
 #include <new>
 #include "emulator_session.h"
@@ -323,6 +324,7 @@ static void EmulatorAudioTask(void *param)
 #endif
     }
 
+    runtime_metrics::sampleStack(runtime_metrics::Task::EmulatorAudio, true);
     EmulatorAudioStopped = true;
     vTaskDelete(NULL);
 }
@@ -790,6 +792,7 @@ void RenderTask(void *Param)
         if (!screen_ptr || !region.valid)
             continue;
 
+        runtime_metrics::Scope frame(runtime_metrics::Metric::Render);
         xSemaphoreTake(DisplayLock, portMAX_DELAY);
         DrawScreenRegion(screen_ptr, region);
         if ((int32_t)(EmulatorOverlayUntilMs - millis()) > 0)
@@ -800,6 +803,7 @@ void RenderTask(void *Param)
         xSemaphoreGive(DisplayLock);
     }
 
+    runtime_metrics::sampleStack(runtime_metrics::Task::Render, true);
     RenderStopped = true;
     vTaskDelete(NULL);
 }

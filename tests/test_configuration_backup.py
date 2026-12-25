@@ -272,3 +272,14 @@ class BackupTests(unittest.TestCase):
                           "downloaded/test.mp3": b"partial"}, 400)
             self.assertEqual(self.export(), before)
             self.assertFalse((self.live / ".maclock-restore").exists())
+
+    def test_runtime_diagnostics(self):
+        url = self.base.split("configuration/")[0] + "diagnostics/runtime"
+        with urlopen(url, timeout=5) as response:
+            metrics = json.load(response)
+        self.assertEqual((metrics["target"], metrics["unit"]), ("desktop", "us"))
+        for key in ["tick", "loopGap", "httpPoll", "archiveStream"]:
+            row = metrics["latency"][key]
+            self.assertGreater(row["count"], 0)
+            samples = [row[field] for field in ("p50", "p95", "p99", "max")]
+            self.assertEqual(samples, sorted(samples))

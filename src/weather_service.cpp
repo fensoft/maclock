@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "weather_service.h"
 
 #include <Arduino.h>
@@ -52,6 +53,7 @@ void WeatherService::begin()
 
 WeatherReading WeatherService::read()
 {
+    runtime_metrics::Scope profile(runtime_metrics::Metric::I2c);
     WeatherReading reading;
     switch (type_)
     {

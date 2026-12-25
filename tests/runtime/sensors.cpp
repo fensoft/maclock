@@ -3,6 +3,7 @@
 #include <EEPROM.h>
 #include <cassert>
 
+uint32_t micros() { return 0; }
 TwoWire Wire;
 EEPROMClass EEPROM;
 HardwareSerial Serial;

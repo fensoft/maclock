@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "control_panel.h"
 
 #include <ArduinoJson.h>
@@ -194,6 +195,7 @@ void ControlPanelService::tick(const WifiModeSnapshot &wifi)
             wifi.ip_address);
         start_minivmac_bootstrap(*this);
     }
+    runtime_metrics::Scope profile(runtime_metrics::Metric::HttpPoll);
     g_server.handleClient();
     // Multipart callbacks are synchronous. A disconnected client may not
     // reach the final request handler.

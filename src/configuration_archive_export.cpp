@@ -13,6 +13,7 @@ struct ExportEntry
 static bool calculate_file_crc(
     ExportEntry &entry, String &error)
 {
+    runtime_metrics::Scope profile(runtime_metrics::Metric::ArchiveCrc);
     fs::File file =
         LittleFS.open(entry.source_path.c_str(), "r");
     if (!file || file.isDirectory() ||
@@ -139,6 +140,7 @@ static void send_binary(
 static void stream_zip(
     WebServer &server, std::vector<ExportEntry> &entries)
 {
+    runtime_metrics::Scope profile(runtime_metrics::Metric::ArchiveStream);
     uint32_t offset = 0;
     uint8_t header[46] = {};
     uint8_t buffer[kIoBufferSize];

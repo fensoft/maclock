@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "rtc_service.h"
 
 #include <Arduino.h>
@@ -93,6 +94,7 @@ DateTime RtcService::now()
         software_epoch_ += elapsed;
         return DateTime(software_epoch_);
     }
+    runtime_metrics::Scope profile(runtime_metrics::Metric::I2c);
     source_ = Source::Unsynchronized;
     if ((type_ == Type::Ds1307 && ds1307_.isrunning()) ||
         (type_ == Type::Ds3231 && !ds3231_.lostPower()))

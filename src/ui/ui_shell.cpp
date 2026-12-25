@@ -247,6 +247,7 @@ void UiShell::hideAll()
 
 static lv_draw_buf_t *load_png_once(const char *path)
 {
+    runtime_metrics::Scope profile(runtime_metrics::Metric::Image);
     lv_image_decoder_dsc_t dsc;
     if (lv_image_decoder_open(&dsc, path, NULL) != LV_RESULT_OK)
         return NULL;

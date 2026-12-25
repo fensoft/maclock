@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "display_service.h"
 
 #include <LittleFS.h>
@@ -124,6 +125,7 @@ void DisplayService::flush(
     const lv_area_t *area,
     uint8_t *pixels)
 {
+    runtime_metrics::Scope profile(runtime_metrics::Metric::Flush);
     auto *self = static_cast<DisplayService *>(
         lv_display_get_user_data(display));
     const uint32_t width = area->x2 - area->x1 + 1;
@@ -142,6 +144,8 @@ void DisplayService::flush(
         reinterpret_cast<uint16_t *>(pixels),
         width * height,
         true);
+    if (lv_display_flush_is_last(display))
+        runtime_metrics::visible();
     lv_display_flush_ready(display);
 }
 
@@ -182,8 +186,13 @@ void DisplayService::readTouch(
     lv_indev_t *input, lv_indev_data_t *data)
 {
     (void)input;
-    if (touch_touched())
+    static bool pressed = false;
+    const bool was_pressed = pressed;
+    pressed = touch_touched();
+    if (pressed)
     {
+        if (!was_pressed)
+            runtime_metrics::input(micros());
         data->state = LV_INDEV_STATE_PRESSED;
         data->point.x = touch_last_x;
         data->point.y = touch_last_y;

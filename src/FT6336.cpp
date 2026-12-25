@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "Arduino.h"
 #include <FT6336.h>
 #include <Wire.h>
@@ -118,6 +119,7 @@ void FT6336::writeBlockData(uint16_t reg, uint8_t *val, uint8_t size) {
   Wire.endTransmission();
 }
 bool FT6336::readBlockData(uint8_t *buf, uint16_t reg, uint8_t size) {
+    runtime_metrics::Scope profile(runtime_metrics::Metric::I2c);
   Wire.beginTransmission(addr);
   const bool written = Wire.write(lowByte(reg)) == 1;
   if (Wire.endTransmission() != 0 || !written ||

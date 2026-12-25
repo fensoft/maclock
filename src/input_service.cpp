@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "input_service.h"
 
 #include <Arduino.h>
@@ -116,6 +117,7 @@ void InputService::runTask()
             vTaskDelay(1);
             continue;
         }
+        runtime_metrics::sampleStack(runtime_metrics::Task::Input);
         sample();
         vTaskDelay(pdMS_TO_TICKS(20));
     }
@@ -128,6 +130,10 @@ void InputService::sample()
     const bool clock = digitalRead(GPIO_CLOCK) == LOW;
     const bool touched = touch_.update();
     portENTER_CRITICAL(&state_mux_);
+    if (!state_.alarm && !state_.clock && !state_.touch &&
+        ((alarm && !previous_alarm) || (clock && !previous_clock) ||
+         (touched && !previous_touch)))
+        state_.edge_us = micros();
     state_.floppy = floppy;
     if (alarm && !previous_alarm)
         state_.alarm = true;

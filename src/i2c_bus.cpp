@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "i2c_bus.h"
 
 void I2cBus::begin(int sda, int scl, uint32_t frequency)
@@ -16,6 +17,7 @@ bool I2cBus::readRegister(uint8_t address,
                           uint8_t reg,
                           uint8_t &value)
 {
+    runtime_metrics::Scope profile(runtime_metrics::Metric::I2c);
     wire_.beginTransmission(address);
     wire_.write(reg);
     if (wire_.endTransmission(false) != 0)

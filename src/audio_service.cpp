@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #include "audio_service.h"
 #include <new>
 
@@ -209,13 +210,17 @@ void AudioService::runTask()
             vTaskDelay(1);
             continue;
         }
+        runtime_metrics::sampleStack(runtime_metrics::Task::Audio);
         bool is_running = false;
         if (lock_)
             xSemaphoreTake(lock_, portMAX_DELAY);
         if (decoder_ && decoder_->isRunning())
         {
             is_running = true;
-            if (!decoder_->loop())
+            const uint32_t start = micros();
+            const bool more = decoder_->loop();
+            runtime_metrics::observe(runtime_metrics::Metric::Audio, micros() - start);
+            if (!more)
             {
                 AudioOutputI2S *audio_output =
                     display_.audioOutput();

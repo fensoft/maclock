@@ -1,0 +1,52 @@
+# Runtime profile
+
+On a connected station or isolated simulator, GET `/api/diagnostics/runtime`
+returns a read-only JSON snapshot. It contains no paths, credentials, or
+payloads. For example, with the control panel's origin in `MACLOCK_URL`:
+
+```sh
+curl -fsS "$MACLOCK_URL/api/diagnostics/runtime" |
+    jq '{target,uptimeMs,tasks,heapBytes,stackLowBytes,latency}'
+```
+
+All durations are microseconds. Count and max are exact until the 32-bit
+count saturates; p50, p95 and p99 are bounded histogram estimates rounded
+up to a bucket edge and capped at the observed maximum. Zero samples mean
+unobserved, not instant. Use a fresh boot for each comparison. Do not
+subtract percentiles. The diagnostic request itself is included on the
+*next* poll.
+
+- `loopGap` measures start-to-start and `tick` measures loop work. Synchronous
+  emulator sessions are excluded. `render` counts emulator region draws.
+- `inputToFlush` is a proxy: oldest pending sampled button, touchscreen
+  press or observed encoder change through the next complete LVGL flush.
+  Coalesced events count once. Unrelated redraws can complete the sample;
+  this does not measure optical panel latency or sound.
+- `httpPoll` includes idle server polls and synchronous upload cleanup. Inspect
+  max as well as percentiles. Compare `archiveFileCrc` (per file, also used
+  for import verification) with `archiveStream` (per export).
+- `mqttConnect` includes setup and synchronous subscriptions; desktop
+  asynchronous connection completion is not measured. `imageDecode` covers
+  explicit preload and upload validation, not all LVGL-internal decodes.
+  `audioDecode` is one MP3 decoder step. `i2c` covers register, touch,
+  RTC and weather reads, including driver overhead.
+- On ESP32 only, heap snapshots separate internal byte-addressable memory
+  and PSRAM (current free, historical minimum free, current largest block).
+  Task count is instantaneous. Stack low-water samples are in bytes, taken
+  by each worker at most every 30 seconds or on emulator worker exit.
+
+## Comparison protocol
+
+Use the same build, disposable storage and input sequence. Capture a quiet
+clock and separate runs with the heaviest face, slideshow, scheduled alarm,
+backup export, slow browser, offline broker and asset check. Record the
+build, target, elapsed time, sample counts, p50/p95/p99 and maximum. Repeat
+with synthetic emulator media for 50 launches, checking task count, largest
+block, render count and clock audio restart after each exit. Never use a
+personal ROM or disk for fault injection.
+
+The initial normal-operation goals are p95 feedback under 100 ms and an
+audible alarm within one second. Validate with a physical display and audio
+capture before enforcing either goal. Desktop numbers are not board evidence.
+Run `sh tests/runtime/metrics.sh` for deterministic percentiles, saturation,
+concurrent updates, coalescing and microsecond wrap.

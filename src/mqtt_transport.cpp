@@ -76,6 +76,7 @@ void connected_client(MqttService::State &state)
 
 bool connect_client(MqttService::State &state, uint32_t now_ms)
 {
+    runtime_metrics::Scope profile(runtime_metrics::Metric::MqttConnect);
 #ifndef MACLOCK_LOCAL
     state.network.setConnectionTimeout(250);
     state.client.begin(

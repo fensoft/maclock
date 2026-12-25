@@ -1,3 +1,4 @@
+#include "runtime_metrics.h"
 #define MACLOCK_CONFIGURATION_ARCHIVE_COMBINED_SOURCE
 #include "project_file.h"
 #include "configuration_archive_zip.cpp"

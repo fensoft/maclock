@@ -175,6 +175,9 @@ void MaclockApp::begin()
 
 void MaclockApp::tick()
 {
+    runtime_metrics::beginLoop();
+    runtime_metrics::Scope loop_profile(runtime_metrics::Metric::Loop);
+    runtime_metrics::sampleStack(runtime_metrics::Task::Loop);
     hal_.pump();
     if (boot_recovery_)
     {
@@ -189,6 +192,10 @@ void MaclockApp::tick()
     const bool rotary_activity =
         screensaver_last_encoder_ != INT32_MIN &&
         observed_encoder != screensaver_last_encoder_;
+    if (inputs.clock || inputs.alarm || inputs.touch)
+        runtime_metrics::input(inputs.edge_us);
+    else if (rotary_activity)
+        runtime_metrics::input(micros());
     screensaver_last_encoder_ = observed_encoder;
     timer_service.update(now);
 
@@ -871,6 +878,9 @@ void MaclockApp::tick()
         }
         break;
     case UI_STATE_EMULATOR:
+        // A synchronous emulator session isn't loop latency.
+        loop_profile.discard();
+        runtime_metrics::loopState() = runtime_metrics::LoopState{};
         if (touchscreen_available_ && !run_emulator())
             Serial.println("Emulator unavailable; retry from Boot Options");
         requested_state_ = UI_STATE_BOOT_OPTIONS;
