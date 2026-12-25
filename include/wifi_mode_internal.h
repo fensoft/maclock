@@ -68,26 +68,29 @@ struct WifiService::State
     WifiBackupSettings pending_restore = {};
     bool restore_pending = false;
     uint32_t restore_due_ms = 0;
+
+    void lock_state() { if (lock) xSemaphoreTake(lock, portMAX_DELAY); }
+    void unlock_state() { if (lock) xSemaphoreGive(lock); }
+    void set_status(const char *text);
+    WifiSettings settings_snapshot();
+    void apply_backup_settings(const WifiBackupSettings &backup);
+
+    // Exclusively owned by the station worker.
+    void run_station();
+    void begin_station_connection(const WifiSettings &settings);
+    void disconnect_wifi();
+    void cache_station_details(bool connected);
+    void responsive_delay(uint32_t duration_ms);
+    bool geocode_city(WifiSettings &settings);
+    bool fetch_forecast(WifiSettings &settings);
+    bool synchronize_time(const WifiSettings &settings);
+
+    // Only the loop uses these, after the station worker acknowledges pause.
+    void scan_detected_networks();
+    void send_setup_page();
+    void save_setup();
+    void configure_portal_routes();
 };
-
-extern WifiService *active_wifi_service;
-
-inline WifiService::State &wifi_state()
-{
-    return active_wifi_service->state();
-}
-
-inline void lock_state()
-{
-    if (wifi_state().lock)
-        xSemaphoreTake(wifi_state().lock, portMAX_DELAY);
-}
-
-inline void unlock_state()
-{
-    if (wifi_state().lock)
-        xSemaphoreGive(wifi_state().lock);
-}
 
 template <size_t N>
 inline void copy_text(char (&destination)[N], const String &source)
@@ -102,41 +105,3 @@ inline void copy_text(char (&destination)[N], const char *source)
 }
 
 bool normalize_country_code(String &country);
-void set_status(const char *status);
-WifiSettings settings_snapshot();
-void apply_backup_settings(const WifiBackupSettings &backup);
-void disconnect_wifi();
-void cache_station_details(bool connected);
-void responsive_delay(uint32_t duration_ms);
-
-bool geocode_city(WifiSettings &settings);
-bool fetch_forecast(WifiSettings &settings);
-bool synchronize_time(const WifiSettings &settings);
-
-void wifi_settings_begin(Preferences &preferences);
-void wifi_station_start_task(WifiService &service);
-void wifi_portal_start();
-void wifi_portal_process();
-void wifi_portal_stop();
-
-#define g_preferences (wifi_state().preferences)
-#define g_lock (wifi_state().lock)
-#define g_task (wifi_state().task)
-#define g_settings (wifi_state().settings)
-#define g_snapshot (wifi_state().snapshot)
-#define g_dns_server (wifi_state().dns_server)
-#define g_web_server (wifi_state().web_server)
-#define g_pause_requested (wifi_state().handoff.requested())
-#define g_portal_active (wifi_state().portal_active)
-#define g_portal_routes_ready (wifi_state().portal_routes_ready)
-#define g_portal_server_active (wifi_state().portal_server_active)
-#define g_time_sync_pending (wifi_state().time_sync_pending)
-#define g_pending_local_epoch (wifi_state().pending_local_epoch)
-#define g_last_forecast_ms (wifi_state().last_forecast_ms)
-#define g_last_ntp_ms (wifi_state().last_ntp_ms)
-#define g_detected_networks (wifi_state().detected_networks)
-#define g_detected_network_count (wifi_state().detected_network_count)
-#define g_network_scan_succeeded (wifi_state().network_scan_succeeded)
-#define g_pending_restore (wifi_state().pending_restore)
-#define g_restore_pending (wifi_state().restore_pending)
-#define g_restore_due_ms (wifi_state().restore_due_ms)

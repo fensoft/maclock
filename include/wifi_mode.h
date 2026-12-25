@@ -69,8 +69,6 @@ public:
     bool pause();
     void resume();
 
-    State &state();
-
 private:
     State *state_ = nullptr;
 };

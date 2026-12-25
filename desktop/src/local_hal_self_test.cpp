@@ -16,6 +16,7 @@
 #include "local_maclock_hal.h"
 #include "alarm_ui.h"
 #include "settings_store.h"
+#include "wifi_mode.h"
 
 #include <httplib.h>
 
@@ -189,8 +190,30 @@ bool testSecondsPersistence(bool write)
                    "continuous and visible seconds disagree with saved values");
 }
 
+bool testWifiIsolation()
+{
+    // Do not start a network task. The settings and locks must belong
+    // to the service that received the command, not the last one created.
+    static Preferences first_store, second_store;
+    static WifiService first, second;
+    if (!first_store.begin("wifi-a", false) || !second_store.begin("wifi-b", false))
+        return false;
+    first.begin(first_store);
+    second.begin(second_store);
+    first.setEnabled(false);
+    second.setEnabled(true);
+    return require(first.setLocation("Nantes", "fr") && second.setLocation("Rome", "it") &&
+                   !first.snapshot().enabled && second.snapshot().enabled &&
+                   first_store.getString("wifi_city", "") == "Nantes" &&
+                   second_store.getString("wifi_city", "") == "Rome" &&
+                   !strcmp(first.backupSettings().country, "FR") &&
+                   !strcmp(second.backupSettings().country, "IT"),
+                   "Wi-Fi settings leaked across service instances");
+}
+
 bool writePersistence()
 {
+    if (!testWifiIsolation()) return false;
     Preferences preferences;
     if (!require(
             preferences.begin("hal-test", false),
