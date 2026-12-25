@@ -46,3 +46,10 @@ class UiSources(unittest.TestCase):
 
     def test_update_units(self):
         self.check_service_units("update_")
+
+    def test_editor_contexts(self):
+        for pattern in ["src/alarm_*.cpp","include/alarm_ui_internal.h","src/timer_ui.cpp","src/datetime_ui.cpp"]:
+            for unit in ROOT.glob(pattern):
+                source = unit.read_text()
+                for marker in ["active_alarm_service","active_timer_service","active_datetime_editor","#define g_"]:
+                    self.assertFalse(marker in source, f"{unit.name}: {marker}")

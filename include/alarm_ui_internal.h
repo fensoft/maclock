@@ -84,37 +84,11 @@ struct AlarmService::State
     const char *page_names[ALARM_PAGE_COUNT] = {};
 };
 
-extern AlarmService *active_alarm_service;
-
 void alarm_storage_begin(AlarmService &service, Preferences &preferences);
-bool alarm_storage_save();
+bool alarm_storage_save(AlarmService &owner);
 bool alarm_config_is_valid(const AlarmSettings &alarm);
-void alarm_editor_begin(lv_obj_t *screen, AppEventSink &events);
-void alarm_editor_hide();
-void alarm_editor_enter(const DateTime &now);
-void alarm_editor_show();
-void alarm_editor_refresh_language();
-void alarm_ringing_begin(lv_obj_t *screen);
-void alarm_ringing_hide();
-void alarm_ringing_show(size_t alarm_index);
-void alarm_ringing_update(size_t alarm_index, uint32_t elapsed_ms);
-void alarm_ringing_refresh_language();
-
-#define g_preferences (active_alarm_service->state().preferences)
-#define g_alarms (active_alarm_service->state().alarms)
-#define g_edit_alarms (active_alarm_service->state().edit_alarms)
-#define g_alarm_sound_paths (active_alarm_service->state().alarm_sound_paths)
-#define g_edit_alarm_sound_paths (active_alarm_service->state().edit_alarm_sound_paths)
-#define g_last_trigger_minute (active_alarm_service->state().last_trigger_minute)
-#define g_selected_alarm (active_alarm_service->state().selected_alarm)
-#define g_editor_page (active_alarm_service->state().editor_page)
-#define g_editor (active_alarm_service->state().editor)
-#define g_ringing (active_alarm_service->state().ringing)
-#define g_events (active_alarm_service->state().events)
-#define g_slot_map (active_alarm_service->state().slot_map)
-#define g_enabled_map (active_alarm_service->state().enabled_map)
-#define g_time_map (active_alarm_service->state().time_map)
-#define g_days_map (active_alarm_service->state().days_map)
-#define g_options_map (active_alarm_service->state().options_map)
-#define g_label_map (active_alarm_service->state().label_map)
-#define g_page_names (active_alarm_service->state().page_names)
+void alarm_ringing_begin(AlarmService &owner, lv_obj_t *screen);
+void alarm_ringing_hide(AlarmService &owner);
+void alarm_ringing_show(AlarmService &owner, size_t alarm_index);
+void alarm_ringing_update(AlarmService &owner, size_t alarm_index, uint32_t elapsed_ms);
+void alarm_ringing_refresh_language(AlarmService &owner);

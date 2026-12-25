@@ -61,7 +61,10 @@ private:
 
 class AlarmView
 {
+    AlarmService &service_;
+
 public:
+    explicit AlarmView(AlarmService &service) : service_(service) {}
     void begin(lv_obj_t *screen, AppEventSink &events);
     void hide();
     void enter(const DateTime &now, bool resume = false);

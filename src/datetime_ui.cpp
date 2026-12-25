@@ -44,62 +44,43 @@ struct DateTimeEditor::State
     AppEventSink *events = nullptr;
 };
 
-static DateTimeEditor *active_datetime_editor = nullptr;
-
-#define g_dt_ui (active_datetime_editor->state().ui)
-#define g_dt_spinboxes (active_datetime_editor->state().spinboxes)
-#define g_dt_spinbox_digits \
-    (active_datetime_editor->state().spinbox_digits)
-#define g_dt_spinbox_min (active_datetime_editor->state().spinbox_min)
-#define g_dt_spinbox_max (active_datetime_editor->state().spinbox_max)
-#define g_dt_spinbox_count \
-    (active_datetime_editor->state().spinbox_count)
-#define g_spinbox_style \
-    (active_datetime_editor->state().spinbox_style)
-#define g_spinbox_style_active \
-    (active_datetime_editor->state().spinbox_style_active)
-#define g_btn_style (active_datetime_editor->state().button_style)
-#define g_btn_style_pressed \
-    (active_datetime_editor->state().button_style_pressed)
-#define g_date_format (active_datetime_editor->state().date_format)
-#define g_events (active_datetime_editor->state().events)
-
-static void update_date_order()
+static void update_date_order(DateTimeEditor &owner)
 {
-    if (!g_dt_ui.date_row || !g_dt_ui.date_sep1 ||
-        !g_dt_ui.date_sep2)
+    auto &model = owner.state();
+    if (!model.ui.date_row || !model.ui.date_sep1 ||
+        !model.ui.date_sep2)
     {
         return;
     }
 
     const char *separator =
-        g_date_format == UI_DATE_FORMAT_YMD ? "-" : "/";
-    lv_label_set_text(g_dt_ui.date_sep1, separator);
-    lv_label_set_text(g_dt_ui.date_sep2, separator);
+        model.date_format == UI_DATE_FORMAT_YMD ? "-" : "/";
+    lv_label_set_text(model.ui.date_sep1, separator);
+    lv_label_set_text(model.ui.date_sep2, separator);
 
     lv_obj_t *ordered[5] = {};
-    switch (g_date_format)
+    switch (model.date_format)
     {
     case UI_DATE_FORMAT_MDY:
-        ordered[0] = lv_obj_get_parent(g_dt_ui.month);
-        ordered[1] = g_dt_ui.date_sep1;
-        ordered[2] = lv_obj_get_parent(g_dt_ui.day);
-        ordered[3] = g_dt_ui.date_sep2;
-        ordered[4] = lv_obj_get_parent(g_dt_ui.year);
+        ordered[0] = lv_obj_get_parent(model.ui.month);
+        ordered[1] = model.ui.date_sep1;
+        ordered[2] = lv_obj_get_parent(model.ui.day);
+        ordered[3] = model.ui.date_sep2;
+        ordered[4] = lv_obj_get_parent(model.ui.year);
         break;
     case UI_DATE_FORMAT_YMD:
-        ordered[0] = lv_obj_get_parent(g_dt_ui.year);
-        ordered[1] = g_dt_ui.date_sep1;
-        ordered[2] = lv_obj_get_parent(g_dt_ui.month);
-        ordered[3] = g_dt_ui.date_sep2;
-        ordered[4] = lv_obj_get_parent(g_dt_ui.day);
+        ordered[0] = lv_obj_get_parent(model.ui.year);
+        ordered[1] = model.ui.date_sep1;
+        ordered[2] = lv_obj_get_parent(model.ui.month);
+        ordered[3] = model.ui.date_sep2;
+        ordered[4] = lv_obj_get_parent(model.ui.day);
         break;
     default:
-        ordered[0] = lv_obj_get_parent(g_dt_ui.day);
-        ordered[1] = g_dt_ui.date_sep1;
-        ordered[2] = lv_obj_get_parent(g_dt_ui.month);
-        ordered[3] = g_dt_ui.date_sep2;
-        ordered[4] = lv_obj_get_parent(g_dt_ui.year);
+        ordered[0] = lv_obj_get_parent(model.ui.day);
+        ordered[1] = model.ui.date_sep1;
+        ordered[2] = lv_obj_get_parent(model.ui.month);
+        ordered[3] = model.ui.date_sep2;
+        ordered[4] = lv_obj_get_parent(model.ui.year);
         break;
     }
 
@@ -107,14 +88,15 @@ static void update_date_order()
         lv_obj_move_to_index(ordered[i], i);
 }
 
-static void select_last_digit(lv_obj_t *spinbox)
+static void select_last_digit(DateTimeEditor &owner, lv_obj_t *spinbox)
 {
-    for (int i = 0; i < g_dt_spinbox_count; ++i)
+    auto &model = owner.state();
+    for (int i = 0; i < model.spinbox_count; ++i)
     {
-        if (g_dt_spinboxes[i] == spinbox)
+        if (model.spinboxes[i] == spinbox)
         {
             lv_spinbox_set_step(spinbox, 1);
-            lv_spinbox_set_cursor_pos(spinbox, g_dt_spinbox_digits[i] - 1);
+            lv_spinbox_set_cursor_pos(spinbox, model.spinbox_digits[i] - 1);
             break;
         }
     }
@@ -122,89 +104,98 @@ static void select_last_digit(lv_obj_t *spinbox)
 
 static void spinbox_focus_event(lv_event_t *e)
 {
-    lv_obj_t *spinbox = (lv_obj_t *)lv_event_get_user_data(e);
+    auto &owner = *static_cast<DateTimeEditor *>(lv_event_get_user_data(e));
+    auto &model = owner.state();
+    lv_obj_t *target = static_cast<lv_obj_t *>(lv_event_get_current_target(e));
+    lv_obj_t *spinbox = static_cast<lv_obj_t *>(lv_obj_get_user_data(target));
     if (!spinbox)
-        spinbox = (lv_obj_t *)lv_event_get_target(e);
-    g_dt_ui.active_spinbox = spinbox;
-    for (int i = 0; i < g_dt_spinbox_count; ++i)
-        lv_obj_clear_state(g_dt_spinboxes[i], LV_STATE_CHECKED);
-    if (g_dt_ui.active_spinbox)
-        lv_obj_add_state(g_dt_ui.active_spinbox, LV_STATE_CHECKED);
+        spinbox = target;
+    model.ui.active_spinbox = spinbox;
+    for (int i = 0; i < model.spinbox_count; ++i)
+        lv_obj_clear_state(model.spinboxes[i], LV_STATE_CHECKED);
+    if (model.ui.active_spinbox)
+        lv_obj_add_state(model.ui.active_spinbox, LV_STATE_CHECKED);
 
-    if (g_dt_ui.active_spinbox)
-        select_last_digit(g_dt_ui.active_spinbox);
+    if (model.ui.active_spinbox)
+        select_last_digit(owner, model.ui.active_spinbox);
 }
 
 static void plus_event(lv_event_t *e)
 {
-    (void)e;
-    if (!g_dt_ui.active_spinbox)
+    auto &owner = *static_cast<DateTimeEditor *>(lv_event_get_user_data(e));
+    auto &model = owner.state();
+    if (!model.ui.active_spinbox)
         return;
 
-    for (int i = 0; i < g_dt_spinbox_count; ++i)
+    for (int i = 0; i < model.spinbox_count; ++i)
     {
-        if (g_dt_spinboxes[i] == g_dt_ui.active_spinbox)
+        if (model.spinboxes[i] == model.ui.active_spinbox)
         {
-            int32_t value = lv_spinbox_get_value(g_dt_ui.active_spinbox);
-            int32_t max_value = g_dt_spinbox_max[i];
+            int32_t value = lv_spinbox_get_value(model.ui.active_spinbox);
+            int32_t max_value = model.spinbox_max[i];
             if (value < max_value)
-                lv_spinbox_set_value(g_dt_ui.active_spinbox, value + 1);
+                lv_spinbox_set_value(model.ui.active_spinbox, value + 1);
             break;
         }
     }
-    select_last_digit(g_dt_ui.active_spinbox);
+    select_last_digit(owner, model.ui.active_spinbox);
 }
 
 static void minus_event(lv_event_t *e)
 {
-    (void)e;
-    if (!g_dt_ui.active_spinbox)
+    auto &owner = *static_cast<DateTimeEditor *>(lv_event_get_user_data(e));
+    auto &model = owner.state();
+    if (!model.ui.active_spinbox)
         return;
 
-    for (int i = 0; i < g_dt_spinbox_count; ++i)
+    for (int i = 0; i < model.spinbox_count; ++i)
     {
-        if (g_dt_spinboxes[i] == g_dt_ui.active_spinbox)
+        if (model.spinboxes[i] == model.ui.active_spinbox)
         {
-            int32_t value = lv_spinbox_get_value(g_dt_ui.active_spinbox);
-            int32_t min_value = g_dt_spinbox_min[i];
+            int32_t value = lv_spinbox_get_value(model.ui.active_spinbox);
+            int32_t min_value = model.spinbox_min[i];
             if (value > min_value)
-                lv_spinbox_set_value(g_dt_ui.active_spinbox, value - 1);
+                lv_spinbox_set_value(model.ui.active_spinbox, value - 1);
             break;
         }
     }
-    select_last_digit(g_dt_ui.active_spinbox);
+    select_last_digit(owner, model.ui.active_spinbox);
 }
 
-static void finish_editor(navigation::Exit action)
+static void finish_editor(DateTimeEditor &owner, navigation::Exit action)
 {
+    auto &model = owner.state();
     const auto exit = navigation::leaveEditor(UiState::SetDateTime, action);
     if (exit.commit)
     {
-        int year = lv_spinbox_get_value(g_dt_ui.year);
-        int month = lv_spinbox_get_value(g_dt_ui.month);
-        int day = lv_spinbox_get_value(g_dt_ui.day);
-        int hour = lv_spinbox_get_value(g_dt_ui.hour);
-        int minute = lv_spinbox_get_value(g_dt_ui.minute);
-        int second = lv_spinbox_get_value(g_dt_ui.second);
-        if (g_events)
-            g_events->adjustRtc(DateTime(year, month, day, hour, minute, second));
+        int year = lv_spinbox_get_value(model.ui.year);
+        int month = lv_spinbox_get_value(model.ui.month);
+        int day = lv_spinbox_get_value(model.ui.day);
+        int hour = lv_spinbox_get_value(model.ui.hour);
+        int minute = lv_spinbox_get_value(model.ui.minute);
+        int second = lv_spinbox_get_value(model.ui.second);
+        if (model.events)
+            model.events->adjustRtc(DateTime(year, month, day, hour, minute, second));
     }
-    if (g_events)
-        g_events->requestState(exit.next);
+    if (model.events)
+        model.events->requestState(exit.next);
 }
 
-static void datetime_save_event(lv_event_t *)
+static void datetime_save_event(lv_event_t *event)
 {
-    finish_editor(navigation::Exit::Save);
+    auto &owner = *static_cast<DateTimeEditor *>(lv_event_get_user_data(event));
+    finish_editor(owner, navigation::Exit::Save);
 }
 
-static void datetime_cancel_event(lv_event_t *)
+static void datetime_cancel_event(lv_event_t *event)
 {
-    finish_editor(navigation::Exit::Cancel);
+    auto &owner = *static_cast<DateTimeEditor *>(lv_event_get_user_data(event));
+    finish_editor(owner, navigation::Exit::Cancel);
 }
 
-static lv_obj_t *create_spinbox_column(lv_obj_t *parent, int min_value, int max_value, int digits, int init_value)
+static lv_obj_t *create_spinbox_column(DateTimeEditor &owner, lv_obj_t *parent, int min_value, int max_value, int digits, int init_value)
 {
+    auto &model = owner.state();
     lv_obj_t *col = lv_obj_create(parent);
     lv_obj_remove_flag(col, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_style_all(col);
@@ -232,8 +223,8 @@ static lv_obj_t *create_spinbox_column(lv_obj_t *parent, int min_value, int max_
     lv_obj_set_style_pad_bottom(spinbox, 5, LV_PART_MAIN);
     lv_obj_set_style_pad_left(spinbox, 2, LV_PART_MAIN);
     lv_obj_set_style_pad_right(spinbox, 2, LV_PART_MAIN);
-    lv_obj_add_style(spinbox, &g_spinbox_style, LV_PART_MAIN);
-    lv_obj_add_style(spinbox, &g_spinbox_style_active, LV_STATE_CHECKED);
+    lv_obj_add_style(spinbox, &model.spinbox_style, LV_PART_MAIN);
+    lv_obj_add_style(spinbox, &model.spinbox_style_active, LV_STATE_CHECKED);
     lv_obj_set_style_bg_opa(spinbox, LV_OPA_TRANSP, LV_PART_SELECTED);
     lv_obj_set_style_bg_opa(spinbox, LV_OPA_TRANSP, LV_PART_CURSOR);
     lv_obj_set_style_text_color(spinbox, lv_color_black(), LV_PART_MAIN);
@@ -244,18 +235,18 @@ static lv_obj_t *create_spinbox_column(lv_obj_t *parent, int min_value, int max_
     lv_obj_set_style_text_opa(spinbox, LV_OPA_COVER, LV_PART_ITEMS);
     lv_textarea_set_text_selection(spinbox, false);
     lv_obj_set_scrollbar_mode(spinbox, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_add_event_cb(spinbox, spinbox_focus_event, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(spinbox, spinbox_focus_event, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(spinbox, spinbox_focus_event, LV_EVENT_FOCUSED, NULL);
-    lv_obj_add_event_cb(col, spinbox_focus_event, LV_EVENT_PRESSED, spinbox);
-    lv_obj_add_event_cb(col, spinbox_focus_event, LV_EVENT_CLICKED, spinbox);
+    lv_obj_add_event_cb(spinbox, spinbox_focus_event, LV_EVENT_PRESSED, &owner);
+    lv_obj_add_event_cb(spinbox, spinbox_focus_event, LV_EVENT_CLICKED, &owner);
+    lv_obj_add_event_cb(spinbox, spinbox_focus_event, LV_EVENT_FOCUSED, &owner);
+    lv_obj_set_user_data(col, spinbox);
+    lv_obj_add_event_cb(col, spinbox_focus_event, LV_EVENT_PRESSED, &owner);
+    lv_obj_add_event_cb(col, spinbox_focus_event, LV_EVENT_CLICKED, &owner);
 
     return spinbox;
 }
 
 DateTimeEditor::State &DateTimeEditor::state()
 {
-    active_datetime_editor = this;
     if (!state_)
         state_ = new State();
     return *state_;
@@ -264,138 +255,138 @@ DateTimeEditor::State &DateTimeEditor::state()
 void DateTimeEditor::begin(
     lv_obj_t *scr, AppEventSink &events)
 {
-    state();
-    g_events = &events;
-    lv_style_init(&g_spinbox_style);
-    lv_style_set_bg_color(&g_spinbox_style, lv_color_white());
-    lv_style_set_bg_opa(&g_spinbox_style, LV_OPA_COVER);
-    lv_style_set_border_color(&g_spinbox_style, lv_color_black());
-    lv_style_set_border_width(&g_spinbox_style, 1);
-    lv_style_set_text_color(&g_spinbox_style, lv_color_black());
-    lv_style_set_text_opa(&g_spinbox_style, LV_OPA_COVER);
-    lv_style_set_pad_all(&g_spinbox_style, 2);
+    auto &model = state();
+    model.events = &events;
+    lv_style_init(&model.spinbox_style);
+    lv_style_set_bg_color(&model.spinbox_style, lv_color_white());
+    lv_style_set_bg_opa(&model.spinbox_style, LV_OPA_COVER);
+    lv_style_set_border_color(&model.spinbox_style, lv_color_black());
+    lv_style_set_border_width(&model.spinbox_style, 1);
+    lv_style_set_text_color(&model.spinbox_style, lv_color_black());
+    lv_style_set_text_opa(&model.spinbox_style, LV_OPA_COVER);
+    lv_style_set_pad_all(&model.spinbox_style, 2);
 
-    lv_style_init(&g_spinbox_style_active);
-    lv_style_set_bg_color(&g_spinbox_style_active, lv_color_black());
-    lv_style_set_bg_opa(&g_spinbox_style_active, LV_OPA_COVER);
-    lv_style_set_text_color(&g_spinbox_style_active, lv_color_white());
-    lv_style_set_border_color(&g_spinbox_style_active, lv_color_black());
-    lv_style_set_border_width(&g_spinbox_style_active, 2);
+    lv_style_init(&model.spinbox_style_active);
+    lv_style_set_bg_color(&model.spinbox_style_active, lv_color_black());
+    lv_style_set_bg_opa(&model.spinbox_style_active, LV_OPA_COVER);
+    lv_style_set_text_color(&model.spinbox_style_active, lv_color_white());
+    lv_style_set_border_color(&model.spinbox_style_active, lv_color_black());
+    lv_style_set_border_width(&model.spinbox_style_active, 2);
 
-    lv_style_init(&g_btn_style);
-    lv_style_set_bg_color(&g_btn_style, lv_color_white());
-    lv_style_set_bg_opa(&g_btn_style, LV_OPA_COVER);
-    lv_style_set_border_color(&g_btn_style, lv_color_black());
-    lv_style_set_border_width(&g_btn_style, 1);
-    lv_style_set_radius(&g_btn_style, 4);
-    lv_style_set_shadow_width(&g_btn_style, 0);
-    lv_style_set_outline_width(&g_btn_style, 0);
-    lv_style_set_text_color(&g_btn_style, lv_color_black());
-    lv_style_set_pad_all(&g_btn_style, 2);
+    lv_style_init(&model.button_style);
+    lv_style_set_bg_color(&model.button_style, lv_color_white());
+    lv_style_set_bg_opa(&model.button_style, LV_OPA_COVER);
+    lv_style_set_border_color(&model.button_style, lv_color_black());
+    lv_style_set_border_width(&model.button_style, 1);
+    lv_style_set_radius(&model.button_style, 4);
+    lv_style_set_shadow_width(&model.button_style, 0);
+    lv_style_set_outline_width(&model.button_style, 0);
+    lv_style_set_text_color(&model.button_style, lv_color_black());
+    lv_style_set_pad_all(&model.button_style, 2);
 
-    lv_style_init(&g_btn_style_pressed);
-    lv_style_set_bg_color(&g_btn_style_pressed, lv_color_black());
-    lv_style_set_bg_opa(&g_btn_style_pressed, LV_OPA_COVER);
-    lv_style_set_text_color(&g_btn_style_pressed, lv_color_white());
-    lv_style_set_border_color(&g_btn_style_pressed, lv_color_black());
-    lv_style_set_border_width(&g_btn_style_pressed, 1);
-    lv_style_set_radius(&g_btn_style_pressed, 4);
-    lv_style_set_shadow_width(&g_btn_style_pressed, 0);
-    lv_style_set_outline_width(&g_btn_style_pressed, 0);
+    lv_style_init(&model.button_style_pressed);
+    lv_style_set_bg_color(&model.button_style_pressed, lv_color_black());
+    lv_style_set_bg_opa(&model.button_style_pressed, LV_OPA_COVER);
+    lv_style_set_text_color(&model.button_style_pressed, lv_color_white());
+    lv_style_set_border_color(&model.button_style_pressed, lv_color_black());
+    lv_style_set_border_width(&model.button_style_pressed, 1);
+    lv_style_set_radius(&model.button_style_pressed, 4);
+    lv_style_set_shadow_width(&model.button_style_pressed, 0);
+    lv_style_set_outline_width(&model.button_style_pressed, 0);
 
-    g_dt_ui.panel = lv_obj_create(scr);
+    model.ui.panel = lv_obj_create(scr);
     lv_obj_remove_flag(
-        g_dt_ui.panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(g_dt_ui.panel, 280, 190);
-    lv_obj_center(g_dt_ui.panel);
-    lv_obj_set_style_bg_color(g_dt_ui.panel, lv_color_white(), 0);
-    lv_obj_set_style_border_color(g_dt_ui.panel, lv_color_black(), 0);
-    lv_obj_set_style_border_width(g_dt_ui.panel, 2, 0);
-    lv_obj_set_style_pad_all(g_dt_ui.panel, 8, 0);
-    lv_obj_set_flex_flow(g_dt_ui.panel, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(g_dt_ui.panel, 6, 0);
+        model.ui.panel, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(model.ui.panel, 280, 190);
+    lv_obj_center(model.ui.panel);
+    lv_obj_set_style_bg_color(model.ui.panel, lv_color_white(), 0);
+    lv_obj_set_style_border_color(model.ui.panel, lv_color_black(), 0);
+    lv_obj_set_style_border_width(model.ui.panel, 2, 0);
+    lv_obj_set_style_pad_all(model.ui.panel, 8, 0);
+    lv_obj_set_flex_flow(model.ui.panel, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(model.ui.panel, 6, 0);
 
-    g_dt_ui.title = lv_label_create(g_dt_ui.panel);
-    lv_label_set_text(g_dt_ui.title, tr("Set Date/Time"));
-    lv_obj_set_style_text_font(g_dt_ui.title, &lv_font_chicago_8, 0);
-    lv_obj_set_style_text_letter_space(g_dt_ui.title, 1, 0);
-    lv_obj_set_style_text_align(g_dt_ui.title, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_width(g_dt_ui.title, lv_pct(100));
+    model.ui.title = lv_label_create(model.ui.panel);
+    lv_label_set_text(model.ui.title, tr("Set Date/Time"));
+    lv_obj_set_style_text_font(model.ui.title, &lv_font_chicago_8, 0);
+    lv_obj_set_style_text_letter_space(model.ui.title, 1, 0);
+    lv_obj_set_style_text_align(model.ui.title, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_width(model.ui.title, lv_pct(100));
 
-    g_dt_ui.time_row = lv_obj_create(g_dt_ui.panel);
+    model.ui.time_row = lv_obj_create(model.ui.panel);
     lv_obj_remove_flag(
-        g_dt_ui.time_row, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_style_all(g_dt_ui.time_row);
-    lv_obj_set_size(g_dt_ui.time_row, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(g_dt_ui.time_row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(g_dt_ui.time_row, 8, 0);
-    lv_obj_set_style_pad_row(g_dt_ui.time_row, 0, 0);
-    lv_obj_set_style_pad_all(g_dt_ui.time_row, 0, 0);
-    lv_obj_set_style_align(g_dt_ui.time_row, LV_ALIGN_CENTER, 0);
+        model.ui.time_row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_style_all(model.ui.time_row);
+    lv_obj_set_size(model.ui.time_row, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(model.ui.time_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(model.ui.time_row, 8, 0);
+    lv_obj_set_style_pad_row(model.ui.time_row, 0, 0);
+    lv_obj_set_style_pad_all(model.ui.time_row, 0, 0);
+    lv_obj_set_style_align(model.ui.time_row, LV_ALIGN_CENTER, 0);
 
-    g_dt_ui.hour = create_spinbox_column(g_dt_ui.time_row, 0, 23, 2, 0);
-    g_dt_spinboxes[g_dt_spinbox_count++] = g_dt_ui.hour;
-    g_dt_spinbox_digits[g_dt_spinbox_count - 1] = 2;
-    g_dt_spinbox_min[g_dt_spinbox_count - 1] = 0;
-    g_dt_spinbox_max[g_dt_spinbox_count - 1] = 23;
-    lv_obj_t *time_sep1 = lv_label_create(g_dt_ui.time_row);
+    model.ui.hour = create_spinbox_column(*this, model.ui.time_row, 0, 23, 2, 0);
+    model.spinboxes[model.spinbox_count++] = model.ui.hour;
+    model.spinbox_digits[model.spinbox_count - 1] = 2;
+    model.spinbox_min[model.spinbox_count - 1] = 0;
+    model.spinbox_max[model.spinbox_count - 1] = 23;
+    lv_obj_t *time_sep1 = lv_label_create(model.ui.time_row);
     lv_label_set_text(time_sep1, ":");
     lv_obj_set_style_text_font(time_sep1, &lv_font_chicago_8, 0);
 
-    g_dt_ui.minute = create_spinbox_column(g_dt_ui.time_row, 0, 59, 2, 0);
-    g_dt_spinboxes[g_dt_spinbox_count++] = g_dt_ui.minute;
-    g_dt_spinbox_digits[g_dt_spinbox_count - 1] = 2;
-    g_dt_spinbox_min[g_dt_spinbox_count - 1] = 0;
-    g_dt_spinbox_max[g_dt_spinbox_count - 1] = 59;
-    lv_obj_t *time_sep2 = lv_label_create(g_dt_ui.time_row);
+    model.ui.minute = create_spinbox_column(*this, model.ui.time_row, 0, 59, 2, 0);
+    model.spinboxes[model.spinbox_count++] = model.ui.minute;
+    model.spinbox_digits[model.spinbox_count - 1] = 2;
+    model.spinbox_min[model.spinbox_count - 1] = 0;
+    model.spinbox_max[model.spinbox_count - 1] = 59;
+    lv_obj_t *time_sep2 = lv_label_create(model.ui.time_row);
     lv_label_set_text(time_sep2, ":");
     lv_obj_set_style_text_font(time_sep2, &lv_font_chicago_8, 0);
 
-    g_dt_ui.second = create_spinbox_column(g_dt_ui.time_row, 0, 59, 2, 0);
-    g_dt_spinboxes[g_dt_spinbox_count++] = g_dt_ui.second;
-    g_dt_spinbox_digits[g_dt_spinbox_count - 1] = 2;
-    g_dt_spinbox_min[g_dt_spinbox_count - 1] = 0;
-    g_dt_spinbox_max[g_dt_spinbox_count - 1] = 59;
+    model.ui.second = create_spinbox_column(*this, model.ui.time_row, 0, 59, 2, 0);
+    model.spinboxes[model.spinbox_count++] = model.ui.second;
+    model.spinbox_digits[model.spinbox_count - 1] = 2;
+    model.spinbox_min[model.spinbox_count - 1] = 0;
+    model.spinbox_max[model.spinbox_count - 1] = 59;
 
-    g_dt_ui.date_row = lv_obj_create(g_dt_ui.panel);
+    model.ui.date_row = lv_obj_create(model.ui.panel);
     lv_obj_remove_flag(
-        g_dt_ui.date_row, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_style_all(g_dt_ui.date_row);
-    lv_obj_set_size(g_dt_ui.date_row, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(g_dt_ui.date_row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(g_dt_ui.date_row, 8, 0);
-    lv_obj_set_style_pad_row(g_dt_ui.date_row, 0, 0);
-    lv_obj_set_style_pad_all(g_dt_ui.date_row, 0, 0);
-    lv_obj_set_style_align(g_dt_ui.date_row, LV_ALIGN_CENTER, 0);
+        model.ui.date_row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_style_all(model.ui.date_row);
+    lv_obj_set_size(model.ui.date_row, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(model.ui.date_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(model.ui.date_row, 8, 0);
+    lv_obj_set_style_pad_row(model.ui.date_row, 0, 0);
+    lv_obj_set_style_pad_all(model.ui.date_row, 0, 0);
+    lv_obj_set_style_align(model.ui.date_row, LV_ALIGN_CENTER, 0);
 
-    g_dt_ui.day = create_spinbox_column(g_dt_ui.date_row, 1, 31, 2, 1);
-    g_dt_spinboxes[g_dt_spinbox_count++] = g_dt_ui.day;
-    g_dt_spinbox_digits[g_dt_spinbox_count - 1] = 2;
-    g_dt_spinbox_min[g_dt_spinbox_count - 1] = 1;
-    g_dt_spinbox_max[g_dt_spinbox_count - 1] = 31;
-    g_dt_ui.date_sep1 = lv_label_create(g_dt_ui.date_row);
-    lv_label_set_text(g_dt_ui.date_sep1, "/");
+    model.ui.day = create_spinbox_column(*this, model.ui.date_row, 1, 31, 2, 1);
+    model.spinboxes[model.spinbox_count++] = model.ui.day;
+    model.spinbox_digits[model.spinbox_count - 1] = 2;
+    model.spinbox_min[model.spinbox_count - 1] = 1;
+    model.spinbox_max[model.spinbox_count - 1] = 31;
+    model.ui.date_sep1 = lv_label_create(model.ui.date_row);
+    lv_label_set_text(model.ui.date_sep1, "/");
     lv_obj_set_style_text_font(
-        g_dt_ui.date_sep1, &lv_font_chicago_8, 0);
+        model.ui.date_sep1, &lv_font_chicago_8, 0);
 
-    g_dt_ui.month = create_spinbox_column(g_dt_ui.date_row, 1, 12, 2, 1);
-    g_dt_spinboxes[g_dt_spinbox_count++] = g_dt_ui.month;
-    g_dt_spinbox_digits[g_dt_spinbox_count - 1] = 2;
-    g_dt_spinbox_min[g_dt_spinbox_count - 1] = 1;
-    g_dt_spinbox_max[g_dt_spinbox_count - 1] = 12;
-    g_dt_ui.date_sep2 = lv_label_create(g_dt_ui.date_row);
-    lv_label_set_text(g_dt_ui.date_sep2, "/");
+    model.ui.month = create_spinbox_column(*this, model.ui.date_row, 1, 12, 2, 1);
+    model.spinboxes[model.spinbox_count++] = model.ui.month;
+    model.spinbox_digits[model.spinbox_count - 1] = 2;
+    model.spinbox_min[model.spinbox_count - 1] = 1;
+    model.spinbox_max[model.spinbox_count - 1] = 12;
+    model.ui.date_sep2 = lv_label_create(model.ui.date_row);
+    lv_label_set_text(model.ui.date_sep2, "/");
     lv_obj_set_style_text_font(
-        g_dt_ui.date_sep2, &lv_font_chicago_8, 0);
+        model.ui.date_sep2, &lv_font_chicago_8, 0);
 
-    g_dt_ui.year = create_spinbox_column(g_dt_ui.date_row, 2000, 2099, 4, 2026);
-    g_dt_spinboxes[g_dt_spinbox_count++] = g_dt_ui.year;
-    g_dt_spinbox_digits[g_dt_spinbox_count - 1] = 4;
-    g_dt_spinbox_min[g_dt_spinbox_count - 1] = 2000;
-    g_dt_spinbox_max[g_dt_spinbox_count - 1] = 2099;
-    update_date_order();
+    model.ui.year = create_spinbox_column(*this, model.ui.date_row, 2000, 2099, 4, 2026);
+    model.spinboxes[model.spinbox_count++] = model.ui.year;
+    model.spinbox_digits[model.spinbox_count - 1] = 4;
+    model.spinbox_min[model.spinbox_count - 1] = 2000;
+    model.spinbox_max[model.spinbox_count - 1] = 2099;
+    update_date_order(*this);
 
-    lv_obj_t *step_row = lv_obj_create(g_dt_ui.panel);
+    lv_obj_t *step_row = lv_obj_create(model.ui.panel);
     lv_obj_remove_flag(step_row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_style_all(step_row);
     lv_obj_set_size(step_row, lv_pct(100), LV_SIZE_CONTENT);
@@ -404,29 +395,29 @@ void DateTimeEditor::begin(
     lv_obj_set_style_align(step_row, LV_ALIGN_CENTER, 0);
     lv_obj_set_flex_align(step_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
-    g_dt_ui.minus_btn = lv_btn_create(step_row);
-    lv_obj_set_size(g_dt_ui.minus_btn, 120, 32);
-    lv_obj_add_style(g_dt_ui.minus_btn, &g_btn_style, 0);
-    lv_obj_add_style(g_dt_ui.minus_btn, &g_btn_style_pressed, LV_STATE_PRESSED);
-    lv_obj_t *minus_lbl = lv_label_create(g_dt_ui.minus_btn);
+    model.ui.minus_btn = lv_btn_create(step_row);
+    lv_obj_set_size(model.ui.minus_btn, 120, 32);
+    lv_obj_add_style(model.ui.minus_btn, &model.button_style, 0);
+    lv_obj_add_style(model.ui.minus_btn, &model.button_style_pressed, LV_STATE_PRESSED);
+    lv_obj_t *minus_lbl = lv_label_create(model.ui.minus_btn);
     lv_label_set_text(minus_lbl, "-");
     lv_obj_center(minus_lbl);
     lv_obj_set_style_text_font(minus_lbl, &lv_font_chicago_32, 0);
-    lv_obj_add_event_cb(g_dt_ui.minus_btn, minus_event, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(g_dt_ui.minus_btn, minus_event, LV_EVENT_LONG_PRESSED_REPEAT, NULL);
+    lv_obj_add_event_cb(model.ui.minus_btn, minus_event, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(model.ui.minus_btn, minus_event, LV_EVENT_LONG_PRESSED_REPEAT, this);
 
-    g_dt_ui.plus_btn = lv_btn_create(step_row);
-    lv_obj_set_size(g_dt_ui.plus_btn, 120, 32);
-    lv_obj_add_style(g_dt_ui.plus_btn, &g_btn_style, 0);
-    lv_obj_add_style(g_dt_ui.plus_btn, &g_btn_style_pressed, LV_STATE_PRESSED);
-    lv_obj_t *plus_lbl = lv_label_create(g_dt_ui.plus_btn);
+    model.ui.plus_btn = lv_btn_create(step_row);
+    lv_obj_set_size(model.ui.plus_btn, 120, 32);
+    lv_obj_add_style(model.ui.plus_btn, &model.button_style, 0);
+    lv_obj_add_style(model.ui.plus_btn, &model.button_style_pressed, LV_STATE_PRESSED);
+    lv_obj_t *plus_lbl = lv_label_create(model.ui.plus_btn);
     lv_label_set_text(plus_lbl, "+");
     lv_obj_center(plus_lbl);
     lv_obj_set_style_text_font(plus_lbl, &lv_font_chicago_32, 0);
-    lv_obj_add_event_cb(g_dt_ui.plus_btn, plus_event, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(g_dt_ui.plus_btn, plus_event, LV_EVENT_LONG_PRESSED_REPEAT, NULL);
+    lv_obj_add_event_cb(model.ui.plus_btn, plus_event, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(model.ui.plus_btn, plus_event, LV_EVENT_LONG_PRESSED_REPEAT, this);
 
-    lv_obj_t *btn_row = lv_obj_create(g_dt_ui.panel);
+    lv_obj_t *btn_row = lv_obj_create(model.ui.panel);
     lv_obj_remove_flag(btn_row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_style_all(btn_row);
     lv_obj_set_size(btn_row, lv_pct(100), LV_SIZE_CONTENT);
@@ -435,76 +426,80 @@ void DateTimeEditor::begin(
     lv_obj_set_style_align(btn_row, LV_ALIGN_CENTER, 0);
     lv_obj_set_flex_align(btn_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
-    g_dt_ui.save_btn = lv_btn_create(btn_row);
-    lv_obj_set_size(g_dt_ui.save_btn, 120, 32);
-    lv_obj_add_style(g_dt_ui.save_btn, &g_btn_style, 0);
-    lv_obj_add_style(g_dt_ui.save_btn, &g_btn_style_pressed, LV_STATE_PRESSED);
-    lv_obj_t *save_lbl = lv_label_create(g_dt_ui.save_btn);
-    g_dt_ui.save_label = save_lbl;
+    model.ui.save_btn = lv_btn_create(btn_row);
+    lv_obj_set_size(model.ui.save_btn, 120, 32);
+    lv_obj_add_style(model.ui.save_btn, &model.button_style, 0);
+    lv_obj_add_style(model.ui.save_btn, &model.button_style_pressed, LV_STATE_PRESSED);
+    lv_obj_t *save_lbl = lv_label_create(model.ui.save_btn);
+    model.ui.save_label = save_lbl;
     lv_label_set_text(save_lbl, tr("Save"));
     lv_obj_center(save_lbl);
     lv_obj_set_style_text_font(save_lbl, &lv_font_chicago_8, 0);
-    lv_obj_add_event_cb(g_dt_ui.save_btn, datetime_save_event, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(model.ui.save_btn, datetime_save_event, LV_EVENT_CLICKED, this);
 
-    g_dt_ui.cancel_btn = lv_btn_create(btn_row);
-    lv_obj_set_size(g_dt_ui.cancel_btn, 120, 32);
-    lv_obj_add_style(g_dt_ui.cancel_btn, &g_btn_style, 0);
-    lv_obj_add_style(g_dt_ui.cancel_btn, &g_btn_style_pressed, LV_STATE_PRESSED);
-    lv_obj_t *cancel_lbl = lv_label_create(g_dt_ui.cancel_btn);
-    g_dt_ui.cancel_label = cancel_lbl;
+    model.ui.cancel_btn = lv_btn_create(btn_row);
+    lv_obj_set_size(model.ui.cancel_btn, 120, 32);
+    lv_obj_add_style(model.ui.cancel_btn, &model.button_style, 0);
+    lv_obj_add_style(model.ui.cancel_btn, &model.button_style_pressed, LV_STATE_PRESSED);
+    lv_obj_t *cancel_lbl = lv_label_create(model.ui.cancel_btn);
+    model.ui.cancel_label = cancel_lbl;
     lv_label_set_text(cancel_lbl, tr("Cancel"));
     lv_obj_center(cancel_lbl);
     lv_obj_set_style_text_font(cancel_lbl, &lv_font_chicago_8, 0);
-    lv_obj_add_event_cb(g_dt_ui.cancel_btn, datetime_cancel_event, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(model.ui.cancel_btn, datetime_cancel_event, LV_EVENT_CLICKED, this);
 
-    lv_obj_add_flag(g_dt_ui.panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(model.ui.panel, LV_OBJ_FLAG_HIDDEN);
 }
 
 void DateTimeEditor::hide()
 {
-    if (g_dt_ui.panel)
-        lv_obj_add_flag(g_dt_ui.panel, LV_OBJ_FLAG_HIDDEN);
+    auto &model = state();
+    if (model.ui.panel)
+        lv_obj_add_flag(model.ui.panel, LV_OBJ_FLAG_HIDDEN);
 }
 
 void DateTimeEditor::show()
 {
-    if (g_dt_ui.panel)
-        lv_obj_clear_flag(g_dt_ui.panel, LV_OBJ_FLAG_HIDDEN);
+    auto &model = state();
+    if (model.ui.panel)
+        lv_obj_clear_flag(model.ui.panel, LV_OBJ_FLAG_HIDDEN);
 }
 
 void DateTimeEditor::enter(const DateTime &current)
 {
-    if (!g_dt_ui.panel)
+    auto &model = state();
+    if (!model.ui.panel)
         return;
 
-    lv_spinbox_set_value(g_dt_ui.hour, current.hour());
-    lv_spinbox_set_value(g_dt_ui.minute, current.minute());
-    lv_spinbox_set_value(g_dt_ui.second, current.second());
-    lv_spinbox_set_value(g_dt_ui.day, current.day());
-    lv_spinbox_set_value(g_dt_ui.month, current.month());
-    lv_spinbox_set_value(g_dt_ui.year, current.year());
-    g_dt_ui.active_spinbox = g_dt_ui.hour;
-    for (int i = 0; i < g_dt_spinbox_count; ++i)
-        lv_obj_clear_state(g_dt_spinboxes[i], LV_STATE_CHECKED);
-    lv_obj_add_state(g_dt_ui.active_spinbox, LV_STATE_CHECKED);
-    select_last_digit(g_dt_ui.active_spinbox);
+    lv_spinbox_set_value(model.ui.hour, current.hour());
+    lv_spinbox_set_value(model.ui.minute, current.minute());
+    lv_spinbox_set_value(model.ui.second, current.second());
+    lv_spinbox_set_value(model.ui.day, current.day());
+    lv_spinbox_set_value(model.ui.month, current.month());
+    lv_spinbox_set_value(model.ui.year, current.year());
+    model.ui.active_spinbox = model.ui.hour;
+    for (int i = 0; i < model.spinbox_count; ++i)
+        lv_obj_clear_state(model.spinboxes[i], LV_STATE_CHECKED);
+    lv_obj_add_state(model.ui.active_spinbox, LV_STATE_CHECKED);
+    select_last_digit(*this, model.ui.active_spinbox);
 }
 
 void DateTimeEditor::setDateFormat(UiDateFormat format)
 {
-    state();
-    g_date_format =
+    auto &model = state();
+    model.date_format =
         format < UI_DATE_FORMAT_COUNT
             ? format
             : UI_DATE_FORMAT_DMY;
-    update_date_order();
+    update_date_order(*this);
 }
 
 void DateTimeEditor::refreshLanguage()
 {
-    if (!g_dt_ui.panel)
+    auto &model = state();
+    if (!model.ui.panel)
         return;
-    lv_label_set_text(g_dt_ui.title, tr("Set Date/Time"));
-    lv_label_set_text(g_dt_ui.save_label, tr("Save"));
-    lv_label_set_text(g_dt_ui.cancel_label, tr("Cancel"));
+    lv_label_set_text(model.ui.title, tr("Set Date/Time"));
+    lv_label_set_text(model.ui.save_label, tr("Save"));
+    lv_label_set_text(model.ui.cancel_label, tr("Cancel"));
 }

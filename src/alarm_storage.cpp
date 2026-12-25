@@ -60,29 +60,31 @@ void migrate_legacy_alarm(AlarmSettings &target, const LegacyAlarmConfig &source
     target.volume = version_one ? audio_volume_legacy_index(source.volume) : source.volume;
 }
 
-void set_defaults()
+void set_defaults(AlarmService &owner)
 {
-    memset(g_alarms, 0, sizeof(g_alarms));
+    auto &model = owner.state();
+    memset(model.alarms, 0, sizeof(model.alarms));
     for (size_t i = 0; i < kAlarmCount; ++i)
     {
-        g_alarms[i].hour = static_cast<uint8_t>(7 + i);
-        g_alarms[i].weekdays = kAllWeekdays;
-        g_alarms[i].sound = 0;
-        g_alarms[i].volume = kDefaultAudioVolumeIndex;
-        strlcpy(g_alarm_sound_paths[i], "/quack.mp3", SOUND_SELECTOR_PATH_MAX);
-        g_last_trigger_minute[i] = UINT32_MAX;
+        model.alarms[i].hour = static_cast<uint8_t>(7 + i);
+        model.alarms[i].weekdays = kAllWeekdays;
+        model.alarms[i].sound = 0;
+        model.alarms[i].volume = kDefaultAudioVolumeIndex;
+        strlcpy(model.alarm_sound_paths[i], "/quack.mp3", SOUND_SELECTOR_PATH_MAX);
+        model.last_trigger_minute[i] = UINT32_MAX;
     }
 }
 
-void load_sound_paths(Preferences &preferences)
+void load_sound_paths(AlarmService &owner, Preferences &preferences)
 {
+    auto &model = owner.state();
     for (size_t i = 0; i < kAlarmCount; ++i)
     {
         char key[20];
         snprintf(key, sizeof(key), "alarm_sound_%u", static_cast<unsigned>(i));
-        const uint8_t legacy_sound = g_alarms[i].sound < kLegacyAlarmSoundCount ? g_alarms[i].sound : 0;
+        const uint8_t legacy_sound = model.alarms[i].sound < kLegacyAlarmSoundCount ? model.alarms[i].sound : 0;
         const String saved = preferences.getString(key, kLegacySoundPaths[legacy_sound]);
-        strlcpy(g_alarm_sound_paths[i], saved.c_str(), SOUND_SELECTOR_PATH_MAX);
+        strlcpy(model.alarm_sound_paths[i], saved.c_str(), SOUND_SELECTOR_PATH_MAX);
     }
 }
 }
@@ -96,27 +98,28 @@ bool alarm_config_is_valid(const AlarmSettings &alarm)
            memchr(alarm.label, '\0', sizeof(alarm.label)) != nullptr;
 }
 
-bool alarm_storage_save()
+bool alarm_storage_save(AlarmService &owner)
 {
-    if (!g_preferences)
+    auto &model = owner.state();
+    if (!model.preferences)
         return false;
     AlarmStorage storage = {};
     storage.magic = kAlarmStorageMagic;
     storage.version = kAlarmStorageVersion;
-    memcpy(storage.alarms, g_alarms, sizeof(g_alarms));
+    memcpy(storage.alarms, model.alarms, sizeof(model.alarms));
     AlarmStorage saved = {};
     const bool unchanged =
-        g_preferences->getBytesLength("alarms_v1") == sizeof(saved) &&
-        g_preferences->getBytes("alarms_v1", &saved, sizeof(saved)) == sizeof(saved) &&
+        model.preferences->getBytesLength("alarms_v1") == sizeof(saved) &&
+        model.preferences->getBytes("alarms_v1", &saved, sizeof(saved)) == sizeof(saved) &&
         !memcmp(&saved, &storage, sizeof(saved));
     if (!unchanged &&
-        g_preferences->putBytes("alarms_v1", &storage, sizeof(storage)) != sizeof(storage))
+        model.preferences->putBytes("alarms_v1", &storage, sizeof(storage)) != sizeof(storage))
         return false;
     for (size_t i = 0; i < kAlarmCount; ++i)
     {
         char key[20];
         snprintf(key, sizeof(key), "alarm_sound_%u", static_cast<unsigned>(i));
-        if (ChangedPreferences(*g_preferences).putString(key, g_alarm_sound_paths[i]) != strlen(g_alarm_sound_paths[i]))
+        if (ChangedPreferences(*model.preferences).putString(key, model.alarm_sound_paths[i]) != strlen(model.alarm_sound_paths[i]))
             return false;
     }
     return true;
@@ -124,8 +127,9 @@ bool alarm_storage_save()
 
 void alarm_storage_begin(AlarmService &service, Preferences &preferences)
 {
-    g_preferences = &preferences;
-    set_defaults();
+    auto &model = service.state();
+    model.preferences = &preferences;
+    set_defaults(service);
     service.clearPending();
     bool storage_valid = false;
     bool migrated = false;
@@ -138,7 +142,7 @@ void alarm_storage_begin(AlarmService &service, Preferences &preferences)
         for (size_t i = 0; storage_valid && i < kAlarmCount; ++i)
             storage_valid = alarm_config_is_valid(storage.alarms[i]);
         if (storage_valid)
-            memcpy(g_alarms, storage.alarms, sizeof(g_alarms));
+            memcpy(model.alarms, storage.alarms, sizeof(model.alarms));
     }
     else if (storage_length == sizeof(LegacyAlarmStorage))
     {
@@ -152,11 +156,11 @@ void alarm_storage_begin(AlarmService &service, Preferences &preferences)
         if (storage_valid)
         {
             for (size_t i = 0; i < kAlarmCount; ++i)
-                migrate_legacy_alarm(g_alarms[i], storage.alarms[i], version_one);
+                migrate_legacy_alarm(model.alarms[i], storage.alarms[i], version_one);
             migrated = true;
         }
     }
-    load_sound_paths(preferences);
+    load_sound_paths(service, preferences);
     if (storage_valid && migrated)
-        alarm_storage_save();
+        alarm_storage_save(service);
 }

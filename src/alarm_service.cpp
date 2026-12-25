@@ -8,8 +8,6 @@ namespace
 constexpr uint32_t kAlarmRampStepMs = 10000;
 }
 
-AlarmService *active_alarm_service = nullptr;
-
 AlarmService::State &AlarmService::state()
 {
     return *state_;
@@ -19,7 +17,6 @@ void AlarmService::begin(Preferences &preferences)
 {
     if (!state_)
         state_ = new State();
-    active_alarm_service = this;
     alarm_storage_begin(*this, preferences);
 }
 
@@ -68,7 +65,7 @@ int AlarmService::takeDue()
         AlarmSettings &draft = state_->edit_alarms[index];
         if (draft.one_time && draft.hour == alarm.hour && draft.minute == alarm.minute)
             draft.enabled = 0;
-        alarm_storage_save();
+        alarm_storage_save(*this);
     }
     return static_cast<int>(index);
 }
@@ -187,7 +184,7 @@ bool AlarmService::configure(size_t alarm_index, const AlarmSettings &settings, 
         return false;
     updateSchedule(alarm_index, settings);
     strlcpy(state_->alarm_sound_paths[alarm_index], SoundSelector::preferencePath(sound_path, "/quack.mp3"), SOUND_SELECTOR_PATH_MAX);
-    return alarm_storage_save();
+    return alarm_storage_save(*this);
 }
 
 void AlarmService::updateSchedule(size_t index, const AlarmSettings &settings)

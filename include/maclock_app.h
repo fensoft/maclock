@@ -163,7 +163,7 @@ private:
     MqttService mqtt_service_;
     UpdateService update_service_;
     AlarmService alarm_service_;
-    AlarmView alarm_view_;
+    AlarmView alarm_view_{alarm_service_};
     TimerService timer_service_;
     TimerView timer_view_;
     UiContext ui_;
