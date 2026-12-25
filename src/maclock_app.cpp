@@ -20,6 +20,7 @@
 #include <Wire.h>
 #include <LittleFS.h>
 #include <ArduinoJson.h>
+#include "project_contract.h"
 #include <math.h>
 #include "datetime_ui.h"
 #include "alarm_ui.h"

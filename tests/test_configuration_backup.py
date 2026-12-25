@@ -37,7 +37,12 @@ class BackupTests(unittest.TestCase):
                      "downloaded/test.mp3", "disk2.dsk"]:
             target = self.live / path
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(b"{}" if path.endswith(".json") else b"original")
+            if path.endswith(".json"):
+                kind = "clock-face" if path.startswith("clockface/") else "loading-screen"
+                target.write_text(json.dumps(dict(format="maclock-" + kind, version=1,
+                                                  width=304, height=224, objects=[])))
+            else:
+                target.write_bytes(b"original")
         self.start()
 
     def start(self):
@@ -91,6 +96,11 @@ class BackupTests(unittest.TestCase):
         with response:
             result = json.load(response)
             self.assertEqual(response.status, status, result)
+
+    def test_invalid_project_rejected_before_restore(self):
+        for name in ["clockface/mine/clockface.json", "loading/custom/loading.json"]:
+            self.restore({**self.archive, name: b"{}"}, 400)
+            self.assertEqual(self.export(), self.archive)
 
     def test_round_trip(self):
         for name in ["clockface/mine/image.png", "screensaver/photo.jpg",

@@ -1,3 +1,4 @@
+#include "project_file.h"
 #include "control_panel_internal.h"
 
 namespace
@@ -29,56 +30,6 @@ String safe_loading_asset_name(const String &source)
     return length >= 4 &&
             strcasecmp(name.c_str() + length - 4, ".png") == 0
         ? name : String();
-}
-
-bool loading_project_valid(JsonDocument &document)
-{
-    JsonArrayConst objects = document["objects"];
-    if (document["format"] != "maclock-loading-screen" ||
-        document["version"] != 1 || document["width"] != 304 ||
-        document["height"] != 224 || objects.isNull() ||
-        objects.size() > 64)
-        return false;
-
-    bool has_module = false;
-    for (JsonObjectConst item : objects)
-    {
-        const char *type = item["type"] | "";
-        if (strcmp(type, "rectangle") && strcmp(type, "circle") &&
-            strcmp(type, "line") && strcmp(type, "text") &&
-            strcmp(type, "image"))
-            return false;
-        if (!item["x"].is<int>() || !item["y"].is<int>() ||
-            !item["width"].is<int>() || !item["height"].is<int>() ||
-            item["width"].as<int>() < 0 || item["height"].as<int>() < 0)
-            return false;
-        if (!strcmp(type, "image"))
-        {
-            const char *template_name = item["template"] | item["source"] | "";
-            const bool module = !strcmp(item["id"] | "", "module");
-            if (module)
-            {
-                if (has_module || strcmp(template_name, "plugin_{i2c}.png"))
-                    return false;
-                has_module = true;
-            }
-            else if (!safe_loading_asset_name(template_name).length())
-                return false;
-        }
-        if (!strcmp(type, "text"))
-        {
-            const char *font = item["font_family"] | "lv_font_chicago_8";
-            if (strcmp(font, "lv_font_chicago_8") &&
-                strcmp(font, "lv_font_chicago_24") &&
-                strcmp(font, "lv_font_chicago_32") &&
-                strcmp(font, "lv_font_chicago_48"))
-                return false;
-        }
-    }
-    const char *sound = document["sound"] | "";
-    const uint8_t volume = document["sound_volume"] | 60;
-    return (!sound[0] || (sound[0] == '/' && !strstr(sound, ".."))) &&
-        audio_volume_is_level(volume);
 }
 
 bool requested_loading_name(String &name)
@@ -185,13 +136,13 @@ void save_loading_project()
     WebServer &server = active_control_panel->state().server;
     String name;
     const String json = server.arg("json");
-    if (!requested_loading_name(name) || !json.length() || json.length() > 32768)
+    if (!requested_loading_name(name) || !json.length() || json.length() > ProjectContract::MaxBytes)
     {
         send_result(false, "Invalid loading screen project", 400);
         return;
     }
     JsonDocument document;
-    if (deserializeJson(document, json) || !loading_project_valid(document))
+    if (deserializeJson(document, json) || !ProjectContract::valid(document, true, json.length()))
     {
         send_result(false, "Invalid loading screen JSON", 400);
         return;

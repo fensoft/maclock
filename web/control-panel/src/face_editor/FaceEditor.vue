@@ -1,4 +1,5 @@
 <script setup>
+import { projectError } from "./projectContract";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { clockFaceAssetUrl, deleteLoadingScreen, fetchClockFaceFonts, fetchClockFaceGlyph, fetchClockFaces, fetchLoadingScreens, fetchState, listClockFaceAssets, listLoadingScreenAssets, loadClockFace, loadLoadingScreen, loadingScreenAssetUrl, previewLoadingScreen, renameLoadingScreen, saveClockFace, saveLoadingScreen, selectClockFace, uploadClockFaceAsset, uploadLoadingScreenAsset } from "../api";
 import { translate } from "../i18n";
@@ -298,7 +299,7 @@ function zipEntries(entries) { const encoder = new TextEncoder(); const chunks =
 function unzipEntries(buffer) { const data = new Uint8Array(buffer); const view = new DataView(buffer); const decoder = new TextDecoder(); const files = new Map(); let offset = 0; while (offset + 4 <= data.length && view.getUint32(offset, true) === 0x04034B50) { const method = view.getUint16(offset + 8, true); const size = view.getUint32(offset + 18, true); const nameLength = view.getUint16(offset + 26, true); const extraLength = view.getUint16(offset + 28, true); if (method !== 0) throw new Error(t("faceEditorCompressedZipUnsupported")); const start = offset + 30 + nameLength + extraLength; files.set(decoder.decode(data.slice(offset + 30, offset + 30 + nameLength)), data.slice(start, start + size)); offset = start + size; } return files; }
 async function exportJson() { try { await navigator.clipboard.writeText(projectJson()); status.value = t("faceEditorJsonCopied"); } catch { status.value = t("faceEditorClipboardExportUnavailable"); } }
 async function exportArchive() { if (!selectedFace.value) { status.value = t("faceEditorOpenSavedBeforeExport", { project: projectLabel.value }); return; } try { const assets = (await listAssets(selectedFace.value)).assets || []; const entries = [{ name: projectFilename.value, data: new TextEncoder().encode(projectJson()) }]; for (const asset of assets) { const response = await fetch(assetUrl(selectedFace.value, asset)); if (!response.ok) throw new Error(); entries.push({ name: asset, data: new Uint8Array(await response.arrayBuffer()) }); } download(`${selectedFace.value}.zip`, zipEntries(entries)); status.value = t("faceEditorArchiveExported", { count: entries.length }); } catch { status.value = t("faceEditorArchiveExportFailed", { project: projectLabel.value }); } }
-async function importArchive(event) { const file = event.target.files?.[0]; if (!file) return; if (file.size > freeStorage.value) { status.value = t("faceEditorArchiveStorageFull"); event.target.value = ""; return; } try { const entries = unzipEntries(await file.arrayBuffer()); const json = entries.get(projectFilename.value); if (!json) throw new Error(); const parsed = JSON.parse(new TextDecoder().decode(json)); if (parsed.format !== projectFormat.value || parsed.width !== W || parsed.height !== H) throw new Error(); const name = window.prompt(t("faceEditorImportAs", { project: projectLabel.value }), safeFaceName(parsed.name)); if (name === null) return; const face = safeFaceName(name); await saveProject(face, JSON.stringify(parsed)); for (const [asset, data] of entries) if (asset !== projectFilename.value && asset.endsWith(".png")) await uploadAsset(face, asset, new Blob([data], { type: "image/png" })); await refreshSavedFaces(); selectedFace.value = face; await openFromMaclock(); status.value = t("faceEditorArchiveImported", { count: entries.size }); } catch { status.value = t("faceEditorArchiveUnsupported", { project: projectLabel.value }); } finally { event.target.value = ""; } }
+async function importArchive(event) { const file = event.target.files?.[0]; if (!file) return; if (file.size > freeStorage.value) { status.value = t("faceEditorArchiveStorageFull"); event.target.value = ""; return; } try { const entries = unzipEntries(await file.arrayBuffer()); const json = entries.get(projectFilename.value); if (!json) throw new Error(); const parsed = JSON.parse(new TextDecoder().decode(json)); const error = projectError(parsed, isLoading.value); if (error) { status.value = error; return; } const name = window.prompt(t("faceEditorImportAs", { project: projectLabel.value }), safeFaceName(parsed.name)); if (name === null) return; const face = safeFaceName(name); await saveProject(face, JSON.stringify(parsed)); for (const [asset, data] of entries) if (asset !== projectFilename.value && asset.endsWith(".png")) await uploadAsset(face, asset, new Blob([data], { type: "image/png" })); await refreshSavedFaces(); selectedFace.value = face; await openFromMaclock(); status.value = t("faceEditorArchiveImported", { count: entries.size }); } catch { status.value = t("faceEditorArchiveUnsupported", { project: projectLabel.value }); } finally { event.target.value = ""; } }
 async function refreshSavedFaces() { try { const result = isLoading.value ? await fetchLoadingScreens() : await fetchClockFaces(); savedFaces.value = isLoading.value ? result.screens || [] : result.faces || []; savedFaceOptions.value = await Promise.all(savedFaces.value.map(async (id) => { const face = await loadProject(id); return { id, name: face.name || id }; })); if (!savedFaces.value.includes(selectedFace.value) && savedFaces.value.length) selectedFace.value = savedFaces.value[0]; } catch { status.value = t("faceEditorListFailed", { project: projectLabel.value }); } }
 async function openFromMaclock() {
   try {
@@ -334,6 +335,9 @@ async function imagePng(image) {
   return blob;
 }
 async function saveToMaclock(name) {
+  const json = projectJson();
+  const error = projectError(JSON.parse(json), isLoading.value, json);
+  if (error) { status.value = error; return; }
   const face = safeFaceName(typeof name === "string" ? name : (selectedFace.value || project.value.name));
   try {
     for (const item of project.value.objects.filter((entry) => entry.type === "image")) {
@@ -341,7 +345,7 @@ async function saveToMaclock(name) {
       if (!image) continue;
       await uploadAsset(face, item.assetName || item.template || `${item.id}.png`, await imagePng(image));
     }
-    localImageTemplates.clear(); await saveProject(face, projectJson()); await refreshSavedFaces(); selectedFace.value = face; localStorage.setItem(lastProjectKey.value, face); if (isLoading.value) emit("project-changed"); status.value = t("faceEditorSaved", { path: `/${isLoading.value ? "loading" : "clockface"}/${face}/${projectFilename.value}` }); render();
+    localImageTemplates.clear(); await saveProject(face, json); await refreshSavedFaces(); selectedFace.value = face; localStorage.setItem(lastProjectKey.value, face); if (isLoading.value) emit("project-changed"); status.value = t("faceEditorSaved", { path: `/${isLoading.value ? "loading" : "clockface"}/${face}/${projectFilename.value}` }); render();
   } catch { status.value = t("faceEditorSaveFailed", { project: projectLabel.value }); }
 }
 async function saveAsToMaclock() {
@@ -381,6 +385,8 @@ async function duplicateLoadingProject() {
         name === source || name.length > 48 || !next.trim()) throw new Error();
     copy.name = `${copy.name} Copy`;
     copy.protected = false;
+    const error = projectError(copy, true);
+    if (error) { status.value = error; return; }
     const local = new Map();
     for (const item of copy.objects) {
       if (item.type === "image" && localImageTemplates.get(item.id) === item.template)
@@ -424,7 +430,7 @@ async function duplicateLoadingProject() {
 async function previewProject() {
   try { await previewLoadingScreen(selectedFace.value); status.value = t("loadingPreviewStarted"); } catch { status.value = t("faceEditorLoadingPreviewUnavailable"); }
 }
-async function importJson() { try { const parsed = JSON.parse(await navigator.clipboard.readText()); if (parsed.format !== projectFormat.value || parsed.width !== W || parsed.height !== H) throw new Error(); project.value = parsed; selected.value = parsed.objects.length ? 0 : -1; status.value = t("faceEditorJsonImported"); render(); } catch { status.value = t("faceEditorClipboardInvalid", { project: projectLabel.value }); } }
+async function importJson() { try { const parsed = JSON.parse(await navigator.clipboard.readText()); const error = projectError(parsed, isLoading.value); if (error) { status.value = error; return; } project.value = parsed; selected.value = parsed.objects.length ? 0 : -1; status.value = t("faceEditorJsonImported"); render(); } catch { status.value = t("faceEditorClipboardInvalid", { project: projectLabel.value }); } }
 let timer = 0;
 let previewResizeObserver = null;
 function updatePreviewScale() {

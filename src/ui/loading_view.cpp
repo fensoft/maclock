@@ -1,7 +1,7 @@
 #ifdef MACLOCK_COMBINED_SOURCE
 namespace
 {
-constexpr size_t kLoadingMaxJsonBytes = 32768;
+constexpr size_t kLoadingMaxJsonBytes = ProjectContract::MaxBytes;
 
 bool loading_color(const char *source, lv_color_t &color)
 {
@@ -126,7 +126,7 @@ bool LoadingView::begin(uint32_t now)
         String project_path;
         if (!loading_project_path(selected.c_str(), project_path))
         {
-            if (app_settings.loading_screen[0]) { selected = ""; directory = LittleFS.open("/loading"); continue; }
+            if (!directory) directory = LittleFS.open("/loading");
             selected = "";
             continue;
         }
@@ -135,18 +135,16 @@ bool LoadingView::begin(uint32_t now)
         if (!file || file.size() > kLoadingMaxJsonBytes || deserializeJson(document, file))
         {
             if (file) file.close();
-            if (app_settings.loading_screen[0]) { selected = ""; directory = LittleFS.open("/loading"); continue; }
+            if (!directory) directory = LittleFS.open("/loading");
             selected = "";
             continue;
         }
+        const size_t bytes = file.size();
         file.close();
         JsonArrayConst objects = document["objects"];
-        if (strcmp(document["format"] | "", "maclock-loading-screen") ||
-            document["version"] != 1 || document["width"] != 304 ||
-            document["height"] != 224 || objects.isNull() ||
-            objects.size() > kMaxObjects)
+        if (!ProjectContract::valid(document, true, bytes))
         {
-            if (app_settings.loading_screen[0]) { selected = ""; directory = LittleFS.open("/loading"); continue; }
+            if (!directory) directory = LittleFS.open("/loading");
             selected = "";
             continue;
         }
@@ -246,7 +244,7 @@ bool LoadingView::begin(uint32_t now)
             else { valid = false; break; }
             ++object_index;
         }
-        if (!valid) { clear(); if (app_settings.loading_screen[0]) { selected = ""; directory = LittleFS.open("/loading"); continue; } selected = ""; continue; }
+        if (!valid) { clear(); if (!directory) directory = LittleFS.open("/loading"); selected = ""; continue; }
         const char *sound = document["sound"] | "";
         const uint8_t volume = document["sound_volume"] | g_floppy_sound_volume;
         if (sound[0] == '/' && !strstr(sound, "..") && LittleFS.exists(sound) &&

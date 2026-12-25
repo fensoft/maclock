@@ -1,0 +1,41 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { projectError } from "../src/face_editor/projectContract.js";
+
+test("tracked projects and boundary fixtures match the firmware contract", () => {
+  const fixtures = [];
+  function check(project, valid, loading = false, json = JSON.stringify(project)) {
+    fixtures.push([loading ? "L" : "C", json, Number(valid)]);
+    assert.equal(!projectError(project, loading, json), valid, projectError(project, loading, json) || json.slice(0, 100));
+  }
+  for (const group of ["clockface", "loading"]) {
+    const root = new URL("../../../data/" + group + "/", import.meta.url);
+    for (const dir of readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith("."))) {
+      const project = JSON.parse(readFileSync(new URL(dir.name + "/" + group + ".json", root)));
+      check(project, true, group === "loading");
+      if (group === "loading") {
+        check({ ...project, sound_volume: 255 }, false, true);
+        delete project.objects.find(item => item.id === "module").next_module_y;
+        check(project, false, true);
+      }
+    }
+  }
+  const base = { format: "maclock-clock-face", version: 1, width: 304, height: 224, objects: [] };
+  check({ ...base, version: 2 }, false);
+  check({ ...base, objects: undefined }, false);
+  for (const size of [32768, 32769]) check(base, size === 32768, false, JSON.stringify(base).padEnd(size));
+  for (const [type, limit] of [["rectangle", 64], ["text", 32], ["image", 8]]) {
+    const item = { type, x: 0, y: 0, width: 10, height: 10, template: "{weather_asset}.png" };
+    for (const n of [limit, limit + 1]) check({ ...base, objects: Array(n).fill(item) }, n === limit);
+    check({ ...base, objects: [{ ...item, width: 305 }] }, false);
+  }
+  if (process.env.PROJECT_VALIDATOR) {
+    const result = spawnSync(process.env.PROJECT_VALIDATOR, [], {
+      input: fixtures.map(([kind, json]) => kind + json).join("\n"), encoding: "utf8"
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.stdout.trim().split("\n").map(Number), fixtures.map(f => f[2]));
+  }
+});

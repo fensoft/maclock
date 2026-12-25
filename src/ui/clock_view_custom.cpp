@@ -1,10 +1,10 @@
 #ifdef MACLOCK_COMBINED_SOURCE
 namespace
 {
-constexpr size_t kCustomFaceMaxObjects = 64;
-constexpr size_t kCustomFaceMaxJsonBytes = 32768;
-constexpr size_t kCustomFaceMaxDynamicTexts = 32;
-constexpr size_t kCustomFaceMaxDynamicImages = 8;
+constexpr size_t kCustomFaceMaxObjects = ProjectContract::MaxObjects;
+constexpr size_t kCustomFaceMaxJsonBytes = ProjectContract::MaxBytes;
+constexpr size_t kCustomFaceMaxDynamicTexts = ProjectContract::MaxTexts;
+constexpr size_t kCustomFaceMaxDynamicImages = ProjectContract::MaxImages;
 
 static bool ensure_custom_face_storage(ClockView &view)
 {
@@ -834,14 +834,12 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
         else
         {
             JsonDocument document;
+            const size_t bytes = file.size();
             const DeserializationError error = deserializeJson(document, file);
             file.close();
             JsonArrayConst objects = document["objects"];
             JsonObjectConst translations = document["translations"];
-            if (error || document["format"] != "maclock-clock-face" ||
-                document["version"] != 1 || document["width"] != 304 ||
-                document["height"] != 224 || objects.isNull() ||
-                objects.size() > kCustomFaceMaxObjects)
+            if (error || !ProjectContract::valid(document, false, bytes))
             {
                 custom_face_error(*this, "Invalid project");
             }

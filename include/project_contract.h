@@ -1,0 +1,68 @@
+#pragma once
+#include <ArduinoJson.h>
+#include <strings.h>
+#include "audio_volume.h"
+
+namespace ProjectContract {
+constexpr size_t MaxBytes = 32768, MaxObjects = 64, MaxTexts = 32, MaxImages = 8;
+
+inline bool valid(const JsonDocument &doc, bool loading, size_t bytes)
+{
+    JsonArrayConst objects = doc["objects"];
+    if (!bytes || bytes > MaxBytes || doc.overflowed() ||
+        doc["format"] != (loading ? "maclock-loading-screen" : "maclock-clock-face") ||
+        doc["version"] != 1 || doc["width"] != 304 || doc["height"] != 224 ||
+        objects.isNull() || objects.size() > MaxObjects)
+        return false;
+    if (loading) {
+        const char *sound = doc["sound"] | "";
+        if ((!doc["sound"].isNull() && !doc["sound"].is<const char *>()) ||
+            (*sound && (*sound != '/' || strstr(sound, "..") || strchr(sound, '\\'))) ||
+            (!doc["sound_volume"].isNull() && (!doc["sound_volume"].is<uint8_t>() ||
+                !audio_volume_is_level(doc["sound_volume"].as<uint8_t>()))))
+            return false;
+    }
+    size_t texts = 0, images = 0;
+    bool module = false;
+    for (JsonObjectConst item : objects) {
+        const char *type = item["type"] | "";
+        const bool line = !strcmp(type, "line");
+        if (!item["x"].is<int16_t>() || !item["y"].is<int16_t>() ||
+            !item["width"].is<int16_t>() || !item["height"].is<int16_t>())
+            return false;
+        int w = item["width"], h = item["height"];
+        if (w > 304 || h > 224 || w < (line ? -304 : 0) || h < (line ? -224 : 0))
+            return false;
+        if (line || !strcmp(type, "rectangle") || !strcmp(type, "circle")) continue;
+        if (!strcmp(type, "text")) {
+            if (!loading && ++texts > MaxTexts) return false;
+            const char *font = item["font_family"] | "lv_font_chicago_8";
+            if (loading && strcmp(font, "lv_font_chicago_8") && strcmp(font, "lv_font_chicago_24") &&
+                strcmp(font, "lv_font_chicago_32") && strcmp(font, "lv_font_chicago_48"))
+                return false;
+        } else if (!strcmp(type, "image")) {
+            const char *asset = item["template"] | item["source"] | "";
+            if (loading && !strcmp(item["id"] | "", "module")) {
+                if (module || strcmp(asset, "plugin_{i2c}.png") ||
+                    !item["next_module_x"].is<int16_t>() || !item["next_module_y"].is<int16_t>() ||
+                    objects.size() + 3 > MaxObjects) return false;
+                module = true;
+                continue;
+            }
+            const size_t n = strlen(asset);
+            if (n <= 4 || n > 64 || strcasecmp(asset + n - 4, ".png") ||
+                strspn(asset, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.{}") != n)
+                return false;
+            if (strpbrk(asset, "{}")) {
+                const char *key = strstr(asset, "{weather_asset}");
+                if (loading || !key || strpbrk(asset, "{}") != key ||
+                    strpbrk(key + strlen("{weather_asset}"), "{}") || ++images > MaxImages)
+                    return false;
+            }
+        } else if (loading || (strcmp(type, "flip") && strcmp(type, "odometer") &&
+            strcmp(type, "colon") && strcmp(type, "flip_background") && strcmp(type, "odometer_background")))
+            return false;
+    }
+    return true;
+}
+}

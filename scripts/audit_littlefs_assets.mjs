@@ -2,6 +2,8 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { projectError } from "../web/control-panel/src/face_editor/projectContract.js";
+
 const root = fileURLToPath(new URL("../data/", import.meta.url));
 const dynamicAssets = {
   "{weather_asset}.png": ["sunny.png", "cloudy.png", "rainy.png"],
@@ -16,13 +18,17 @@ async function entries(directory) {
 }
 
 async function auditProject(directory, configName) {
-  const config = JSON.parse(await readFile(join(directory, configName), "utf8"));
+  const json = await readFile(join(directory, configName), "utf8");
+  const config = JSON.parse(json);
+  const error = projectError(config, configName === "loading.json", json);
+  if (error) throw new Error(directory + ": " + error);
+  if (config.sound) await stat(join(root, config.sound));
   const expected = new Set([configName]);
   for (const object of config.objects || []) {
     if (object.type !== "image") continue;
     const template = object.template || object.source || "";
     for (const asset of dynamicAssets[template] || [template]) {
-      if (!asset || asset.includes("{") || asset.includes("/")) continue;
+      if (!asset || /[{}\/]/.test(asset)) throw new Error(directory + ": unsupported asset " + asset);
       expected.add(asset);
     }
   }

@@ -160,6 +160,20 @@ void ConfigurationArchive::finishUpload(WebServer &server)
 
     ControlPanelEventSink &events = *state_->events;
     const auto &media = state_->restore.media();
+    for (size_t i = 0; i < media.size(); ++i)
+    {
+        const auto &name = media[i];
+        const bool loading = name.startsWith("loading/");
+        if (!loading && !name.startsWith("clockface/")) continue;
+        const char *leaf = strrchr(name.c_str(), '/');
+        if (leaf && !strcmp(leaf, loading ? "/loading.json" : "/clockface.json") &&
+            !ProjectContract::validFile(transaction_file("new", i), loading))
+        {
+            cancelUpload();
+            send_result(server, false, "Invalid project in backup", warnings, false, 400);
+            return;
+        }
+    }
     const auto previous = events.controlPanelConfiguration();
     bool network_changed = false;
     bool settings_started = false;

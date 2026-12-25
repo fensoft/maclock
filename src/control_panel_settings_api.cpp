@@ -1,3 +1,4 @@
+#include "project_file.h"
 #include "control_panel.h"
 
 #include <ArduinoJson.h>
@@ -375,8 +376,14 @@ static void apply_appearance()
         send_result(false, "Invalid loading screen", 400);
         return;
     }
-    if (loading_screen.length() && !LittleFS.exists(
-            (String("/loading/") + loading_screen + "/loading.json").c_str()))
+    if (custom_clock_face.length() && !ProjectContract::validFile(
+            String("/clockface/") + custom_clock_face + "/clockface.json", false))
+    {
+        send_result(false, "Invalid clock face project", 400);
+        return;
+    }
+    if (loading_screen.length() && !ProjectContract::validFile(
+            String("/loading/") + loading_screen + "/loading.json", true))
     {
         send_result(false, "Loading screen not found", 404);
         return;

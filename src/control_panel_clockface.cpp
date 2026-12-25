@@ -1,3 +1,4 @@
+#include "project_file.h"
 #include "control_panel.h"
 
 #include <ArduinoJson.h>
@@ -333,15 +334,14 @@ static void save_clockface_project()
     String name;
     const String json = g_server.arg("json");
     if (!requested_clockface_name(name) || !json.length() ||
-        json.length() > 32768)
+        json.length() > ProjectContract::MaxBytes)
     {
         send_result(false, "Invalid clock face project", 400);
         return;
     }
     JsonDocument document;
     if (deserializeJson(document, json) ||
-        document["format"] != "maclock-clock-face" ||
-        document["width"] != 304 || document["height"] != 224)
+        !ProjectContract::valid(document, false, json.length()))
     {
         send_result(false, "Invalid clock face JSON", 400);
         return;
@@ -371,8 +371,8 @@ static void select_clockface_project()
         send_result(false, "Invalid clock face name", 400);
         return;
     }
-    if (!clear && !LittleFS.exists(
-            (String("/clockface/") + name + "/clockface.json").c_str()))
+    if (!clear && !ProjectContract::validFile(
+            String("/clockface/") + name + "/clockface.json", false))
     {
         send_result(false, "Clock face not found", 404);
         return;
