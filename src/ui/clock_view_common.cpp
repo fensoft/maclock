@@ -2,7 +2,7 @@
 
 uint8_t configured_display_hour(uint8_t hour)
 {
-    if (g_time_format.hour_format == HourFormat::Hour24)
+    if (ui().settings.time_format.hour_format == HourFormat::Hour24)
         return hour;
     const uint8_t hour12 = hour % 12;
     return hour12 ? hour12 : 12;

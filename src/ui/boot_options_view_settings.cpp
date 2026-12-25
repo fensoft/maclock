@@ -17,7 +17,7 @@ void update_language_selection(bool scroll_to_selected)
         (uint32_t)localization_get_language();
     for (uint32_t i = 0; i < UI_LANGUAGE_COUNT; ++i)
     {
-        lv_obj_t *item = boot_options_view.language_items[i];
+        lv_obj_t *item = ui().boot.language_items[i];
         if (!item)
             continue;
         if (i == selected)
@@ -28,10 +28,10 @@ void update_language_selection(bool scroll_to_selected)
 
     if (scroll_to_selected &&
         selected < UI_LANGUAGE_COUNT &&
-        boot_options_view.language_items[selected])
+        ui().boot.language_items[selected])
     {
         lv_obj_scroll_to_view(
-            boot_options_view.language_items[selected],
+            ui().boot.language_items[selected],
             LV_ANIM_OFF);
     }
 }
@@ -56,13 +56,13 @@ static void clock_face_event(lv_event_t *event);
 
 void update_clock_face_selection(bool scroll_to_selected)
 {
-    lv_obj_clean(boot_options_view.clock_face_options);
-    boot_options_view.clock_face_count = 0;
+    lv_obj_clean(ui().boot.clock_face_options);
+    ui().boot.clock_face_count = 0;
     File directory = LittleFS.open("/clockface");
     if (directory && directory.isDirectory())
     {
         for (File entry = directory.openNextFile(); entry &&
-             boot_options_view.clock_face_count < kFilesystemClockFaceMax;
+             ui().boot.clock_face_count < kFilesystemClockFaceMax;
              entry = directory.openNextFile())
         {
             if (!entry.isDirectory())
@@ -82,196 +82,196 @@ void update_clock_face_selection(bool scroll_to_selected)
             project.close();
             if (!valid)
                 continue;
-            const uint8_t index = boot_options_view.clock_face_count++;
-            strlcpy(boot_options_view.clock_face_names[index], name.c_str(),
-                sizeof(boot_options_view.clock_face_names[index]));
+            const uint8_t index = ui().boot.clock_face_count++;
+            strlcpy(ui().boot.clock_face_names[index], name.c_str(),
+                sizeof(ui().boot.clock_face_names[index]));
             JsonVariantConst name_value = document["name"];
             const char *display_name = name_value.is<const char *>()
                 ? name_value.as<const char *>() : nullptr;
-            strlcpy(boot_options_view.clock_face_labels[index],
+            strlcpy(ui().boot.clock_face_labels[index],
                 display_name && display_name[0] ? display_name : tr("Unnamed face"),
-                sizeof(boot_options_view.clock_face_labels[index]));
+                sizeof(ui().boot.clock_face_labels[index]));
             lv_obj_t *item = lv_list_add_button(
-                boot_options_view.clock_face_options, nullptr,
-                boot_options_view.clock_face_labels[index]);
-            boot_options_view.clock_face_items[index] = item;
+                ui().boot.clock_face_options, nullptr,
+                ui().boot.clock_face_labels[index]);
+            ui().boot.clock_face_items[index] = item;
             selector_list_style_item(item);
             lv_obj_t *item_label = lv_obj_get_child(item, 0);
             if (item_label)
                 lv_label_set_text(item_label,
-                    boot_options_view.clock_face_labels[index]);
+                    ui().boot.clock_face_labels[index]);
             lv_obj_set_user_data(item, (void *)(uintptr_t)index);
             lv_obj_add_event_cb(item, clock_face_event, LV_EVENT_CLICKED, nullptr);
-            if (!strcmp(name.c_str(), app_settings.custom_clock_face))
+            if (!strcmp(name.c_str(), ui().settings.custom_clock_face))
                 lv_obj_add_state(item, LV_STATE_CHECKED);
         }
         directory.close();
     }
     if (scroll_to_selected)
-        for (uint8_t i = 0; i < boot_options_view.clock_face_count; ++i)
-            if (!strcmp(boot_options_view.clock_face_names[i],
-                        app_settings.custom_clock_face))
-                lv_obj_scroll_to_view(boot_options_view.clock_face_items[i], LV_ANIM_OFF);
+        for (uint8_t i = 0; i < ui().boot.clock_face_count; ++i)
+            if (!strcmp(ui().boot.clock_face_names[i],
+                        ui().settings.custom_clock_face))
+                lv_obj_scroll_to_view(ui().boot.clock_face_items[i], LV_ANIM_OFF);
 }
 
 void UiShell::updateMenuTitles()
 {
-    if (!ui_shell.menu_titles)
+    if (!ui().shell.menu_titles)
         return;
 
     char titles[96];
     snprintf(
         titles, sizeof(titles), "%s  %s  %s  %s",
         tr("File"), tr("Edit"), tr("View"), tr("Special"));
-    lv_label_set_text(ui_shell.menu_titles, titles);
+    lv_label_set_text(ui().shell.menu_titles, titles);
 }
 
 void UiShell::updateBootMessage()
 {
-    if (ui_shell.boot_message)
+    if (ui().shell.boot_message)
         lv_label_set_text(
-            ui_shell.boot_message, tr("Welcome to Macintosh."));
+            ui().shell.boot_message, tr("Welcome to Macintosh."));
 }
 
 void update_regional_options_ui()
 {
     set_checked_button(
-        boot_options_view.date_format_options,
-        static_cast<uint32_t>(g_date_format));
-    if (boot_options_view.regional_hour_label)
+        ui().boot.date_format_options,
+        static_cast<uint32_t>(ui().settings.date_format));
+    if (ui().boot.regional_hour_label)
         lv_label_set_text(
-            boot_options_view.regional_hour_label,
-            g_time_format.hour_format == HourFormat::Hour12
+            ui().boot.regional_hour_label,
+            ui().settings.time_format.hour_format == HourFormat::Hour12
                 ? tr("12-hour")
                 : tr("24-hour"));
-    if (boot_options_view.regional_temperature_label)
+    if (ui().boot.regional_temperature_label)
         lv_label_set_text(
-            boot_options_view.regional_temperature_label,
-            g_temperature_unit == UI_TEMPERATURE_FAHRENHEIT
+            ui().boot.regional_temperature_label,
+            ui().settings.temperature_unit == UI_TEMPERATURE_FAHRENHEIT
                 ? "°F"
                 : "°C");
-    if (boot_options_view.regional_seconds_label)
-        lv_label_set_text_fmt(boot_options_view.regional_seconds_label,
+    if (ui().boot.regional_seconds_label)
+        lv_label_set_text_fmt(ui().boot.regional_seconds_label,
             tr("Show seconds: %s"),
-            tr(g_time_format.show_seconds ? "On" : "Off"));
+            tr(ui().settings.time_format.show_seconds ? "On" : "Off"));
 }
 
 void update_face_customization_options_ui()
 {
     static const char *const speeds[] = {"Slow", "Normal", "Fast"};
-    if (boot_options_view.flip_speed_label)
-        lv_label_set_text_fmt(boot_options_view.flip_speed_label,
+    if (ui().boot.flip_speed_label)
+        lv_label_set_text_fmt(ui().boot.flip_speed_label,
             tr("Animation: %s"), tr(speeds[static_cast<uint8_t>(
-                g_face_customization.flip_speed)]));
-    if (boot_options_view.colon_blink_label)
-        lv_label_set_text_fmt(boot_options_view.colon_blink_label,
+                ui().settings.face_customization.flip_speed)]));
+    if (ui().boot.colon_blink_label)
+        lv_label_set_text_fmt(ui().boot.colon_blink_label,
             tr("Blink: %s"), tr(
-                g_face_customization.colon_blink == ColonBlinkInterval::None
+                ui().settings.face_customization.colon_blink == ColonBlinkInterval::None
                     ? "No" : "Yes"));
-    if (boot_options_view.continuous_seconds_label)
-        lv_label_set_text_fmt(boot_options_view.continuous_seconds_label,
+    if (ui().boot.continuous_seconds_label)
+        lv_label_set_text_fmt(ui().boot.continuous_seconds_label,
             tr("Continuous: %s"), tr(
-                g_face_customization.continuous_seconds
+                ui().settings.face_customization.continuous_seconds
                     ? "Yes" : "No"));
 }
 
 void update_boot_translation_maps()
 {
-    g_brightness_map[0] = tr("Latest");
-    g_brightness_map[1] = tr("Lowest");
-    g_brightness_map[2] = tr("Highest");
-    g_brightness_map[3] = "";
-    g_screensaver_delay_map[0] = tr("1 min");
-    g_screensaver_delay_map[1] = tr("5 min");
-    g_screensaver_delay_map[2] = tr("10 min");
-    g_screensaver_delay_map[3] = tr("30 min");
-    g_screensaver_delay_map[4] = "";
-    g_night_enabled_map[0] = tr("Disabled");
-    g_night_enabled_map[1] = tr("Enabled");
-    g_night_enabled_map[2] = "";
-    g_night_screen_map[0] = tr("Dim only");
-    g_night_screen_map[1] = tr("Screen off");
-    g_night_screen_map[2] = "";
-    g_chime_mode_map[0] = tr("Off");
-    g_chime_mode_map[1] = "\n";
-    g_chime_mode_map[2] = tr("Hourly");
-    g_chime_mode_map[3] = "\n";
-    g_chime_mode_map[4] = tr("Quarter hour");
-    g_chime_mode_map[5] = "";
-    g_chime_quiet_map[0] = tr("Disabled");
-    g_chime_quiet_map[1] = tr("Enabled");
-    g_chime_quiet_map[2] = "";
-    g_wifi_enabled_map[0] = tr("Off");
-    g_wifi_enabled_map[1] = tr("On");
-    g_wifi_enabled_map[2] = "";
+    ui().brightness_map[0] = tr("Latest");
+    ui().brightness_map[1] = tr("Lowest");
+    ui().brightness_map[2] = tr("Highest");
+    ui().brightness_map[3] = "";
+    ui().screensaver_delay_map[0] = tr("1 min");
+    ui().screensaver_delay_map[1] = tr("5 min");
+    ui().screensaver_delay_map[2] = tr("10 min");
+    ui().screensaver_delay_map[3] = tr("30 min");
+    ui().screensaver_delay_map[4] = "";
+    ui().night_enabled_map[0] = tr("Disabled");
+    ui().night_enabled_map[1] = tr("Enabled");
+    ui().night_enabled_map[2] = "";
+    ui().night_screen_map[0] = tr("Dim only");
+    ui().night_screen_map[1] = tr("Screen off");
+    ui().night_screen_map[2] = "";
+    ui().chime_mode_map[0] = tr("Off");
+    ui().chime_mode_map[1] = "\n";
+    ui().chime_mode_map[2] = tr("Hourly");
+    ui().chime_mode_map[3] = "\n";
+    ui().chime_mode_map[4] = tr("Quarter hour");
+    ui().chime_mode_map[5] = "";
+    ui().chime_quiet_map[0] = tr("Disabled");
+    ui().chime_quiet_map[1] = tr("Enabled");
+    ui().chime_quiet_map[2] = "";
+    ui().wifi_enabled_map[0] = tr("Off");
+    ui().wifi_enabled_map[1] = tr("On");
+    ui().wifi_enabled_map[2] = "";
 }
 
 void update_night_options_ui()
 {
-    snprintf(g_night_start_text, sizeof(g_night_start_text),
-             "%02u:00", (unsigned)g_night_mode.start_hour);
-    snprintf(g_night_end_text, sizeof(g_night_end_text),
-             "%02u:00", (unsigned)g_night_mode.end_hour);
-    snprintf(g_night_off_text, sizeof(g_night_off_text),
-             "%02u:00", (unsigned)g_night_mode.screen_off_hour);
+    snprintf(ui().night_start_text, sizeof(ui().night_start_text),
+             "%02u:00", (unsigned)ui().settings.night_mode.start_hour);
+    snprintf(ui().night_end_text, sizeof(ui().night_end_text),
+             "%02u:00", (unsigned)ui().settings.night_mode.end_hour);
+    snprintf(ui().night_off_text, sizeof(ui().night_off_text),
+             "%02u:00", (unsigned)ui().settings.night_mode.screen_off_hour);
 
-    if (boot_options_view.night_start_options)
+    if (ui().boot.night_start_options)
     {
         lv_buttonmatrix_set_map(
-            boot_options_view.night_start_options, g_night_start_map);
+            ui().boot.night_start_options, ui().night_start_map);
         lv_buttonmatrix_set_map(
-            boot_options_view.night_end_options, g_night_end_map);
+            ui().boot.night_end_options, ui().night_end_map);
         lv_buttonmatrix_set_map(
-            boot_options_view.night_off_options, g_night_off_map);
+            ui().boot.night_off_options, ui().night_off_map);
         set_checked_button(
-            boot_options_view.night_enabled_options,
-            g_night_mode.enabled ? 1 : 0);
+            ui().boot.night_enabled_options,
+            ui().settings.night_mode.enabled ? 1 : 0);
         set_checked_button(
-            boot_options_view.night_screen_options,
-            g_night_mode.screen_off_enabled ? 1 : 0);
+            ui().boot.night_screen_options,
+            ui().settings.night_mode.screen_off_enabled ? 1 : 0);
     }
 }
 
 void update_chime_options_ui()
 {
     snprintf(
-        g_chime_quiet_start_text,
-        sizeof(g_chime_quiet_start_text),
-        "%02u:00", (unsigned)g_chime.quiet_start_hour);
+        ui().chime_quiet_start_text,
+        sizeof(ui().chime_quiet_start_text),
+        "%02u:00", (unsigned)ui().settings.chime.quiet_start_hour);
     snprintf(
-        g_chime_quiet_end_text,
-        sizeof(g_chime_quiet_end_text),
-        "%02u:00", (unsigned)g_chime.quiet_end_hour);
+        ui().chime_quiet_end_text,
+        sizeof(ui().chime_quiet_end_text),
+        "%02u:00", (unsigned)ui().settings.chime.quiet_end_hour);
 
-    if (!boot_options_view.chime_mode_options)
+    if (!ui().boot.chime_mode_options)
         return;
     lv_buttonmatrix_set_map(
-        boot_options_view.chime_quiet_start_options,
-        g_chime_quiet_start_map);
+        ui().boot.chime_quiet_start_options,
+        ui().chime_quiet_start_map);
     lv_buttonmatrix_set_map(
-        boot_options_view.chime_quiet_end_options,
-        g_chime_quiet_end_map);
+        ui().boot.chime_quiet_end_options,
+        ui().chime_quiet_end_map);
     set_checked_button(
-        boot_options_view.chime_mode_options, (uint32_t)g_chime.mode);
-    boot_options_view.chime_sound_selector.setPath(
-        g_chime_sound_path);
-    boot_options_view.chime_sound_selector.setPreviewVolume(
-        audio_volume_from_index(g_chime.volume));
+        ui().boot.chime_mode_options, (uint32_t)ui().settings.chime.mode);
+    ui().boot.chime_sound_selector.setPath(
+        ui().chime_sound_path);
+    ui().boot.chime_sound_selector.setPreviewVolume(
+        audio_volume_from_index(ui().settings.chime.volume));
     set_checked_button(
-        boot_options_view.chime_volume_options, g_chime.volume);
+        ui().boot.chime_volume_options, ui().settings.chime.volume);
     set_checked_button(
-        boot_options_view.chime_quiet_options,
-        g_chime.quiet_enabled ? 1 : 0);
+        ui().boot.chime_quiet_options,
+        ui().settings.chime.quiet_enabled ? 1 : 0);
 }
 
 void update_wifi_options_ui()
 {
-    if (!boot_options_view.wifi_enabled_options)
+    if (!ui().boot.wifi_enabled_options)
         return;
 
-    const WifiModeSnapshot wifi = wifi_service.snapshot();
+    const WifiModeSnapshot wifi = ui().app.wifi().snapshot();
     set_checked_button(
-        boot_options_view.wifi_enabled_options,
+        ui().boot.wifi_enabled_options,
         wifi.enabled ? 1 : 0);
 
     char status[144];
@@ -298,10 +298,10 @@ void update_wifi_options_ui()
         snprintf(status, sizeof(status), "%s\n%s",
                  wifi.ssid, tr(wifi.status));
     }
-    lv_label_set_text(boot_options_view.wifi_status, status);
-    if (boot_options_view.maintenance_label)
-        lv_label_set_text(boot_options_view.maintenance_label,
-            control_panel_service.maintenanceAllowed() ? tr("Lock Web") : tr("Web: 5 min"));
+    lv_label_set_text(ui().boot.wifi_status, status);
+    if (ui().boot.maintenance_label)
+        lv_label_set_text(ui().boot.maintenance_label,
+            ui().app.controlPanel().maintenanceAllowed() ? tr("Lock Web") : tr("Web: 5 min"));
 }
 
 void language_event(lv_event_t *event)
@@ -311,21 +311,21 @@ void language_event(lv_event_t *event)
         (uint32_t)(uintptr_t)lv_obj_get_user_data(item);
     if (selected >= UI_LANGUAGE_COUNT)
         return;
-    app_settings.language = (UiLanguage)selected;
-    localization_set_language(app_settings.language);
-    settings_store.saveLanguage(app_settings.language);
+    ui().settings.language = (UiLanguage)selected;
+    localization_set_language(ui().settings.language);
+    ui().app.settingsStore().saveLanguage(ui().settings.language);
     refresh_language_ui();
 }
 
 static void apply_time_format_change()
 {
-    if (!settings_store.saveTimeFormat(g_time_format))
+    if (!ui().app.settingsStore().saveTimeFormat(ui().settings.time_format))
     {
         Serial.println("Failed to save time format");
-        g_time_format = settings_store.load().time_format;
+        ui().settings.time_format = ui().app.settingsStore().load().time_format;
     }
-    clock_view.last_second = -1;
-    clock_view.last_update_ms = 0;
+    ui().clock.last_second = -1;
+    ui().clock.last_update_ms = 0;
     update_regional_options_ui();
 }
 
@@ -336,18 +336,18 @@ void date_format_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected >= UI_DATE_FORMAT_COUNT)
         return;
-    g_date_format = static_cast<UiDateFormat>(selected);
-    settings_store.saveDateFormat(g_date_format);
-    datetime_editor.setDateFormat(g_date_format);
-    boot_options_view.refreshDateTime();
+    ui().settings.date_format = static_cast<UiDateFormat>(selected);
+    ui().app.settingsStore().saveDateFormat(ui().settings.date_format);
+    ui().app.dateTimeEditor().setDateFormat(ui().settings.date_format);
+    ui().boot.refreshDateTime();
     update_regional_options_ui();
 }
 
 void regional_hour_event(lv_event_t *event)
 {
     (void)event;
-    g_time_format.hour_format =
-        g_time_format.hour_format == HourFormat::Hour12
+    ui().settings.time_format.hour_format =
+        ui().settings.time_format.hour_format == HourFormat::Hour12
             ? HourFormat::Hour24
             : HourFormat::Hour12;
     apply_time_format_change();
@@ -356,18 +356,18 @@ void regional_hour_event(lv_event_t *event)
 void regional_temperature_event(lv_event_t *event)
 {
     (void)event;
-    g_temperature_unit =
-        g_temperature_unit == UI_TEMPERATURE_FAHRENHEIT
+    ui().settings.temperature_unit =
+        ui().settings.temperature_unit == UI_TEMPERATURE_FAHRENHEIT
             ? UI_TEMPERATURE_CELSIUS
             : UI_TEMPERATURE_FAHRENHEIT;
-    settings_store.saveTemperatureUnit(g_temperature_unit);
+    ui().app.settingsStore().saveTemperatureUnit(ui().settings.temperature_unit);
     update_regional_options_ui();
 }
 
 void regional_seconds_event(lv_event_t *event)
 {
     (void)event;
-    g_time_format.show_seconds = !g_time_format.show_seconds;
+    ui().settings.time_format.show_seconds = !ui().settings.time_format.show_seconds;
     apply_time_format_change();
 }
 
@@ -376,33 +376,33 @@ static void clock_face_event(lv_event_t *event)
     lv_obj_t *item = (lv_obj_t *)lv_event_get_target(event);
     const uint32_t selected =
         (uint32_t)(uintptr_t)lv_obj_get_user_data(item);
-    if (selected >= boot_options_view.clock_face_count)
+    if (selected >= ui().boot.clock_face_count)
         return;
-    strlcpy(app_settings.custom_clock_face,
-        boot_options_view.clock_face_names[selected],
-        sizeof(app_settings.custom_clock_face));
-    settings_store.saveCustomClockFace(app_settings.custom_clock_face);
+    strlcpy(ui().settings.custom_clock_face,
+        ui().boot.clock_face_names[selected],
+        sizeof(ui().settings.custom_clock_face));
+    ui().app.settingsStore().saveCustomClockFace(ui().settings.custom_clock_face);
     update_clock_face_selection(false);
 }
 
 static void apply_face_customization_change()
 {
-    if (!settings_store.saveFaceCustomization(g_face_customization))
+    if (!ui().app.settingsStore().saveFaceCustomization(ui().settings.face_customization))
     {
         Serial.println("Failed to save clock face customization");
-        g_face_customization = settings_store.load().face_customization;
+        ui().settings.face_customization = ui().app.settingsStore().load().face_customization;
     }
-    clock_view.last_second = -1;
-    clock_view.last_update_ms = 0;
+    ui().clock.last_second = -1;
+    ui().clock.last_update_ms = 0;
     update_face_customization_options_ui();
 }
 
 void flip_speed_event(lv_event_t *event)
 {
     (void)event;
-    g_face_customization.flip_speed =
+    ui().settings.face_customization.flip_speed =
         static_cast<FlipAnimationSpeed>((static_cast<uint8_t>(
-            g_face_customization.flip_speed) + 1) %
+            ui().settings.face_customization.flip_speed) + 1) %
             static_cast<uint8_t>(FlipAnimationSpeed::Count));
     apply_face_customization_change();
 }
@@ -411,8 +411,8 @@ void flip_speed_event(lv_event_t *event)
 void colon_blink_event(lv_event_t *event)
 {
     (void)event;
-    g_face_customization.colon_blink =
-        g_face_customization.colon_blink == ColonBlinkInterval::None
+    ui().settings.face_customization.colon_blink =
+        ui().settings.face_customization.colon_blink == ColonBlinkInterval::None
             ? ColonBlinkInterval::OneSecond : ColonBlinkInterval::None;
     apply_face_customization_change();
 }
@@ -420,8 +420,8 @@ void colon_blink_event(lv_event_t *event)
 void continuous_seconds_event(lv_event_t *event)
 {
     (void)event;
-    g_face_customization.continuous_seconds =
-        !g_face_customization.continuous_seconds;
+    ui().settings.face_customization.continuous_seconds =
+        !ui().settings.face_customization.continuous_seconds;
     apply_face_customization_change();
 }
 
@@ -440,10 +440,10 @@ const char *screensaver_mode_text(ScreensaverMode mode)
 void update_screensaver_mode_button(bool scroll_to_selected)
 {
     const uint8_t selected =
-        static_cast<uint8_t>(g_screensaver_mode);
+        static_cast<uint8_t>(ui().settings.screensaver_mode);
     for (uint8_t i = 0; i < SCREENSAVER_MODE_COUNT; ++i)
     {
-        lv_obj_t *item = boot_options_view.screensaver_items[i];
+        lv_obj_t *item = ui().boot.screensaver_items[i];
         if (!item)
             continue;
         lv_obj_t *label = lv_obj_get_child(item, 0);
@@ -461,10 +461,10 @@ void update_screensaver_mode_button(bool scroll_to_selected)
     }
 
     if (scroll_to_selected && selected < SCREENSAVER_MODE_COUNT &&
-        boot_options_view.screensaver_items[selected])
+        ui().boot.screensaver_items[selected])
     {
         lv_obj_scroll_to_view(
-            boot_options_view.screensaver_items[selected],
+            ui().boot.screensaver_items[selected],
             LV_ANIM_OFF);
     }
 }
@@ -476,8 +476,8 @@ void screensaver_event(lv_event_t *event)
         (uintptr_t)lv_obj_get_user_data(item));
     if (selected >= SCREENSAVER_MODE_COUNT)
         return;
-    g_screensaver_mode = static_cast<ScreensaverMode>(selected);
-    settings_store.saveScreensaverMode(g_screensaver_mode);
+    ui().settings.screensaver_mode = static_cast<ScreensaverMode>(selected);
+    ui().app.settingsStore().saveScreensaverMode(ui().settings.screensaver_mode);
     update_screensaver_mode_button(false);
 }
 
@@ -487,29 +487,29 @@ void screensaver_delay_event(lv_event_t *event)
     const uint32_t selected =
         (uint32_t)(uintptr_t)lv_obj_get_user_data(item);
     if (selected >=
-        sizeof(g_screensaver_delays_minutes) /
-            sizeof(g_screensaver_delays_minutes[0]))
+        sizeof(ui().screensaver_delays_minutes) /
+            sizeof(ui().screensaver_delays_minutes[0]))
     {
         return;
     }
-    g_screensaver_delay_index = (uint8_t)selected;
-    settings_store.saveScreensaverDelay(
-        g_screensaver_delay_index);
+    ui().settings.screensaver_delay_index = (uint8_t)selected;
+    ui().app.settingsStore().saveScreensaverDelay(
+        ui().settings.screensaver_delay_index);
 
     for (uint32_t i = 0; i < kScreensaverDelayCount; ++i)
     {
-        if (boot_options_view.screensaver_delay_items[i])
+        if (ui().boot.screensaver_delay_items[i])
         {
             if (i == selected)
             {
                 lv_obj_add_state(
-                    boot_options_view.screensaver_delay_items[i],
+                    ui().boot.screensaver_delay_items[i],
                     LV_STATE_CHECKED);
             }
             else
             {
                 lv_obj_remove_state(
-                    boot_options_view.screensaver_delay_items[i],
+                    ui().boot.screensaver_delay_items[i],
                     LV_STATE_CHECKED);
             }
         }
@@ -522,26 +522,26 @@ void update_screensaver_delay_selection(
     for (uint32_t i = 0; i < kScreensaverDelayCount; ++i)
     {
         lv_obj_t *item =
-            boot_options_view.screensaver_delay_items[i];
+            ui().boot.screensaver_delay_items[i];
         if (!item)
             continue;
         lv_obj_t *label = lv_obj_get_child(item, 0);
         if (label)
-            lv_label_set_text(label, g_screensaver_delay_map[i]);
-        if (i == g_screensaver_delay_index)
+            lv_label_set_text(label, ui().screensaver_delay_map[i]);
+        if (i == ui().settings.screensaver_delay_index)
             lv_obj_add_state(item, LV_STATE_CHECKED);
         else
             lv_obj_remove_state(item, LV_STATE_CHECKED);
     }
 
     if (scroll_to_selected &&
-        g_screensaver_delay_index < kScreensaverDelayCount &&
-        boot_options_view.screensaver_delay_items[
-            g_screensaver_delay_index])
+        ui().settings.screensaver_delay_index < kScreensaverDelayCount &&
+        ui().boot.screensaver_delay_items[
+            ui().settings.screensaver_delay_index])
     {
         lv_obj_scroll_to_view(
-            boot_options_view.screensaver_delay_items[
-                g_screensaver_delay_index],
+            ui().boot.screensaver_delay_items[
+                ui().settings.screensaver_delay_index],
             LV_ANIM_OFF);
     }
 }
@@ -553,8 +553,8 @@ void chime_mode_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected >= CHIME_MODE_COUNT)
         return;
-    g_chime.mode = (ChimeMode)selected;
-    settings_store.saveChime(g_chime, g_chime_sound_path);
+    ui().settings.chime.mode = (ChimeMode)selected;
+    ui().app.settingsStore().saveChime(ui().settings.chime, ui().chime_sound_path);
 }
 
 void chime_sound_changed(
@@ -564,9 +564,9 @@ void chime_sound_changed(
     if (!path)
         return;
     strlcpy(
-        g_chime_sound_path, path,
-        sizeof(g_chime_sound_path));
-    settings_store.saveChime(g_chime, g_chime_sound_path);
+        ui().chime_sound_path, path,
+        sizeof(ui().chime_sound_path));
+    ui().app.settingsStore().saveChime(ui().settings.chime, ui().chime_sound_path);
 }
 
 void chime_volume_event(lv_event_t *event)
@@ -578,10 +578,10 @@ void chime_volume_event(lv_event_t *event)
     {
         return;
     }
-    g_chime.volume = (uint8_t)selected;
-    settings_store.saveChime(g_chime, g_chime_sound_path);
-    boot_options_view.chime_sound_selector.setPreviewVolume(
-        audio_volume_from_index(g_chime.volume));
+    ui().settings.chime.volume = (uint8_t)selected;
+    ui().app.settingsStore().saveChime(ui().settings.chime, ui().chime_sound_path);
+    ui().boot.chime_sound_selector.setPreviewVolume(
+        audio_volume_from_index(ui().settings.chime.volume));
 }
 
 void chime_quiet_event(lv_event_t *event)
@@ -591,8 +591,8 @@ void chime_quiet_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected >= 2)
         return;
-    g_chime.quiet_enabled = selected == 1;
-    settings_store.saveChime(g_chime, g_chime_sound_path);
+    ui().settings.chime.quiet_enabled = selected == 1;
+    ui().app.settingsStore().saveChime(ui().settings.chime, ui().chime_sound_path);
 }
 
 void chime_quiet_start_event(lv_event_t *event)
@@ -602,9 +602,9 @@ void chime_quiet_start_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected != 0 && selected != 2)
         return;
-    g_chime.quiet_start_hour = adjusted_hour(
-        g_chime.quiet_start_hour, selected == 0 ? -1 : 1);
-    settings_store.saveChime(g_chime, g_chime_sound_path);
+    ui().settings.chime.quiet_start_hour = adjusted_hour(
+        ui().settings.chime.quiet_start_hour, selected == 0 ? -1 : 1);
+    ui().app.settingsStore().saveChime(ui().settings.chime, ui().chime_sound_path);
     update_chime_options_ui();
 }
 
@@ -615,9 +615,9 @@ void chime_quiet_end_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected != 0 && selected != 2)
         return;
-    g_chime.quiet_end_hour = adjusted_hour(
-        g_chime.quiet_end_hour, selected == 0 ? -1 : 1);
-    settings_store.saveChime(g_chime, g_chime_sound_path);
+    ui().settings.chime.quiet_end_hour = adjusted_hour(
+        ui().settings.chime.quiet_end_hour, selected == 0 ? -1 : 1);
+    ui().app.settingsStore().saveChime(ui().settings.chime, ui().chime_sound_path);
     update_chime_options_ui();
 }
 
@@ -628,8 +628,8 @@ void night_enabled_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected >= 2)
         return;
-    g_night_mode.enabled = selected == 1;
-    settings_store.saveNightMode(g_night_mode);
+    ui().settings.night_mode.enabled = selected == 1;
+    ui().app.settingsStore().saveNightMode(ui().settings.night_mode);
 }
 
 void night_screen_event(lv_event_t *event)
@@ -639,8 +639,8 @@ void night_screen_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected >= 2)
         return;
-    g_night_mode.screen_off_enabled = selected == 1;
-    settings_store.saveNightMode(g_night_mode);
+    ui().settings.night_mode.screen_off_enabled = selected == 1;
+    ui().app.settingsStore().saveNightMode(ui().settings.night_mode);
 }
 
 void night_start_event(lv_event_t *event)
@@ -650,9 +650,9 @@ void night_start_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected != 0 && selected != 2)
         return;
-    g_night_mode.start_hour =
-        adjusted_hour(g_night_mode.start_hour, selected == 0 ? -1 : 1);
-    settings_store.saveNightMode(g_night_mode);
+    ui().settings.night_mode.start_hour =
+        adjusted_hour(ui().settings.night_mode.start_hour, selected == 0 ? -1 : 1);
+    ui().app.settingsStore().saveNightMode(ui().settings.night_mode);
     update_night_options_ui();
 }
 
@@ -663,9 +663,9 @@ void night_end_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected != 0 && selected != 2)
         return;
-    g_night_mode.end_hour =
-        adjusted_hour(g_night_mode.end_hour, selected == 0 ? -1 : 1);
-    settings_store.saveNightMode(g_night_mode);
+    ui().settings.night_mode.end_hour =
+        adjusted_hour(ui().settings.night_mode.end_hour, selected == 0 ? -1 : 1);
+    ui().app.settingsStore().saveNightMode(ui().settings.night_mode);
     update_night_options_ui();
 }
 
@@ -676,10 +676,10 @@ void night_off_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected != 0 && selected != 2)
         return;
-    g_night_mode.screen_off_hour =
+    ui().settings.night_mode.screen_off_hour =
         adjusted_hour(
-            g_night_mode.screen_off_hour, selected == 0 ? -1 : 1);
-    settings_store.saveNightMode(g_night_mode);
+            ui().settings.night_mode.screen_off_hour, selected == 0 ? -1 : 1);
+    ui().app.settingsStore().saveNightMode(ui().settings.night_mode);
     update_night_options_ui();
 }
 
@@ -690,7 +690,7 @@ void wifi_enabled_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(options);
     if (selected >= 2)
         return;
-    wifi_service.setEnabled(selected == 1);
+    ui().app.wifi().setEnabled(selected == 1);
     update_wifi_options_ui();
 }
 

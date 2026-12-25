@@ -2,45 +2,45 @@
 
 void DiagnosticsView::init(lv_obj_t *screen)
 {
-    diagnostics_view.panel = lv_obj_create(screen);
+    ui().diagnostics.panel = lv_obj_create(screen);
     lv_obj_remove_flag(
-        diagnostics_view.panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(diagnostics_view.panel, 286, 230);
-    lv_obj_center(diagnostics_view.panel);
-    lv_obj_set_style_bg_color(diagnostics_view.panel, lv_color_white(), 0);
-    lv_obj_set_style_bg_opa(diagnostics_view.panel, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(diagnostics_view.panel, lv_color_black(), 0);
-    lv_obj_set_style_border_width(diagnostics_view.panel, 2, 0);
-    lv_obj_set_style_radius(diagnostics_view.panel, 0, 0);
-    lv_obj_set_style_pad_all(diagnostics_view.panel, 6, 0);
+        ui().diagnostics.panel, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(ui().diagnostics.panel, 286, 230);
+    lv_obj_center(ui().diagnostics.panel);
+    lv_obj_set_style_bg_color(ui().diagnostics.panel, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(ui().diagnostics.panel, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(ui().diagnostics.panel, lv_color_black(), 0);
+    lv_obj_set_style_border_width(ui().diagnostics.panel, 2, 0);
+    lv_obj_set_style_radius(ui().diagnostics.panel, 0, 0);
+    lv_obj_set_style_pad_all(ui().diagnostics.panel, 6, 0);
 
-    diagnostics_view.title = lv_label_create(diagnostics_view.panel);
-    lv_label_set_text(diagnostics_view.title, tr("Hardware Diagnostics"));
-    lv_obj_set_style_text_font(diagnostics_view.title, &lv_font_chicago_8, 0);
-    lv_obj_align(diagnostics_view.title, LV_ALIGN_TOP_MID, 0, 0);
+    ui().diagnostics.title = lv_label_create(ui().diagnostics.panel);
+    lv_label_set_text(ui().diagnostics.title, tr("Hardware Diagnostics"));
+    lv_obj_set_style_text_font(ui().diagnostics.title, &lv_font_chicago_8, 0);
+    lv_obj_align(ui().diagnostics.title, LV_ALIGN_TOP_MID, 0, 0);
 
-    diagnostics_view.status = lv_label_create(diagnostics_view.panel);
-    lv_label_set_text(diagnostics_view.status, tr("Checking hardware..."));
-    lv_obj_set_width(diagnostics_view.status, lv_pct(100));
-    lv_obj_set_style_text_font(diagnostics_view.status,
+    ui().diagnostics.status = lv_label_create(ui().diagnostics.panel);
+    lv_label_set_text(ui().diagnostics.status, tr("Checking hardware..."));
+    lv_obj_set_width(ui().diagnostics.status, lv_pct(100));
+    lv_obj_set_style_text_font(ui().diagnostics.status,
                                &lv_font_chicago_8, 0);
-    lv_obj_set_style_text_line_space(diagnostics_view.status, 0, 0);
-    lv_obj_align(diagnostics_view.status, LV_ALIGN_TOP_LEFT, 0, 18);
+    lv_obj_set_style_text_line_space(ui().diagnostics.status, 0, 0);
+    lv_obj_align(ui().diagnostics.status, LV_ALIGN_TOP_LEFT, 0, 18);
 
     lv_obj_t *back_button =
-        create_action_button(diagnostics_view.panel, tr("Back"),
+        create_action_button(ui().diagnostics.panel, tr("Back"),
                              diagnostics_back_event);
-    diagnostics_view.back_label = lv_obj_get_child(back_button, 0);
+    ui().diagnostics.back_label = lv_obj_get_child(back_button, 0);
     lv_obj_set_size(back_button, 80, 24);
     lv_obj_align(back_button, LV_ALIGN_BOTTOM_MID, 0, 0);
 
-    lv_obj_add_flag(diagnostics_view.panel, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(ui().diagnostics.panel, LV_OBJ_FLAG_HIDDEN);
 }
 
 void update_wifi_setup_status_label(
     const char *status)
 {
-    if (!wifi_setup_view.status)
+    if (!ui().wifi_setup.status)
         return;
 
     char setup_status[180];
@@ -51,156 +51,156 @@ void update_wifi_setup_status_label(
            "Open 192.168.4.1\n%s"),
         tr(status));
     lv_label_set_text(
-        wifi_setup_view.status, setup_status);
+        ui().wifi_setup.status, setup_status);
 }
 
 void WifiSetupView::init(lv_obj_t *screen)
 {
-    wifi_setup_view.panel = lv_obj_create(screen);
+    ui().wifi_setup.panel = lv_obj_create(screen);
     lv_obj_remove_flag(
-        wifi_setup_view.panel, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(wifi_setup_view.panel, 286, 208);
-    lv_obj_center(wifi_setup_view.panel);
+        ui().wifi_setup.panel, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(ui().wifi_setup.panel, 286, 208);
+    lv_obj_center(ui().wifi_setup.panel);
     lv_obj_set_style_bg_color(
-        wifi_setup_view.panel, lv_color_white(), 0);
+        ui().wifi_setup.panel, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(
-        wifi_setup_view.panel, LV_OPA_COVER, 0);
+        ui().wifi_setup.panel, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(
-        wifi_setup_view.panel, lv_color_black(), 0);
-    lv_obj_set_style_border_width(wifi_setup_view.panel, 2, 0);
-    lv_obj_set_style_radius(wifi_setup_view.panel, 0, 0);
-    lv_obj_set_style_pad_all(wifi_setup_view.panel, 8, 0);
+        ui().wifi_setup.panel, lv_color_black(), 0);
+    lv_obj_set_style_border_width(ui().wifi_setup.panel, 2, 0);
+    lv_obj_set_style_radius(ui().wifi_setup.panel, 0, 0);
+    lv_obj_set_style_pad_all(ui().wifi_setup.panel, 8, 0);
 
-    wifi_setup_view.title = lv_label_create(wifi_setup_view.panel);
-    lv_label_set_text(wifi_setup_view.title, tr("Wi-Fi Setup"));
-    lv_obj_set_style_text_font(wifi_setup_view.title, &lv_font_chicago_8, 0);
-    lv_obj_align(wifi_setup_view.title, LV_ALIGN_TOP_MID, 0, 0);
+    ui().wifi_setup.title = lv_label_create(ui().wifi_setup.panel);
+    lv_label_set_text(ui().wifi_setup.title, tr("Wi-Fi Setup"));
+    lv_obj_set_style_text_font(ui().wifi_setup.title, &lv_font_chicago_8, 0);
+    lv_obj_align(ui().wifi_setup.title, LV_ALIGN_TOP_MID, 0, 0);
 
-    wifi_setup_view.qr =
-        lv_qrcode_create(wifi_setup_view.panel);
-    lv_qrcode_set_size(wifi_setup_view.qr, 112);
+    ui().wifi_setup.qr =
+        lv_qrcode_create(ui().wifi_setup.panel);
+    lv_qrcode_set_size(ui().wifi_setup.qr, 112);
     lv_qrcode_set_dark_color(
-        wifi_setup_view.qr, lv_color_black());
+        ui().wifi_setup.qr, lv_color_black());
     lv_qrcode_set_light_color(
-        wifi_setup_view.qr, lv_color_white());
+        ui().wifi_setup.qr, lv_color_white());
     lv_qrcode_set_quiet_zone(
-        wifi_setup_view.qr, true);
+        ui().wifi_setup.qr, true);
     // Standard Wi-Fi QR payload recognized by both iOS and Android.
     // The setup access point is intentionally open.
     lv_qrcode_set_data(
-        wifi_setup_view.qr,
+        ui().wifi_setup.qr,
         "WIFI:T:nopass;S:Maclock Setup;;");
     lv_obj_align(
-        wifi_setup_view.qr,
+        ui().wifi_setup.qr,
         LV_ALIGN_TOP_LEFT, 0, 24);
 
-    wifi_setup_view.status =
-        lv_label_create(wifi_setup_view.panel);
+    ui().wifi_setup.status =
+        lv_label_create(ui().wifi_setup.panel);
     update_wifi_setup_status_label(
         "Connect to Maclock Setup");
-    lv_obj_set_width(wifi_setup_view.status, 140);
+    lv_obj_set_width(ui().wifi_setup.status, 140);
     lv_obj_set_style_text_font(
-        wifi_setup_view.status, &lv_font_chicago_8, 0);
+        ui().wifi_setup.status, &lv_font_chicago_8, 0);
     lv_obj_set_style_text_align(
-        wifi_setup_view.status, LV_TEXT_ALIGN_CENTER, 0);
+        ui().wifi_setup.status, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_line_space(
-        wifi_setup_view.status, 2, 0);
+        ui().wifi_setup.status, 2, 0);
     lv_obj_align(
-        wifi_setup_view.status, LV_ALIGN_TOP_RIGHT, 0, 28);
+        ui().wifi_setup.status, LV_ALIGN_TOP_RIGHT, 0, 28);
 
     lv_obj_t *back_button =
         create_action_button(
-            wifi_setup_view.panel, tr("Back"),
+            ui().wifi_setup.panel, tr("Back"),
             wifi_setup_back_event);
-    wifi_setup_view.back_label = lv_obj_get_child(back_button, 0);
+    ui().wifi_setup.back_label = lv_obj_get_child(back_button, 0);
     lv_obj_set_size(back_button, 100, 38);
     lv_obj_align(back_button, LV_ALIGN_BOTTOM_MID, 0, 0);
 
     lv_obj_add_flag(
-        wifi_setup_view.panel, LV_OBJ_FLAG_HIDDEN);
+        ui().wifi_setup.panel, LV_OBJ_FLAG_HIDDEN);
 }
 
 void refresh_language_ui()
 {
     update_boot_translation_maps();
-    if (!boot_options_view.panel)
+    if (!ui().boot.panel)
         return;
 
     lv_buttonmatrix_set_map(
-        boot_options_view.brightness_options, g_brightness_map);
+        ui().boot.brightness_options, ui().brightness_map);
     lv_buttonmatrix_set_map(
-        boot_options_view.night_enabled_options, g_night_enabled_map);
+        ui().boot.night_enabled_options, ui().night_enabled_map);
     lv_buttonmatrix_set_map(
-        boot_options_view.night_screen_options, g_night_screen_map);
+        ui().boot.night_screen_options, ui().night_screen_map);
     lv_buttonmatrix_set_map(
-        boot_options_view.chime_mode_options, g_chime_mode_map);
+        ui().boot.chime_mode_options, ui().chime_mode_map);
     lv_buttonmatrix_set_map(
-        boot_options_view.chime_quiet_options, g_chime_quiet_map);
+        ui().boot.chime_quiet_options, ui().chime_quiet_map);
     lv_buttonmatrix_set_map(
-        boot_options_view.wifi_enabled_options, g_wifi_enabled_map);
+        ui().boot.wifi_enabled_options, ui().wifi_enabled_map);
 
-    lv_label_set_text(boot_options_view.brightness_label, tr("Brightness"));
+    lv_label_set_text(ui().boot.brightness_label, tr("Brightness"));
     lv_label_set_text(
-        boot_options_view.screensaver_delay_label,
+        ui().boot.screensaver_delay_label,
         tr("Start after"));
     update_face_customization_options_ui();
-    lv_label_set_text(boot_options_view.dim_from_label, tr("Dim from"));
-    lv_label_set_text(boot_options_view.normal_at_label, tr("Normal at"));
-    lv_label_set_text(boot_options_view.screen_off_label, tr("Screen off at"));
-    lv_label_set_text(boot_options_view.quiet_from_label, tr("Quiet from"));
-    lv_label_set_text(boot_options_view.quiet_end_label, tr("Quiet ends"));
-    lv_label_set_text(boot_options_view.wifi_setup_label, tr("Setup Wi-Fi"));
-    lv_label_set_text(boot_options_view.clock_button_label, tr("Clock"));
-    lv_label_set_text(boot_options_view.emulator_button_label,
-        active_app->touchscreenAvailable()
+    lv_label_set_text(ui().boot.dim_from_label, tr("Dim from"));
+    lv_label_set_text(ui().boot.normal_at_label, tr("Normal at"));
+    lv_label_set_text(ui().boot.screen_off_label, tr("Screen off at"));
+    lv_label_set_text(ui().boot.quiet_from_label, tr("Quiet from"));
+    lv_label_set_text(ui().boot.quiet_end_label, tr("Quiet ends"));
+    lv_label_set_text(ui().boot.wifi_setup_label, tr("Setup Wi-Fi"));
+    lv_label_set_text(ui().boot.clock_button_label, tr("Clock"));
+    lv_label_set_text(ui().boot.emulator_button_label,
+        ui().app.touchscreenAvailable()
             ? tr("Emulator\nNo alarms") : tr("Touchscreen required"));
     update_boot_mode_button();
-    lv_label_set_text(boot_options_view.diagnostics_button_label, tr("Diagnostics"));
+    lv_label_set_text(ui().boot.diagnostics_button_label, tr("Diagnostics"));
     lv_label_set_text(
-        boot_options_view.section_labels[BOOT_OPTIONS_SECTION_GENERAL],
+        ui().boot.section_labels[BOOT_OPTIONS_SECTION_GENERAL],
         tr("General"));
     lv_label_set_text(
-        boot_options_view.section_labels[BOOT_OPTIONS_SECTION_DISPLAY],
+        ui().boot.section_labels[BOOT_OPTIONS_SECTION_DISPLAY],
         tr("Display"));
     lv_label_set_text(
-        boot_options_view.section_labels[BOOT_OPTIONS_SECTION_SOUND],
+        ui().boot.section_labels[BOOT_OPTIONS_SECTION_SOUND],
         tr("Sound"));
     lv_label_set_text(
-        boot_options_view.section_labels[BOOT_OPTIONS_SECTION_SYSTEM],
+        ui().boot.section_labels[BOOT_OPTIONS_SECTION_SYSTEM],
         tr("System"));
     lv_label_set_text(
-        boot_options_view.about_author,
+        ui().boot.about_author,
         tr("Author: fensoft"));
     lv_label_set_text(
-        boot_options_view.calibration_label,
+        ui().boot.calibration_label,
         tr("Press Clock for screen calibration"));
     lv_label_set_text(
-        boot_options_view.home_calibration_label,
+        ui().boot.home_calibration_label,
         tr("Click again for calibration"));
-    lv_label_set_text(boot_options_view.previous_label, tr("Previous"));
-    lv_label_set_text(boot_options_view.next_label, tr("Next"));
-    boot_options_view.chime_sound_selector.refreshLanguage();
-    boot_options_view.refreshDateTime();
+    lv_label_set_text(ui().boot.previous_label, tr("Previous"));
+    lv_label_set_text(ui().boot.next_label, tr("Next"));
+    ui().boot.chime_sound_selector.refreshLanguage();
+    ui().boot.refreshDateTime();
 
-    lv_label_set_text(diagnostics_view.title, tr("Hardware Diagnostics"));
-    lv_label_set_text(diagnostics_view.back_label, tr("Back"));
-    lv_label_set_text(wifi_setup_view.title, tr("Wi-Fi Setup"));
-    lv_label_set_text(wifi_setup_view.back_label, tr("Back"));
+    lv_label_set_text(ui().diagnostics.title, tr("Hardware Diagnostics"));
+    lv_label_set_text(ui().diagnostics.back_label, tr("Back"));
+    lv_label_set_text(ui().wifi_setup.title, tr("Wi-Fi Setup"));
+    lv_label_set_text(ui().wifi_setup.back_label, tr("Back"));
     update_wifi_setup_status_label(
-        wifi_service.snapshot().status);
-    ui_shell.updateBootMessage();
-    ui_shell.updateMenuTitles();
-    if (ui_shell.clock_label)
-        lv_label_set_text(ui_shell.clock_label, tr("Clock"));
-    lv_label_set_text(calibration_view.label, tr("Touch the crosshair"));
+        ui().app.wifi().snapshot().status);
+    ui().shell.updateBootMessage();
+    ui().shell.updateMenuTitles();
+    if (ui().shell.clock_label)
+        lv_label_set_text(ui().shell.clock_label, tr("Clock"));
+    lv_label_set_text(ui().calibration.label, tr("Touch the crosshair"));
 
-    alarm_view.refreshLanguage();
-    timer_view.refreshLanguage();
-    datetime_editor.refreshLanguage();
+    ui().app.alarmView().refreshLanguage();
+    ui().app.timerView().refreshLanguage();
+    ui().app.dateTimeEditor().refreshLanguage();
     update_language_selection(true);
     set_checked_button(
-        boot_options_view.brightness_options,
-        (uint32_t)g_boot_brightness);
+        ui().boot.brightness_options,
+        (uint32_t)ui().settings.boot_brightness);
     update_regional_options_ui();
     update_face_customization_options_ui();
     update_clock_face_selection(true);
@@ -209,41 +209,41 @@ void refresh_language_ui()
     update_night_options_ui();
     update_chime_options_ui();
     update_wifi_options_ui();
-    if (clock_view.custom_face)
+    if (ui().clock.custom_face)
     {
-        clock_view.custom_loaded_name[0] = '\0';
-        clock_view.custom_last_refresh_ms = 0;
+        ui().clock.custom_loaded_name[0] = '\0';
+        ui().clock.custom_last_refresh_ms = 0;
     }
-    boot_options_view.setPage(boot_options_view.page);
-    diagnostics_view.update(make_diagnostics_snapshot());
+    ui().boot.setPage(ui().boot.page);
+    ui().diagnostics.update(make_diagnostics_snapshot());
 }
 
 void UiShell::hideAll()
 {
-    lv_obj_add_flag(ui_shell.disk_missing_1, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_shell.disk_missing_2, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui_shell.boot, LV_OBJ_FLAG_HIDDEN);
-    if (clock_view.screensaver)
+    lv_obj_add_flag(ui().shell.disk_missing_1, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(ui().shell.disk_missing_2, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(ui().shell.boot, LV_OBJ_FLAG_HIDDEN);
+    if (ui().clock.screensaver)
         lv_obj_add_flag(
-            clock_view.screensaver, LV_OBJ_FLAG_HIDDEN);
-    if (boot_options_view.panel)
-        lv_obj_add_flag(boot_options_view.panel, LV_OBJ_FLAG_HIDDEN);
-    if (diagnostics_view.panel)
-        lv_obj_add_flag(diagnostics_view.panel, LV_OBJ_FLAG_HIDDEN);
-    if (wifi_setup_view.panel)
-        lv_obj_add_flag(wifi_setup_view.panel, LV_OBJ_FLAG_HIDDEN);
+            ui().clock.screensaver, LV_OBJ_FLAG_HIDDEN);
+    if (ui().boot.panel)
+        lv_obj_add_flag(ui().boot.panel, LV_OBJ_FLAG_HIDDEN);
+    if (ui().diagnostics.panel)
+        lv_obj_add_flag(ui().diagnostics.panel, LV_OBJ_FLAG_HIDDEN);
+    if (ui().wifi_setup.panel)
+        lv_obj_add_flag(ui().wifi_setup.panel, LV_OBJ_FLAG_HIDDEN);
     for (size_t i = 0; i < k_plugin_max; ++i)
     {
-        if (ui_shell.plugin_icons[i])
-            lv_obj_add_flag(ui_shell.plugin_icons[i], LV_OBJ_FLAG_HIDDEN);
+        if (ui().shell.plugin_icons[i])
+            lv_obj_add_flag(ui().shell.plugin_icons[i], LV_OBJ_FLAG_HIDDEN);
     }
-    datetime_editor.hide();
-    alarm_view.hide();
-    timer_view.hide();
-    if (calibration_view.label)
-        lv_obj_add_flag(calibration_view.label, LV_OBJ_FLAG_HIDDEN);
-    if (calibration_view.cross)
-        lv_obj_add_flag(calibration_view.cross, LV_OBJ_FLAG_HIDDEN);
+    ui().app.dateTimeEditor().hide();
+    ui().app.alarmView().hide();
+    ui().app.timerView().hide();
+    if (ui().calibration.label)
+        lv_obj_add_flag(ui().calibration.label, LV_OBJ_FLAG_HIDDEN);
+    if (ui().calibration.cross)
+        lv_obj_add_flag(ui().calibration.cross, LV_OBJ_FLAG_HIDDEN);
 }
 
 lv_draw_buf_t *load_png_once(const char *path)
@@ -348,41 +348,41 @@ void set_image_src(lv_obj_t *img, lv_draw_buf_t *buf, const char *path)
 
 void UiShell::releaseMacOS8Assets()
 {
-    if (ui_shell.background)
+    if (ui().shell.background)
     {
         set_image_src(
-            ui_shell.background, ui_shell.background_buf,
+            ui().shell.background, ui().shell.background_buf,
             "S:/background.png");
         set_image_src(
-            ui_shell.corners, ui_shell.corners_buf,
+            ui().shell.corners, ui().shell.corners_buf,
             "S:/corners.png");
         set_image_src(
-            ui_shell.menu, ui_shell.menu_buf, "S:/menu.png");
+            ui().shell.menu, ui().shell.menu_buf, "S:/menu.png");
         set_image_src(
-            ui_shell.menu_right, ui_shell.menu_right_buf,
+            ui().shell.menu_right, ui().shell.menu_right_buf,
             "S:/menu_right.png");
         set_image_src(
-            ui_shell.icon, ui_shell.icon_buf, "S:/icon.png");
+            ui().shell.icon, ui().shell.icon_buf, "S:/icon.png");
         set_image_src(
-            ui_shell.clock, ui_shell.clock_buf, "S:/empty.png");
+            ui().shell.clock, ui().shell.clock_buf, "S:/empty.png");
         set_image_src(
-            ui_shell.alarm_indicator,
-            ui_shell.alarm_indicator_buf,
+            ui().shell.alarm_indicator,
+            ui().shell.alarm_indicator_buf,
             "S:/alarm_indicator.png");
         lv_image_set_src(
-            ui_shell.gauge_icon, "S:/cloudy.png");
+            ui().shell.gauge_icon, "S:/cloudy.png");
         lv_obj_align(
-            ui_shell.icon, LV_ALIGN_TOP_RIGHT, -10, 30);
-        lv_obj_center(ui_shell.clock);
+            ui().shell.icon, LV_ALIGN_TOP_RIGHT, -10, 30);
+        lv_obj_center(ui().shell.clock);
     }
 
     lv_draw_buf_t **buffers[] = {
-        &ui_shell.macos8_background_buf,
-        &ui_shell.macos8_corners_buf,
-        &ui_shell.macos8_menu_buf,
-        &ui_shell.macos8_floppy_buf,
-        &ui_shell.macos8_clock_buf,
-        &ui_shell.macos8_alarm_buf,
+        &ui().shell.macos8_background_buf,
+        &ui().shell.macos8_corners_buf,
+        &ui().shell.macos8_menu_buf,
+        &ui().shell.macos8_floppy_buf,
+        &ui().shell.macos8_clock_buf,
+        &ui().shell.macos8_alarm_buf,
     };
     for (lv_draw_buf_t **buffer : buffers)
     {
@@ -392,48 +392,48 @@ void UiShell::releaseMacOS8Assets()
             *buffer = nullptr;
         }
     }
-    ui_shell.macos8_assets_loaded = false;
+    ui().shell.macos8_assets_loaded = false;
 }
 
 void UiShell::applyMacintoshAppearance(bool macos8)
 {
     if (!macos8)
     {
-        ui_shell.releaseMacOS8Assets();
+        ui().shell.releaseMacOS8Assets();
         lv_obj_set_style_bg_color(
-            ui_shell.white_bar, lv_color_white(), 0);
+            ui().shell.white_bar, lv_color_white(), 0);
         lv_obj_set_style_bg_color(
-            ui_shell.black_line, lv_color_black(), 0);
+            ui().shell.black_line, lv_color_black(), 0);
         lv_obj_set_style_bg_color(
-            ui_shell.menu_titles, lv_color_white(), 0);
+            ui().shell.menu_titles, lv_color_white(), 0);
         lv_obj_set_style_bg_opa(
-            ui_shell.menu_titles, LV_OPA_COVER, 0);
+            ui().shell.menu_titles, LV_OPA_COVER, 0);
         lv_obj_set_style_text_color(
-            ui_shell.menu_titles, lv_color_black(), 0);
+            ui().shell.menu_titles, lv_color_black(), 0);
         lv_obj_set_style_bg_color(
-            ui_shell.clock_label, lv_color_white(), 0);
+            ui().shell.clock_label, lv_color_white(), 0);
         lv_obj_set_style_text_color(
-            ui_shell.clock_label, lv_color_black(), 0);
+            ui().shell.clock_label, lv_color_black(), 0);
         for (lv_obj_t *label : {
-                 ui_shell.time, ui_shell.time_meridiem,
-                 ui_shell.date, ui_shell.temp})
+                 ui().shell.time, ui().shell.time_meridiem,
+                 ui().shell.date, ui().shell.temp})
         {
             lv_obj_set_style_text_color(label, lv_color_black(), 0);
         }
         lv_obj_set_style_bg_color(
-            ui_shell.gauge_line, lv_color_black(), 0);
+            ui().shell.gauge_line, lv_color_black(), 0);
         lv_obj_set_style_border_color(
-            ui_shell.gauge_box, lv_color_black(), 0);
+            ui().shell.gauge_box, lv_color_black(), 0);
         lv_obj_set_style_bg_color(
-            ui_shell.gauge_box, lv_color_white(), 0);
+            ui().shell.gauge_box, lv_color_white(), 0);
         return;
     }
 
-    if (!ui_shell.macos8_assets_loaded)
+    if (!ui().shell.macos8_assets_loaded)
     {
-        ui_shell.releaseMacOS8Assets();
+        ui().shell.releaseMacOS8Assets();
         #define LOAD_MACOS8_ASSET(field, name)                   \
-            ui_shell.field = load_png_once("S:/macos8_" name ".png")
+            ui().shell.field = load_png_once("S:/macos8_" name ".png")
         LOAD_MACOS8_ASSET(macos8_background_buf, "background");
         LOAD_MACOS8_ASSET(macos8_corners_buf, "corners");
         LOAD_MACOS8_ASSET(macos8_menu_buf, "menu");
@@ -442,73 +442,73 @@ void UiShell::applyMacintoshAppearance(bool macos8)
         LOAD_MACOS8_ASSET(macos8_alarm_buf, "alarm");
 #undef LOAD_MACOS8_ASSET
 
-        ui_shell.macos8_assets_loaded =
-            ui_shell.macos8_background_buf &&
-            ui_shell.macos8_corners_buf &&
-            ui_shell.macos8_menu_buf &&
-            ui_shell.macos8_floppy_buf &&
-            ui_shell.macos8_clock_buf &&
-            ui_shell.macos8_alarm_buf;
-        if (!ui_shell.macos8_assets_loaded)
+        ui().shell.macos8_assets_loaded =
+            ui().shell.macos8_background_buf &&
+            ui().shell.macos8_corners_buf &&
+            ui().shell.macos8_menu_buf &&
+            ui().shell.macos8_floppy_buf &&
+            ui().shell.macos8_clock_buf &&
+            ui().shell.macos8_alarm_buf;
+        if (!ui().shell.macos8_assets_loaded)
         {
             Serial.println(
                 "[UI] Mac OS 8 assets unavailable; "
                 "using Macintosh appearance");
-            ui_shell.applyMacintoshAppearance(false);
+            ui().shell.applyMacintoshAppearance(false);
             return;
         }
     }
 
     set_image_src(
-        ui_shell.background, ui_shell.macos8_background_buf,
+        ui().shell.background, ui().shell.macos8_background_buf,
         "S:/macos8_background.png");
     set_image_src(
-        ui_shell.corners, ui_shell.macos8_corners_buf,
+        ui().shell.corners, ui().shell.macos8_corners_buf,
         "S:/macos8_corners.png");
     set_image_src(
-        ui_shell.menu, ui_shell.macos8_menu_buf,
+        ui().shell.menu, ui().shell.macos8_menu_buf,
         "S:/macos8_menu.png");
     set_image_src(
-        ui_shell.icon, ui_shell.macos8_floppy_buf,
+        ui().shell.icon, ui().shell.macos8_floppy_buf,
         "S:/macos8_floppy.png");
     set_image_src(
-        ui_shell.clock, ui_shell.macos8_clock_buf,
+        ui().shell.clock, ui().shell.macos8_clock_buf,
         "S:/macos8_empty.png");
     set_image_src(
-        ui_shell.alarm_indicator, ui_shell.macos8_alarm_buf,
+        ui().shell.alarm_indicator, ui().shell.macos8_alarm_buf,
         "S:/macos8_alarm.png");
     lv_image_set_src(
-        ui_shell.gauge_icon, "S:/macos8_cloudy.png");
+        ui().shell.gauge_icon, "S:/macos8_cloudy.png");
     lv_obj_align(
-        ui_shell.icon, LV_ALIGN_TOP_RIGHT, -10, 30);
-    lv_obj_center(ui_shell.clock);
+        ui().shell.icon, LV_ALIGN_TOP_RIGHT, -10, 30);
+    lv_obj_center(ui().shell.clock);
 
     const lv_color_t chrome = lv_color_hex(0xDDDDDD);
     const lv_color_t foreground = lv_color_black();
     const lv_color_t content = lv_color_white();
     const lv_color_t shadow = lv_color_hex(0x777777);
-    lv_obj_set_style_bg_color(ui_shell.white_bar, chrome, 0);
-    lv_obj_set_style_bg_color(ui_shell.black_line, shadow, 0);
-    lv_obj_set_style_bg_color(ui_shell.menu_titles, chrome, 0);
+    lv_obj_set_style_bg_color(ui().shell.white_bar, chrome, 0);
+    lv_obj_set_style_bg_color(ui().shell.black_line, shadow, 0);
+    lv_obj_set_style_bg_color(ui().shell.menu_titles, chrome, 0);
     lv_obj_set_style_bg_opa(
-        ui_shell.menu_titles, LV_OPA_TRANSP, 0);
+        ui().shell.menu_titles, LV_OPA_TRANSP, 0);
     lv_obj_set_style_text_color(
-        ui_shell.menu_titles, foreground, 0);
-    lv_obj_set_style_bg_color(ui_shell.clock_label, chrome, 0);
+        ui().shell.menu_titles, foreground, 0);
+    lv_obj_set_style_bg_color(ui().shell.clock_label, chrome, 0);
     lv_obj_set_style_text_color(
-        ui_shell.clock_label, foreground, 0);
+        ui().shell.clock_label, foreground, 0);
     for (lv_obj_t *label : {
-             ui_shell.time, ui_shell.time_meridiem,
-             ui_shell.date, ui_shell.temp})
+             ui().shell.time, ui().shell.time_meridiem,
+             ui().shell.date, ui().shell.temp})
     {
         lv_obj_set_style_text_color(label, foreground, 0);
     }
     lv_obj_set_style_bg_color(
-        ui_shell.gauge_line, foreground, 0);
+        ui().shell.gauge_line, foreground, 0);
     lv_obj_set_style_border_color(
-        ui_shell.gauge_box, foreground, 0);
+        ui().shell.gauge_box, foreground, 0);
     lv_obj_set_style_bg_color(
-        ui_shell.gauge_box, content, 0);
+        ui().shell.gauge_box, content, 0);
 }
 
 bool littlefs_exists(const char *path)
@@ -518,14 +518,14 @@ bool littlefs_exists(const char *path)
 
 static float display_temperature(float celsius)
 {
-    return g_temperature_unit == UI_TEMPERATURE_FAHRENHEIT
+    return ui().settings.temperature_unit == UI_TEMPERATURE_FAHRENHEIT
                ? celsius * 9.0f / 5.0f + 32.0f
                : celsius;
 }
 
 static char display_temperature_unit()
 {
-    return g_temperature_unit == UI_TEMPERATURE_FAHRENHEIT
+    return ui().settings.temperature_unit == UI_TEMPERATURE_FAHRENHEIT
                ? 'F'
                : 'C';
 }
@@ -534,7 +534,7 @@ void format_display_date(
     const DateTime &date, char *text, size_t text_size)
 {
     char formatted_date[16];
-    switch (g_date_format)
+    switch (ui().settings.date_format)
     {
     case UI_DATE_FORMAT_MDY:
         snprintf(

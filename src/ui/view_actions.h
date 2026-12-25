@@ -1,6 +1,72 @@
 #pragma once
 
-#include "view_context.h"
+#include "face_render.h"
+#include "src/misc/cache/instance/lv_image_cache.h"
+#include "runtime_metrics.h"
+
+#include <lvgl.h>
+#include "maclock_app.h"
+#include "src/draw/lv_image_decoder_private.h"
+#include "AudioFileSourceLittleFS.h"
+#include "AudioOutputI2S.h"
+#include "AudioGeneratorMP3.h"
+#include "es8311.h"
+#include <RTClib.h>
+#include <esp_heap_caps.h>
+#include <ESP32Encoder.h>
+#include <TFT_eSPI.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/portmacro.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "driver/touch_pad.h"
+#include "TouchSensor.h"
+#include <Wire.h>
+#include <LittleFS.h>
+#include <ArduinoJson.h>
+#include "project_contract.h"
+#include <math.h>
+#include "datetime_ui.h"
+#include "alarm_ui.h"
+#include "timer_ui.h"
+#include "touch.h"
+#include <Preferences.h>
+#include "brightness.h"
+#include "loop_budget.h"
+#include "localization.h"
+#include "regional_settings.h"
+#include "selector_list_style.h"
+#include "sound_selector.h"
+#include "wifi_mode.h"
+#include "i2c_bus.h"
+#include "rtc_service.h"
+#include "emulator_session.h"
+#include "weather_service.h"
+#include "input_service.h"
+#include "audio_service.h"
+#include "control_panel.h"
+#include "configuration_archive.h"
+#include "mqtt_service.h"
+#include "settings_store.h"
+#include "fensoft_logo.h"
+
+LV_FONT_DECLARE(lv_font_chicago_8);
+LV_FONT_DECLARE(lv_font_chicago_24);
+LV_FONT_DECLARE(lv_font_chicago_32);
+LV_FONT_DECLARE(lv_font_chicago_48);
+LV_FONT_DECLARE(lv_font_chicago_digits_6);
+LV_FONT_DECLARE(lv_font_chicago_digits_10);
+LV_FONT_DECLARE(lv_font_chicago_digits_40);
+LV_FONT_DECLARE(lv_font_chicago_digits_56);
+LV_FONT_DECLARE(lv_font_seven_segment_24);
+LV_FONT_DECLARE(lv_font_seven_segment_48);
+LV_FONT_DECLARE(lv_font_seven_segment_64);
+LV_FONT_DECLARE(lv_font_seven_segment_80);
+LV_FONT_DECLARE(lv_font_seven_segment_96);
+
+// View callbacks run on the sole LVGL owner. MaclockApp members use their
+// own ui_ member instead, without consulting the callback binding.
+inline UiContext &ui() { return UiContext::current(); }
 
 // maclock_app.cpp
 UiState advance_state(UiState state, uint8_t count = 1);

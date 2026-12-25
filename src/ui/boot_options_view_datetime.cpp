@@ -19,9 +19,9 @@ static uint8_t datetime_days_in_month(
 static void datetime_set_enabled(bool enabled)
 {
     lv_obj_t *objects[] = {
-        boot_options_view.datetime_fields,
-        boot_options_view.datetime_minus,
-        boot_options_view.datetime_plus};
+        ui().boot.datetime_fields,
+        ui().boot.datetime_minus,
+        ui().boot.datetime_plus};
     for (lv_obj_t *object : objects)
     {
         if (!object)
@@ -35,17 +35,17 @@ static void datetime_set_enabled(bool enabled)
 
 void BootOptionsView::refreshDateTime()
 {
-    if (!boot_options_view.datetime_fields)
+    if (!ui().boot.datetime_fields)
         return;
 
-    if (!rtc_service.available())
+    if (!ui().app.rtc().available())
     {
         for (uint8_t i = 0;
              i < BOOT_DATETIME_FIELD_COUNT; ++i)
         {
             strlcpy(
-                boot_options_view.datetime_text[i], "--",
-                sizeof(boot_options_view.datetime_text[i]));
+                ui().boot.datetime_text[i], "--",
+                sizeof(ui().boot.datetime_text[i]));
         }
         datetime_set_enabled(false);
     }
@@ -54,93 +54,93 @@ void BootOptionsView::refreshDateTime()
         datetime_set_enabled(true);
         const DateTime current = rtc_now();
         snprintf(
-            boot_options_view.datetime_text[BOOT_DATETIME_HOUR],
-            sizeof(boot_options_view.datetime_text[0]),
+            ui().boot.datetime_text[BOOT_DATETIME_HOUR],
+            sizeof(ui().boot.datetime_text[0]),
             "%s\n%02u", tr("Hour"), current.hour());
         snprintf(
-            boot_options_view.datetime_text[BOOT_DATETIME_MINUTE],
-            sizeof(boot_options_view.datetime_text[0]),
+            ui().boot.datetime_text[BOOT_DATETIME_MINUTE],
+            sizeof(ui().boot.datetime_text[0]),
             "%s\n%02u", tr("Minute"), current.minute());
         snprintf(
-            boot_options_view.datetime_text[BOOT_DATETIME_SECOND],
-            sizeof(boot_options_view.datetime_text[0]),
+            ui().boot.datetime_text[BOOT_DATETIME_SECOND],
+            sizeof(ui().boot.datetime_text[0]),
             "%s\n%02u", tr("Second"), current.second());
         snprintf(
-            boot_options_view.datetime_text[BOOT_DATETIME_DAY],
-            sizeof(boot_options_view.datetime_text[0]),
+            ui().boot.datetime_text[BOOT_DATETIME_DAY],
+            sizeof(ui().boot.datetime_text[0]),
             "%s\n%02u", tr("Day"), current.day());
         snprintf(
-            boot_options_view.datetime_text[BOOT_DATETIME_MONTH],
-            sizeof(boot_options_view.datetime_text[0]),
+            ui().boot.datetime_text[BOOT_DATETIME_MONTH],
+            sizeof(ui().boot.datetime_text[0]),
             "%s\n%02u", tr("Month"), current.month());
         snprintf(
-            boot_options_view.datetime_text[BOOT_DATETIME_YEAR],
-            sizeof(boot_options_view.datetime_text[0]),
+            ui().boot.datetime_text[BOOT_DATETIME_YEAR],
+            sizeof(ui().boot.datetime_text[0]),
             "%s\n%04u", tr("Year"), current.year());
     }
 
-    boot_options_view.datetime_field_order[0] =
+    ui().boot.datetime_field_order[0] =
         BOOT_DATETIME_HOUR;
-    boot_options_view.datetime_field_order[1] =
+    ui().boot.datetime_field_order[1] =
         BOOT_DATETIME_MINUTE;
-    boot_options_view.datetime_field_order[2] =
+    ui().boot.datetime_field_order[2] =
         BOOT_DATETIME_SECOND;
-    switch (g_date_format)
+    switch (ui().settings.date_format)
     {
     case UI_DATE_FORMAT_MDY:
-        boot_options_view.datetime_field_order[3] =
+        ui().boot.datetime_field_order[3] =
             BOOT_DATETIME_MONTH;
-        boot_options_view.datetime_field_order[4] =
+        ui().boot.datetime_field_order[4] =
             BOOT_DATETIME_DAY;
-        boot_options_view.datetime_field_order[5] =
+        ui().boot.datetime_field_order[5] =
             BOOT_DATETIME_YEAR;
         break;
     case UI_DATE_FORMAT_YMD:
-        boot_options_view.datetime_field_order[3] =
+        ui().boot.datetime_field_order[3] =
             BOOT_DATETIME_YEAR;
-        boot_options_view.datetime_field_order[4] =
+        ui().boot.datetime_field_order[4] =
             BOOT_DATETIME_MONTH;
-        boot_options_view.datetime_field_order[5] =
+        ui().boot.datetime_field_order[5] =
             BOOT_DATETIME_DAY;
         break;
     default:
-        boot_options_view.datetime_field_order[3] =
+        ui().boot.datetime_field_order[3] =
             BOOT_DATETIME_DAY;
-        boot_options_view.datetime_field_order[4] =
+        ui().boot.datetime_field_order[4] =
             BOOT_DATETIME_MONTH;
-        boot_options_view.datetime_field_order[5] =
+        ui().boot.datetime_field_order[5] =
             BOOT_DATETIME_YEAR;
         break;
     }
 
     for (uint8_t i = 0; i < 3; ++i)
     {
-        boot_options_view.datetime_map[i] =
-            boot_options_view.datetime_text[
-                boot_options_view.datetime_field_order[i]];
-        boot_options_view.datetime_map[i + 4] =
-            boot_options_view.datetime_text[
-                boot_options_view.datetime_field_order[i + 3]];
+        ui().boot.datetime_map[i] =
+            ui().boot.datetime_text[
+                ui().boot.datetime_field_order[i]];
+        ui().boot.datetime_map[i + 4] =
+            ui().boot.datetime_text[
+                ui().boot.datetime_field_order[i + 3]];
     }
-    boot_options_view.datetime_map[3] = "\n";
-    boot_options_view.datetime_map[7] = "";
+    ui().boot.datetime_map[3] = "\n";
+    ui().boot.datetime_map[7] = "";
     lv_buttonmatrix_set_map(
-        boot_options_view.datetime_fields,
-        boot_options_view.datetime_map);
+        ui().boot.datetime_fields,
+        ui().boot.datetime_map);
 
     uint32_t selected_button = 0;
     for (uint8_t i = 0;
          i < BOOT_DATETIME_FIELD_COUNT; ++i)
     {
-        if (boot_options_view.datetime_field_order[i] ==
-            boot_options_view.datetime_selected)
+        if (ui().boot.datetime_field_order[i] ==
+            ui().boot.datetime_selected)
         {
             selected_button = i;
             break;
         }
     }
     set_checked_button(
-        boot_options_view.datetime_fields, selected_button);
+        ui().boot.datetime_fields, selected_button);
 }
 
 void boot_datetime_field_event(lv_event_t *event)
@@ -151,14 +151,14 @@ void boot_datetime_field_event(lv_event_t *event)
         lv_buttonmatrix_get_selected_button(matrix);
     if (selected >= BOOT_DATETIME_FIELD_COUNT)
         return;
-    boot_options_view.datetime_selected =
-        boot_options_view.datetime_field_order[selected];
+    ui().boot.datetime_selected =
+        ui().boot.datetime_field_order[selected];
     set_checked_button(matrix, selected);
 }
 
 static void adjust_boot_datetime(int delta)
 {
-    if (!rtc_service.available())
+    if (!ui().app.rtc().available())
         return;
 
     const DateTime current = rtc_now();
@@ -169,7 +169,7 @@ static void adjust_boot_datetime(int delta)
     int minute = current.minute();
     int second = current.second();
 
-    switch (boot_options_view.datetime_selected)
+    switch (ui().boot.datetime_selected)
     {
     case BOOT_DATETIME_HOUR:
         hour = constrain(hour + delta, 0, 23);
@@ -201,9 +201,9 @@ static void adjust_boot_datetime(int delta)
         return;
     }
 
-    app_events.adjustRtc(
+    ui().app.adjustRtc(
         DateTime(year, month, day, hour, minute, second));
-    boot_options_view.refreshDateTime();
+    ui().boot.refreshDateTime();
 }
 
 void boot_datetime_minus_event(lv_event_t *event)

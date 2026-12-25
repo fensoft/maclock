@@ -2,70 +2,70 @@
 
 void MaclockApp::begin()
 {
-    active_app = this;
+    ui_.bind();
     hal_.begin();
     Serial.begin(115200);
     setBacklight(0);
-    settings_store.begin();
-    app_settings = settings_store.load();
+    this->settingsStore().begin();
+    ui_.settings = this->settingsStore().load();
     hal_.overrideBootEmulator(
-        app_settings.boot_floppy_emulator);
-    localization_set_language(app_settings.language);
-    datetime_editor.setDateFormat(g_date_format);
-    audio_service.begin();
-    alarm_service.begin(settings_store.preferences());
-    wifi_service.begin(settings_store.preferences());
-    mqtt_service.begin(settings_store.preferences(), *this);
+        settings_.boot_floppy_emulator);
+    localization_set_language(settings_.language);
+    this->dateTimeEditor().setDateFormat(settings_.date_format);
+    this->audio().begin();
+    this->alarms().begin(this->settingsStore().preferences());
+    this->wifi().begin(this->settingsStore().preferences());
+    this->mqtt().begin(this->settingsStore().preferences(), *this);
     if (hal_.isLocal())
-        wifi_service.startTask();
-    const String saved_chime_path = settings_store.loadChimePath(
-        g_legacy_chime_sound_paths[g_chime.sound]);
+        this->wifi().startTask();
+    const String saved_chime_path = this->settingsStore().loadChimePath(
+        ui_.legacy_chime_sound_paths[settings_.chime.sound]);
     strlcpy(
-        g_chime_sound_path, saved_chime_path.c_str(),
-        sizeof(g_chime_sound_path));
+        ui_.chime_sound_path, saved_chime_path.c_str(),
+        sizeof(ui_.chime_sound_path));
 
     heap_caps_malloc_extmem_enable(0);
     const bool mounted = LittleFS.begin();
-    EmulatorHardwareBridge::bind(display_service);
-    display_service.beginPanel();
+    EmulatorHardwareBridge::bind(this->display());
+    this->display().beginPanel();
     auto show_recovery = [this](const char *detail)
     {
         boot_recovery_ = true;
         Serial.println(detail);
-        auto &panel = display_service.tft();
+        auto &panel = this->display().tft();
         panel.fillScreen(TFT_BLACK);
         panel.setTextColor(TFT_WHITE, TFT_BLACK);
         panel.drawString("Maclock recovery", 12, 72);
         panel.drawString(detail, 12, 96);
         panel.drawString("Restart to retry. Storage not formatted.", 12, 120);
-        apply_boot_brightness(g_boot_brightness, false);
+        apply_boot_brightness(settings_.boot_brightness, false);
     };
-    if (!update_service.begin(settings_store.preferences(), mounted))
+    if (!this->updates().begin(this->settingsStore().preferences(), mounted))
     {
         show_recovery(mounted ? "Asset recovery incomplete" : "LittleFS mount failed");
         return;
     }
     SoundSelector::scan();
     const String saved_startup_path =
-        settings_store.loadStartupSoundPath("/startup.mp3");
+        this->settingsStore().loadStartupSoundPath("/startup.mp3");
     strlcpy(
-        g_startup_sound_path, saved_startup_path.c_str(),
-        sizeof(g_startup_sound_path));
-    g_startup_sound_volume =
-        settings_store.loadStartupSoundVolume(80);
+        ui_.startup_sound_path, saved_startup_path.c_str(),
+        sizeof(ui_.startup_sound_path));
+    ui_.startup_sound_volume =
+        this->settingsStore().loadStartupSoundVolume(80);
     const String saved_floppy_path =
-        settings_store.loadFloppySoundPath("/floppy.mp3");
+        this->settingsStore().loadFloppySoundPath("/floppy.mp3");
     strlcpy(
-        g_floppy_sound_path, saved_floppy_path.c_str(),
-        sizeof(g_floppy_sound_path));
-    g_floppy_sound_volume =
-        settings_store.loadFloppySoundVolume(60);
-    timer_service.begin(settings_store.preferences());
+        ui_.floppy_sound_path, saved_floppy_path.c_str(),
+        sizeof(ui_.floppy_sound_path));
+    ui_.floppy_sound_volume =
+        this->settingsStore().loadFloppySoundVolume(60);
+    this->timer().begin(this->settingsStore().preferences());
     const bool recovering = ConfigurationArchive::recoveryPending();
     touch_eeprom_begin();
-    input_service.begin();
-    i2c_bus.begin(I2C_SDA, I2C_SCL);
-    touchscreen_available_ = i2c_bus.present(0x38);
+    this->input().begin();
+    this->i2cBus().begin(I2C_SDA, I2C_SCL);
+    touchscreen_available_ = this->i2cBus().present(0x38);
     touch_set_available(touchscreen_available_);
     Serial.println(
         touchscreen_available_
@@ -74,65 +74,65 @@ void MaclockApp::begin()
 
     // LVGL renders a 304x224 viewport, not the full 320x240 panel.
     touch_init(
-        display_service.tft().width() - 16,
-        display_service.tft().height() - 16,
-        display_service.tft().getRotation());
+        this->display().tft().width() - 16,
+        this->display().tft().height() - 16,
+        this->display().tft().getRotation());
     if (touchscreen_available_)
         touch_load_calibration();
 
-    apply_boot_brightness(g_boot_brightness, false);
+    apply_boot_brightness(settings_.boot_brightness, false);
 
     const bool boot_options_requested = !digitalRead(GPIO_CLOCK);
     hal_.appReady();
     bool emulator_returned_to_menu = false;
 
     const bool direct_emulator = !recovering && !boot_options_requested &&
-        g_boot_floppy_emulator && touchscreen_available_;
-    const bool defer_emulator = direct_emulator && update_service.pendingValidation();
+        settings_.boot_floppy_emulator && touchscreen_available_;
+    const bool defer_emulator = direct_emulator && this->updates().pendingValidation();
     if (direct_emulator && !defer_emulator) {
         if (!run_emulator())
             Serial.println("Emulator unavailable; opening Boot Options");
         emulator_returned_to_menu = true;
     }
 
-    display_service.beginCodec();
+    this->display().beginCodec();
     SoundSelector::setPreviewCallback(audio_preview_play);
-    display_service.beginLvgl();
-    display_service.beginLvglInput();
-    display_service.registerLittleFs();
-    ui_shell.init();
+    this->display().beginLvgl();
+    this->display().beginLvglInput();
+    this->display().registerLittleFs();
+    ui_.shell.init();
     if (!touchscreen_available_)
     {
-        if (boot_options_view.home_calibration_label)
+        if (ui_.boot.home_calibration_label)
             lv_obj_add_flag(
-                boot_options_view.home_calibration_label,
+                ui_.boot.home_calibration_label,
                 LV_OBJ_FLAG_HIDDEN);
-        if (boot_options_view.calibration_label)
+        if (ui_.boot.calibration_label)
             lv_obj_add_flag(
-                boot_options_view.calibration_label,
+                ui_.boot.calibration_label,
                 LV_OBJ_FLAG_HIDDEN);
-        if (boot_options_view.emulator_button_label)
+        if (ui_.boot.emulator_button_label)
         {
             lv_label_set_text(
-                boot_options_view.emulator_button_label,
+                ui_.boot.emulator_button_label,
                 tr("Touchscreen required"));
             lv_obj_add_state(
                 lv_obj_get_parent(
-                    boot_options_view.emulator_button_label),
+                    ui_.boot.emulator_button_label),
                 LV_STATE_DISABLED);
         }
-        if (boot_options_view.boot_mode_button_label)
+        if (ui_.boot.boot_mode_button_label)
         {
             lv_label_set_text(
-                boot_options_view.boot_mode_button_label,
+                ui_.boot.boot_mode_button_label,
                 tr("Boot: Clock"));
             lv_obj_add_state(
                 lv_obj_get_parent(
-                    boot_options_view.boot_mode_button_label),
+                    ui_.boot.boot_mode_button_label),
                 LV_STATE_DISABLED);
         }
     }
-    rtc_service.begin();
+    this->rtc().begin();
     {
         char rtc_status[64];
         format_rtc_health(rtc_status, sizeof(rtc_status));
@@ -145,20 +145,20 @@ void MaclockApp::begin()
 
     if (!ConfigurationArchive::recover(*this))
         Serial.println("Backup rollback incomplete; retaining recovery journal");
-    control_panel_service.begin(*this);
-    const bool input_ready = input_service.startTask();
-    const bool audio_ready = audio_service.startTask();
-    weather_service.begin();
-    const bool display_ready = display_service.tft().width() == 320 &&
-        display_service.tft().height() == 240 && lv_display_get_default();
+    this->controlPanel().begin(*this);
+    const bool input_ready = this->input().startTask();
+    const bool audio_ready = this->audio().startTask();
+    this->weather().begin();
+    const bool display_ready = this->display().tft().width() == 320 &&
+        this->display().tft().height() == 240 && lv_display_get_default();
     if (!input_ready)
         Serial.println("Input task unavailable; using loop polling");
     if (!audio_ready)
         Serial.println("Audio unavailable; visual alerts only");
     // A pending OTA must pass strict health checks. An already validated
     // image can fall back to loop polling and visible alerts.
-    const bool strict = update_service.pendingValidation();
-    if (!update_service.confirmBoot(display_ready, input_ready || !strict, audio_ready || !strict))
+    const bool strict = this->updates().pendingValidation();
+    if (!this->updates().confirmBoot(display_ready, input_ready || !strict, audio_ready || !strict))
     {
         show_recovery("Boot validation failed");
         return;
@@ -186,10 +186,10 @@ void MaclockApp::tick()
         return;
     }
     unsigned long now = millis();
-    InputSnapshot inputs = input_service.read();
+    InputSnapshot inputs = this->input().read();
     const bool screen_touch_pressed =
         touch_consume_press_edge();
-    const int observed_encoder = input_service.encoderPosition();
+    const int observed_encoder = this->input().encoderPosition();
     const bool rotary_activity =
         screensaver_last_encoder_ != INT32_MIN &&
         observed_encoder != screensaver_last_encoder_;
@@ -198,8 +198,8 @@ void MaclockApp::tick()
     else if (rotary_activity)
         runtime_metrics::input(micros());
     screensaver_last_encoder_ = observed_encoder;
-    timer_service.update(now);
-    weather_service.poll(now);
+    this->timer().update(now);
+    this->weather().poll(now);
 
     const auto is_rotary_menu = [](UiState state)
     {
@@ -220,14 +220,14 @@ void MaclockApp::tick()
         requested_state_ = UiState::None;
     }
     if (current_state_ != UI_STATE_NORMAL)
-        clock_view.hideCustomFace();
+        ui_.clock.hideCustomFace();
 
     if (last_state_ == UI_STATE_WIFI_SETUP &&
         current_state_ != UI_STATE_WIFI_SETUP)
     {
-        wifi_service.stopPortal();
+        this->wifi().stopPortal();
     }
-    const WifiModeSnapshot wifi = wifi_service.snapshot();
+    const WifiModeSnapshot wifi = this->wifi().snapshot();
     WifiModeSnapshot service_wifi = wifi;
     // Association and DHCP complete before the first forecast/NTP pass.
     // Keep other TCP/TLS clients idle until that pass has released the
@@ -236,43 +236,43 @@ void MaclockApp::tick()
 
     const bool update_prompt_allowed =
         current_state_ == UiState::Normal &&
-        !audio_service.running() &&
-        !clock_view.screensaver_active;
+        !this->audio().running() &&
+        !ui_.clock.screensaver_active;
     const bool update_page_active =
         current_state_ == UI_STATE_BOOT_OPTIONS &&
-        boot_options_view.page == BOOT_OPTIONS_UPDATE &&
-        !audio_service.running();
+        ui_.boot.page == BOOT_OPTIONS_UPDATE &&
+        !this->audio().running();
     const bool update_network_check_allowed =
         (update_prompt_allowed || update_page_active) &&
-        !control_panel_service.backgroundNetworkActive();
+        !this->controlPanel().backgroundNetworkActive();
     if (update_network_check_allowed &&
-        update_service.needsAssetRefresh(service_wifi))
+        this->updates().needsAssetRefresh(service_wifi))
         requestAssetRefresh();
-    update_service.tick(
+    this->updates().tick(
         service_wifi, update_prompt_allowed,
         update_network_check_allowed);
     if (update_network_guard_active_ &&
-        !update_service.networkOperationActive())
+        !this->updates().networkOperationActive())
     {
         endControlPanelNetworkTransfer();
         update_network_guard_active_ = false;
     }
     const bool update_network_active =
-        update_service.networkOperationActive() ||
+        this->updates().networkOperationActive() ||
         ((current_state_ != UI_STATE_BOOT_OPTIONS || update_page_active) &&
-         update_service.needsNetworkCheck(service_wifi));
+         this->updates().needsNetworkCheck(service_wifi));
 
     if (current_state_ == UI_STATE_WIFI_SETUP)
     {
-        control_panel_service.stop();
-        mqtt_service.stop(false);
+        this->controlPanel().stop();
+        this->mqtt().stop(false);
     }
     else
     {
         WifiModeSnapshot control_wifi = service_wifi;
         if (update_network_active)
             control_wifi.connected = false;
-        control_panel_service.tick(control_wifi);
+        this->controlPanel().tick(control_wifi);
         // A streamed response can span many UI slices; refresh the time base.
         now = millis();
         const bool mqtt_display_allowed =
@@ -280,12 +280,12 @@ void MaclockApp::tick()
             current_state_ != UI_STATE_TIMER_FINISHED &&
             current_state_ != UI_STATE_EMULATOR;
         WifiModeSnapshot mqtt_wifi = service_wifi;
-        if (control_panel_service.backgroundNetworkActive() ||
+        if (this->controlPanel().backgroundNetworkActive() ||
             update_network_active)
             mqtt_wifi.connected = false;
-        mqtt_service.tick(mqtt_wifi, mqtt_display_allowed, now);
+        this->mqtt().tick(mqtt_wifi, mqtt_display_allowed, now);
     }
-    if (mqtt_service.displayActive())
+    if (this->mqtt().displayActive())
         full_brightness_until_ms_ = now + 2000;
 
     if (control_preview_pending_ &&
@@ -293,15 +293,15 @@ void MaclockApp::tick()
             now - control_preview_due_ms_) >= 0)
     {
         control_preview_pending_ = false;
-        audio_service.play(
+        this->audio().play(
             control_preview_sound_,
             control_preview_volume_);
     }
 
     uint32_t synchronized_epoch = 0;
-    if (wifi_service.takeTimeSync(synchronized_epoch))
+    if (this->wifi().takeTimeSync(synchronized_epoch))
     {
-        const auto source = rtc_service.adjust(DateTime(synchronized_epoch));
+        const auto source = this->rtc().adjust(DateTime(synchronized_epoch));
         Serial.printf("NTP: %s\n",
                       source == RtcService::Source::Hardware ? "RTC verified" :
                       source == RtcService::Source::Software ? "software clock only" :
@@ -313,8 +313,8 @@ void MaclockApp::tick()
     {
         last_alarm_check_ms_ = now;
         const DateTime sample = rtc_now();
-        if (rtc_service.valid())
-            alarm_service.poll(sample, millis());
+        if (this->rtc().valid())
+            this->alarms().poll(sample, millis());
     }
 
     // Let newly opened editors initialize once, then suspend rather than
@@ -331,11 +331,11 @@ void MaclockApp::tick()
     const bool can_present = can_interrupt &&
         (current_state_ == UI_STATE_NORMAL ||
          (in_editor && (current_state_ == last_state_ || resuming_alert)));
-    const int due_alarm = can_present && rtc_service.valid() ? alarm_service.takeDue() : -1;
+    const int due_alarm = can_present && this->rtc().valid() ? this->alarms().takeDue() : -1;
     // Keep countdowns audible in Configuration, but don't consume a pending
     // expiry while an alarm is being presented or the decoder is suspended.
     if (due_alarm >= 0 ||
-        (can_interrupt && (!in_editor || can_present) && timer_service.takeFinished()))
+        (can_interrupt && (!in_editor || can_present) && this->timer().takeFinished()))
     {
         alert_return_state_ = in_editor ? current_state_ : UiState::Normal;
         active_alarm_index_ = due_alarm;
@@ -364,7 +364,7 @@ void MaclockApp::tick()
     const bool temporary_wake_active =
         (int32_t)(full_brightness_until_ms_ - now) > 0;
     if (current_state_ == UI_STATE_NORMAL &&
-        !clock_view.screensaver_active &&
+        !ui_.clock.screensaver_active &&
         scheduled_display_state_ != NIGHT_DISPLAY_NORMAL &&
         !temporary_wake_active &&
         (inputs.clock || inputs.alarm))
@@ -381,16 +381,16 @@ void MaclockApp::tick()
         inputs.clock || inputs.alarm || inputs.touch || screen_touch_pressed ||
         rotary_activity || screensaver_launch_pending_ ||
         static_cast<int32_t>(full_brightness_until_ms_ - now) > 0);
-    if (face_render::changed(clock_view.render_paused, pause_render))
+    if (face_render::changed(ui_.clock.render_paused, pause_render))
     {
         lv_display_enable_invalidation(nullptr, !pause_render);
         if (!pause_render)
         {
-            clock_view.last_update_ms = 0;
-            clock_view.custom_line_ms = 0;
-            clock_view.custom_last_refresh_ms = 0;
-            clock_view.screensaver_snapshot_ms = 0;
-            clock_view.screensaver_last_move_ms = 0;
+            ui_.clock.last_update_ms = 0;
+            ui_.clock.custom_line_ms = 0;
+            ui_.clock.custom_last_refresh_ms = 0;
+            ui_.clock.screensaver_snapshot_ms = 0;
+            ui_.clock.screensaver_last_move_ms = 0;
             lv_obj_invalidate(lv_screen_active());
             lv_timer_ready(lv_display_get_refr_timer(nullptr));
         }
@@ -403,14 +403,14 @@ void MaclockApp::tick()
     case UI_STATE_EMPTY_SCREEN: //  empty screen, start sound
         if (now - state_start_ms_ >= 0)
         {
-            ui_shell.hideAll();
-            lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
+            ui_.shell.hideAll();
+            lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
             lv_timer_handler();
-            startup_sound_started_ = audio_service.play(
+            startup_sound_started_ = this->audio().play(
                 SoundSelector::resolvePath(
-                    g_startup_sound_path, "/startup.mp3"),
-                g_startup_sound_volume);
+                    ui_.startup_sound_path, "/startup.mp3"),
+                ui_.startup_sound_volume);
             requested_state_ = advance_state(current_state_);
             state_start_ms_ = now;
         }
@@ -419,11 +419,11 @@ void MaclockApp::tick()
     {
         static constexpr uint32_t kStartupSoundTimeoutMs = 15000;
         if (!startup_sound_started_ ||
-            audio_service.takeFinished() ||
+            this->audio().takeFinished() ||
             now - state_start_ms_ >= kStartupSoundTimeoutMs)
         {
             startup_sound_started_ = false;
-            wifi_service.startTask();
+            this->wifi().startTask();
             requested_state_ = advance_state(current_state_);
             state_start_ms_ = now;
         }
@@ -432,10 +432,10 @@ void MaclockApp::tick()
     case UI_STATE_WAIT_FLOPPY_1: // wait for floppy 1
         if (now - state_start_ms_ >= 1000)
         {
-            ui_shell.hideAll();
-            lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.disk_missing_1, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
+            ui_.shell.hideAll();
+            lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.disk_missing_1, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
             lv_timer_handler();
             requested_state_ = advance_state(current_state_);
             state_start_ms_ = now;
@@ -449,10 +449,10 @@ void MaclockApp::tick()
     case UI_STATE_WAIT_FLOPPY_2: // wait for floppy 2
         if (now - state_start_ms_ >= 1000)
         {
-            ui_shell.hideAll();
-            lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.disk_missing_2, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
+            ui_.shell.hideAll();
+            lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.disk_missing_2, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
             lv_timer_handler();
 
             current_state_ = static_cast<UiState>(
@@ -467,9 +467,9 @@ void MaclockApp::tick()
         break;
     case UI_STATE_FLOPPY_INSERTED: // floppy inserted, loading...
     {
-        ui_shell.hideAll();
-        lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
+        ui_.shell.hideAll();
+        lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
         lv_timer_handler();
         floppy_sound_started_ = false;
     }
@@ -479,41 +479,41 @@ void MaclockApp::tick()
     case UI_STATE_BOOT_PLUGINS: // show boot screen + detected i2c plugins
         if (current_state_ != last_state_)
         {
-            startup_view.use_legacy = !loading_view.begin(now);
-            if (!startup_view.use_legacy)
+            ui_.startup.use_legacy = !ui_.loading.begin(now);
+            if (!ui_.startup.use_legacy)
             {
-                floppy_sound_started_ = loading_view.soundPath()[0] &&
-                    audio_service.play(loading_view.soundPath(),
-                        loading_view.soundVolume(), true);
+                floppy_sound_started_ = ui_.loading.soundPath()[0] &&
+                    this->audio().play(ui_.loading.soundPath(),
+                        ui_.loading.soundVolume(), true);
             }
             else
             {
             const uint8_t k_addrs[k_plugin_max] = {
-                0x18, 0x38, weather_service.address(), 0x68};
+                0x18, 0x38, this->weather().address(), 0x68};
             const int16_t margin_x = 8;
             const int16_t margin_y = 8;
             const int16_t spacing = 4;
             const int16_t icon_size = 32;
-            startup_view.plugin_count = 0;
-            startup_view.plugin_reveal = 0;
-            startup_view.next_reveal_ms = now + (unsigned long)random(100, 301);
+            ui_.startup.plugin_count = 0;
+            ui_.startup.plugin_reveal = 0;
+            ui_.startup.next_reveal_ms = now + (unsigned long)random(100, 301);
             for (size_t i = 0; i < k_plugin_max; ++i)
             {
                 // Remove any previous RAM-backed source before releasing it.
                 set_image_src(
-                    ui_shell.plugin_icons[i], ui_shell.plugin_buf,
+                    ui_.shell.plugin_icons[i], ui_.shell.plugin_buf,
                     "S:/plugin.png");
-                if (startup_view.plugin_buffers[i])
+                if (ui_.startup.plugin_buffers[i])
                 {
-                    lv_draw_buf_destroy(startup_view.plugin_buffers[i]);
-                    startup_view.plugin_buffers[i] = nullptr;
+                    lv_draw_buf_destroy(ui_.startup.plugin_buffers[i]);
+                    ui_.startup.plugin_buffers[i] = nullptr;
                 }
             }
             for (size_t i = 0; i < k_plugin_max; ++i)
             {
                 const uint8_t addr = k_addrs[i];
-                const size_t slot = startup_view.plugin_count;
-                if (addr != 0 && i2c_bus.present(addr) && startup_view.plugin_count < k_plugin_max)
+                const size_t slot = ui_.startup.plugin_count;
+                if (addr != 0 && this->i2cBus().present(addr) && ui_.startup.plugin_count < k_plugin_max)
                 {
                     char fs_path[32];
                     char lv_path[36];
@@ -521,21 +521,21 @@ void MaclockApp::tick()
                     snprintf(lv_path, sizeof(lv_path), "S:/plugin_0x%02X.png", addr);
                     if (littlefs_exists(fs_path))
                     {
-                        startup_view.plugin_buffers[slot] =
+                        ui_.startup.plugin_buffers[slot] =
                             load_png_once(lv_path);
                         set_image_src(
-                            ui_shell.plugin_icons[slot],
-                            startup_view.plugin_buffers[slot]
-                                ? startup_view.plugin_buffers[slot]
-                                : ui_shell.plugin_buf,
+                            ui_.shell.plugin_icons[slot],
+                            ui_.startup.plugin_buffers[slot]
+                                ? ui_.startup.plugin_buffers[slot]
+                                : ui_.shell.plugin_buf,
                             "S:/plugin.png");
                     }
                     else
-                        set_image_src(ui_shell.plugin_icons[slot], ui_shell.plugin_buf, "S:/plugin.png");
-                    lv_obj_align(ui_shell.plugin_icons[startup_view.plugin_count], LV_ALIGN_BOTTOM_LEFT,
-                                 margin_x + (int16_t)startup_view.plugin_count * (icon_size + spacing),
+                        set_image_src(ui_.shell.plugin_icons[slot], ui_.shell.plugin_buf, "S:/plugin.png");
+                    lv_obj_align(ui_.shell.plugin_icons[ui_.startup.plugin_count], LV_ALIGN_BOTTOM_LEFT,
+                                 margin_x + (int16_t)ui_.startup.plugin_count * (icon_size + spacing),
                                  -margin_y);
-                    startup_view.plugin_count++;
+                    ui_.startup.plugin_count++;
                 }
                 else
                 {
@@ -546,66 +546,66 @@ void MaclockApp::tick()
                     if (littlefs_exists(fs_path))
                     {
                         lv_draw_buf_t *loaded = load_png_once(lv_path);
-                        startup_view.plugin_buffers[slot] =
+                        ui_.startup.plugin_buffers[slot] =
                             make_plugin_missing_buf(loaded);
                         if (loaded)
                             lv_draw_buf_destroy(loaded);
                         set_image_src(
-                            ui_shell.plugin_icons[slot],
-                            startup_view.plugin_buffers[slot]
-                                ? startup_view.plugin_buffers[slot]
-                                : ui_shell.plugin_missing_buf,
+                            ui_.shell.plugin_icons[slot],
+                            ui_.startup.plugin_buffers[slot]
+                                ? ui_.startup.plugin_buffers[slot]
+                                : ui_.shell.plugin_missing_buf,
                             "S:/plugin.png");
                     }
                     else
                     {
-                        set_image_src(ui_shell.plugin_icons[startup_view.plugin_count], ui_shell.plugin_missing_buf, "S:/plugin.png");
+                        set_image_src(ui_.shell.plugin_icons[ui_.startup.plugin_count], ui_.shell.plugin_missing_buf, "S:/plugin.png");
                     }
-                    lv_obj_align(ui_shell.plugin_icons[startup_view.plugin_count], LV_ALIGN_BOTTOM_LEFT,
-                                 margin_x + (int16_t)startup_view.plugin_count * (icon_size + spacing),
+                    lv_obj_align(ui_.shell.plugin_icons[ui_.startup.plugin_count], LV_ALIGN_BOTTOM_LEFT,
+                                 margin_x + (int16_t)ui_.startup.plugin_count * (icon_size + spacing),
                                  -margin_y);
-                    startup_view.plugin_count++;
+                    ui_.startup.plugin_count++;
                 }
             }
-            for (size_t i = startup_view.plugin_count; i < k_plugin_max; ++i)
-                lv_obj_add_flag(ui_shell.plugin_icons[i], LV_OBJ_FLAG_HIDDEN);
+            for (size_t i = ui_.startup.plugin_count; i < k_plugin_max; ++i)
+                lv_obj_add_flag(ui_.shell.plugin_icons[i], LV_OBJ_FLAG_HIDDEN);
 
             // Every image source is now RAM-backed. Audio can stream from
             // LittleFS while the icons are revealed without competing with
             // LVGL filesystem reads.
-            floppy_sound_started_ = audio_service.play(
+            floppy_sound_started_ = this->audio().play(
                 SoundSelector::resolvePath(
-                    g_floppy_sound_path, "/floppy.mp3"),
-                g_floppy_sound_volume, true);
+                    ui_.floppy_sound_path, "/floppy.mp3"),
+                ui_.floppy_sound_volume, true);
             }
         }
         if (now - state_start_ms_ >= 0)
         {
-            ui_shell.hideAll();
-            if (!startup_view.use_legacy)
+            ui_.shell.hideAll();
+            if (!ui_.startup.use_legacy)
             {
-                loading_view.show(now);
-                lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_move_foreground(ui_shell.corners);
+                ui_.loading.show(now);
+                lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_move_foreground(ui_.shell.corners);
             }
             else
             {
-                lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-                lv_obj_clear_flag(ui_shell.boot, LV_OBJ_FLAG_HIDDEN);
-                if (startup_view.plugin_reveal < startup_view.plugin_count && now >= startup_view.next_reveal_ms)
+                lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+                lv_obj_clear_flag(ui_.shell.boot, LV_OBJ_FLAG_HIDDEN);
+                if (ui_.startup.plugin_reveal < ui_.startup.plugin_count && now >= ui_.startup.next_reveal_ms)
                 {
-                    startup_view.plugin_reveal++;
-                    startup_view.next_reveal_ms = now + (unsigned long)random(200, 600);
+                    ui_.startup.plugin_reveal++;
+                    ui_.startup.next_reveal_ms = now + (unsigned long)random(200, 600);
                 }
-                for (size_t i = 0; i < startup_view.plugin_reveal; ++i)
-                    lv_obj_clear_flag(ui_shell.plugin_icons[i], LV_OBJ_FLAG_HIDDEN);
-                lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
+                for (size_t i = 0; i < ui_.startup.plugin_reveal; ++i)
+                    lv_obj_clear_flag(ui_.shell.plugin_icons[i], LV_OBJ_FLAG_HIDDEN);
+                lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
             }
             lv_timer_handler();
         }
-        if ((!startup_view.use_legacy && loading_view.finished(now)) ||
-            (startup_view.use_legacy && now - state_start_ms_ >= 1500 &&
-             startup_view.plugin_reveal == startup_view.plugin_count))
+        if ((!ui_.startup.use_legacy && ui_.loading.finished(now)) ||
+            (ui_.startup.use_legacy && now - state_start_ms_ >= 1500 &&
+             ui_.startup.plugin_reveal == ui_.startup.plugin_count))
         {
             requested_state_ = advance_state(current_state_);
             state_start_ms_ = now;
@@ -615,7 +615,7 @@ void MaclockApp::tick()
     {
         static constexpr uint32_t kFloppySoundTimeoutMs = 15000;
         const bool sound_finished =
-            audio_service.takeFinished();
+            this->audio().takeFinished();
         if (!floppy_sound_started_ || sound_finished ||
             now - state_start_ms_ >= kFloppySoundTimeoutMs)
         {
@@ -635,19 +635,19 @@ void MaclockApp::tick()
         static constexpr unsigned long kDualKeyHoldMs = 2000;
         if (current_state_ != last_state_)
         {
-            loading_view.clear();
-            wifi_service.startTask();
-            clock_view.last_update_ms = 0;
+            ui_.loading.clear();
+            this->wifi().startTask();
+            ui_.clock.last_update_ms = 0;
             dual_key_hold_start_ms_ = 0;
             dual_key_handled_ = false;
             clock_press_pending_ = false;
             alarm_press_pending_ = false;
-            clock_view.last_activity_ms = now;
+            ui_.clock.last_activity_ms = now;
             screensaver_last_encoder_ = observed_encoder;
             const ClockRenderSnapshot snapshot =
                 make_clock_snapshot(now);
-            clock_view.show(snapshot);
-            clock_view.update(snapshot);
+            ui_.clock.show(snapshot);
+            ui_.clock.update(snapshot);
             lv_timer_handler();
         }
 
@@ -655,10 +655,10 @@ void MaclockApp::tick()
             screensaver_preview_mode_ != ScreensaverMode::Off)
         {
             screensaver_launch_pending_ = false;
-            clock_view.last_activity_ms = now;
-            clock_view.showScreensaver(screensaver_preview_mode_);
+            ui_.clock.last_activity_ms = now;
+            ui_.clock.showScreensaver(screensaver_preview_mode_);
             screensaver_preview_mode_ = ScreensaverMode::Off;
-            clock_view.updateScreensaver(
+            ui_.clock.updateScreensaver(
                 make_clock_snapshot(now));
             lv_timer_handler();
             break;
@@ -667,11 +667,11 @@ void MaclockApp::tick()
         const bool clock_activity =
             inputs.clock || inputs.alarm || inputs.touch ||
             screen_touch_pressed;
-        if (clock_view.screensaver_active)
+        if (ui_.clock.screensaver_active)
         {
             if (clock_activity)
             {
-                clock_view.last_activity_ms = now;
+                ui_.clock.last_activity_ms = now;
                 full_brightness_until_ms_ = now + 10000;
                 inputs.clock = false;
                 inputs.alarm = false;
@@ -682,59 +682,59 @@ void MaclockApp::tick()
                 alarm_press_pending_ = false;
                 const ClockRenderSnapshot snapshot =
                     make_clock_snapshot(now);
-                clock_view.show(snapshot);
-                clock_view.update(snapshot);
+                ui_.clock.show(snapshot);
+                ui_.clock.update(snapshot);
             }
             else
             {
-                if (!clock_view.screensaver_snapshot_ms ||
-                    now - clock_view.screensaver_snapshot_ms >= 250)
+                if (!ui_.clock.screensaver_snapshot_ms ||
+                    now - ui_.clock.screensaver_snapshot_ms >= 250)
                 {
-                    clock_view.screensaver_snapshot.current = rtc_now();
-                    clock_view.screensaver_snapshot_ms = now;
+                    ui_.clock.screensaver_snapshot.current = rtc_now();
+                    ui_.clock.screensaver_snapshot_ms = now;
                 }
-                clock_view.updateScreensaver(
-                    clock_view.screensaver_snapshot);
+                ui_.clock.updateScreensaver(
+                    ui_.clock.screensaver_snapshot);
             }
             lv_timer_handler();
             break;
         }
 
         if (clock_activity)
-            clock_view.last_activity_ms = now;
+            ui_.clock.last_activity_ms = now;
         const unsigned long screensaver_delay_ms =
             (unsigned long)
-                g_screensaver_delays_minutes[
-                    g_screensaver_delay_index] *
+                ui_.screensaver_delays_minutes[
+                    settings_.screensaver_delay_index] *
             60000UL;
-        if (g_screensaver_mode != SCREENSAVER_OFF &&
-            now - clock_view.last_activity_ms >=
+        if (settings_.screensaver_mode != SCREENSAVER_OFF &&
+            now - ui_.clock.last_activity_ms >=
                 screensaver_delay_ms)
         {
-            clock_view.showScreensaver(g_screensaver_mode);
-            clock_view.screensaver_snapshot.current = rtc_now();
-            clock_view.screensaver_snapshot_ms = now;
-            clock_view.updateScreensaver(
-                clock_view.screensaver_snapshot);
+            ui_.clock.showScreensaver(settings_.screensaver_mode);
+            ui_.clock.screensaver_snapshot.current = rtc_now();
+            ui_.clock.screensaver_snapshot_ms = now;
+            ui_.clock.updateScreensaver(
+                ui_.clock.screensaver_snapshot);
             lv_timer_handler();
             break;
         }
 
-        if (!clock_view.last_update_ms || now - clock_view.last_update_ms >= 100)
+        if (!ui_.clock.last_update_ms || now - ui_.clock.last_update_ms >= 100)
         {
-            if (ui_shell.icon)
-                lv_obj_add_flag(ui_shell.icon, LV_OBJ_FLAG_HIDDEN);
-            clock_view.update(make_clock_snapshot(now));
-            clock_view.last_update_ms = now;
+            if (ui_.shell.icon)
+                lv_obj_add_flag(ui_.shell.icon, LV_OBJ_FLAG_HIDDEN);
+            ui_.clock.update(make_clock_snapshot(now));
+            ui_.clock.last_update_ms = now;
         }
-        else if (clock_view.custom_loaded && clock_view.custom_seconds_hand && g_face_customization.continuous_seconds &&
-                 now - clock_view.custom_line_ms >= face_render::frameMs(
-                     clock_view.custom_seconds_hand, g_face_customization.continuous_seconds))
+        else if (ui_.clock.custom_loaded && ui_.clock.custom_seconds_hand && settings_.face_customization.continuous_seconds &&
+                 now - ui_.clock.custom_line_ms >= face_render::frameMs(
+                     ui_.clock.custom_seconds_hand, settings_.face_customization.continuous_seconds))
         {
             // Interpolate hands between full snapshots without polling weather or widgets.
             ClockRenderSnapshot hands = {};
             hands.current = rtc_now();
-            clock_view.refreshCustomFaceLines(hands);
+            ui_.clock.refreshCustomFaceLines(hands);
         }
         lv_timer_handler();
 
@@ -791,123 +791,123 @@ void MaclockApp::tick()
         if (current_state_ != last_state_ && !resuming_alert)
         {
             DateTime current = rtc_now();
-            datetime_editor.enter(current);
+            this->dateTimeEditor().enter(current);
         }
         if (now - state_start_ms_ >= 0)
         {
-            ui_shell.hideAll();
-            lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.white_bar, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.black_line, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
-            datetime_editor.show();
+            ui_.shell.hideAll();
+            lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.white_bar, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.black_line, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
+            this->dateTimeEditor().show();
             lv_timer_handler();
         }
         break;
     case UI_STATE_ALARM_EDITOR:
         if (current_state_ != last_state_)
-            alarm_view.enter(rtc_now(), resuming_alert);
-        ui_shell.hideAll();
-        lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_shell.white_bar, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_shell.black_line, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
-        alarm_view.showEditor();
+            this->alarmView().enter(rtc_now(), resuming_alert);
+        ui_.shell.hideAll();
+        lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(ui_.shell.white_bar, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(ui_.shell.black_line, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
+        this->alarmView().showEditor();
         lv_timer_handler();
         break;
     case UI_STATE_ALARM_RINGING:
         // Consecutive slots may ring without an intervening clock frame.
         if (due_alarm >= 0)
         {
-            ui_shell.hideAll();
-            lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.white_bar, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.black_line, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
-            alarm_view.showRinging((size_t)active_alarm_index_);
+            ui_.shell.hideAll();
+            lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.white_bar, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.black_line, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
+            this->alarmView().showRinging((size_t)active_alarm_index_);
             active_alarm_volume_ =
-                alarm_service.ringingVolume(
+                this->alarms().ringingVolume(
                     (size_t)active_alarm_index_, 0);
-            audio_service.play(
-                alarm_service.soundPath((size_t)active_alarm_index_),
+            this->audio().play(
+                this->alarms().soundPath((size_t)active_alarm_index_),
                 active_alarm_volume_);
         }
         if (active_alarm_index_ >= 0)
         {
             const uint32_t alarm_elapsed =
                 now - state_start_ms_;
-            alarm_view.updateRinging(
+            this->alarmView().updateRinging(
                 (size_t)active_alarm_index_,
                 alarm_elapsed);
             const uint8_t ramp_volume =
-                alarm_service.ringingVolume(
+                this->alarms().ringingVolume(
                     (size_t)active_alarm_index_,
                     alarm_elapsed);
             if (ramp_volume != active_alarm_volume_)
             {
                 active_alarm_volume_ = ramp_volume;
-                audio_service.setVolume(
+                this->audio().setVolume(
                     active_alarm_volume_);
             }
         }
         lv_timer_handler();
         if (inputs.alarm || inputs.touch)
-            app_events.snoozeActiveAlarm();
+            this->snoozeActiveAlarm();
         else if (inputs.clock)
-            app_events.dismissActiveAlarm();
-        else if (audio_service.takeFinished() && active_alarm_index_ >= 0)
+            this->dismissActiveAlarm();
+        else if (this->audio().takeFinished() && active_alarm_index_ >= 0)
         {
-            audio_service.play(
-                alarm_service.soundPath((size_t)active_alarm_index_),
+            this->audio().play(
+                this->alarms().soundPath((size_t)active_alarm_index_),
                 active_alarm_volume_);
         }
         break;
     case UI_STATE_TIMER_EDITOR:
         if (current_state_ != last_state_)
-            timer_view.enter(now);
-        ui_shell.hideAll();
-        lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_shell.white_bar, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_shell.black_line, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
-        timer_view.show(now);
+            this->timerView().enter(now);
+        ui_.shell.hideAll();
+        lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(ui_.shell.white_bar, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(ui_.shell.black_line, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
+        this->timerView().show(now);
         lv_timer_handler();
         break;
     case UI_STATE_TIMER_FINISHED:
         if (current_state_ != last_state_)
         {
-            ui_shell.hideAll();
-            lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.white_bar, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.black_line, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
-            timer_view.showFinished();
-            audio_service.play(timer_service.soundPath(), timer_service.volume());
+            ui_.shell.hideAll();
+            lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.white_bar, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.black_line, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
+            this->timerView().showFinished();
+            this->audio().play(this->timer().soundPath(), this->timer().volume());
         }
         lv_timer_handler();
         if (inputs.clock || inputs.alarm)
-            app_events.dismissTimer();
-        else if (audio_service.takeFinished())
-            audio_service.play(timer_service.soundPath(), timer_service.volume());
+            this->dismissTimer();
+        else if (this->audio().takeFinished())
+            this->audio().play(this->timer().soundPath(), this->timer().volume());
         break;
     case UI_STATE_BOOT_OPTIONS:
         if (current_state_ != last_state_)
         {
-            boot_options_view.clock_armed = false;
-            ui_shell.hideAll();
-            lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
-            boot_options_view.show();
-            if (emulator_result != EmulatorResult::Returned)
-                lv_label_set_text(boot_options_view.emulator_button_label,
+            ui_.boot.clock_armed = false;
+            ui_.shell.hideAll();
+            lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
+            ui_.boot.show();
+            if (ui_.emulator_result != EmulatorResult::Returned)
+                lv_label_set_text(ui_.boot.emulator_button_label,
                                   tr("Launch failed\nRetry"));
         }
-        boot_options_view.tick(now);
+        ui_.boot.tick(now);
         lv_timer_handler();
-        if (!boot_options_view.clock_armed)
+        if (!ui_.boot.clock_armed)
         {
             if (digitalRead(GPIO_CLOCK))
-                boot_options_view.clock_armed = true;
+                ui_.boot.clock_armed = true;
         }
         else if (inputs.clock)
         {
@@ -931,19 +931,19 @@ void MaclockApp::tick()
     {
         if (current_state_ != last_state_)
         {
-            ui_shell.hideAll();
-            lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(diagnostics_view.panel, LV_OBJ_FLAG_HIDDEN);
-            diagnostics_view.last_update_ms = 0;
+            ui_.shell.hideAll();
+            lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.diagnostics.panel, LV_OBJ_FLAG_HIDDEN);
+            ui_.diagnostics.last_update_ms = 0;
         }
-        if (!diagnostics_view.last_update_ms ||
-            now - diagnostics_view.last_update_ms >= 250)
+        if (!ui_.diagnostics.last_update_ms ||
+            now - ui_.diagnostics.last_update_ms >= 250)
         {
-            diagnostics_view.update(
+            ui_.diagnostics.update(
                 make_diagnostics_snapshot());
             lv_timer_handler();
-            diagnostics_view.last_update_ms = now;
+            ui_.diagnostics.last_update_ms = now;
         }
         break;
     }
@@ -951,24 +951,24 @@ void MaclockApp::tick()
     {
         if (current_state_ != last_state_)
         {
-            ui_shell.hideAll();
-            lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
+            ui_.shell.hideAll();
+            lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
             lv_obj_clear_flag(
-                wifi_setup_view.panel, LV_OBJ_FLAG_HIDDEN);
-            control_panel_service.stop();
-            wifi_service.startPortal();
-            wifi_setup_view.last_update_ms = 0;
+                ui_.wifi_setup.panel, LV_OBJ_FLAG_HIDDEN);
+            this->controlPanel().stop();
+            this->wifi().startPortal();
+            ui_.wifi_setup.last_update_ms = 0;
         }
-        wifi_service.processPortal();
-        if (!wifi_setup_view.last_update_ms ||
-            now - wifi_setup_view.last_update_ms >= 500)
+        this->wifi().processPortal();
+        if (!ui_.wifi_setup.last_update_ms ||
+            now - ui_.wifi_setup.last_update_ms >= 500)
         {
-            const WifiModeSnapshot wifi = wifi_service.snapshot();
+            const WifiModeSnapshot wifi = this->wifi().snapshot();
             update_wifi_setup_status_label(
                 wifi.status);
             lv_timer_handler();
-            wifi_setup_view.last_update_ms = now;
+            ui_.wifi_setup.last_update_ms = now;
         }
         break;
     }
@@ -985,27 +985,27 @@ void MaclockApp::tick()
             int w = lv_obj_get_width(scr);
             int h = lv_obj_get_height(scr);
             int margin = 16;
-            calibration_view.targets[0] = {margin, margin};
-            calibration_view.targets[1] = {w - 1 - margin, margin};
-            calibration_view.targets[2] = {w - 1 - margin, h - 1 - margin};
-            calibration_view.targets[3] = {margin, h - 1 - margin};
-            calibration_view.step = 0;
-            calibration_view.wait_release = false;
-            calibration_view.sum_x = 0;
-            calibration_view.sum_y = 0;
-            calibration_view.sample_count = 0;
-            if (g_cursor)
-                lv_obj_add_flag(g_cursor, LV_OBJ_FLAG_HIDDEN);
-            lv_label_set_text(calibration_view.label, tr("Touch the crosshair"));
-            calib_set_cross_pos(calibration_view.targets[0]);
+            ui_.calibration.targets[0] = {margin, margin};
+            ui_.calibration.targets[1] = {w - 1 - margin, margin};
+            ui_.calibration.targets[2] = {w - 1 - margin, h - 1 - margin};
+            ui_.calibration.targets[3] = {margin, h - 1 - margin};
+            ui_.calibration.step = 0;
+            ui_.calibration.wait_release = false;
+            ui_.calibration.sum_x = 0;
+            ui_.calibration.sum_y = 0;
+            ui_.calibration.sample_count = 0;
+            if (ui_.cursor)
+                lv_obj_add_flag(ui_.cursor, LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(ui_.calibration.label, tr("Touch the crosshair"));
+            calib_set_cross_pos(ui_.calibration.targets[0]);
         }
         if (now - state_start_ms_ >= 0)
         {
-            ui_shell.hideAll();
-            lv_obj_clear_flag(ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(calibration_view.label, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(calibration_view.cross, LV_OBJ_FLAG_HIDDEN);
+            ui_.shell.hideAll();
+            lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.calibration.label, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(ui_.calibration.cross, LV_OBJ_FLAG_HIDDEN);
             lv_timer_handler();
         }
         {
@@ -1015,34 +1015,34 @@ void MaclockApp::tick()
             bool touched = touch_read_raw(raw_x, raw_y, &complete);
             if (!complete)
                 break;
-            if (touched && !calibration_view.wait_release)
+            if (touched && !ui_.calibration.wait_release)
             {
-                calibration_view.wait_release = true;
-                calibration_view.sum_x = 0;
-                calibration_view.sum_y = 0;
-                calibration_view.sample_count = 0;
+                ui_.calibration.wait_release = true;
+                ui_.calibration.sum_x = 0;
+                ui_.calibration.sum_y = 0;
+                ui_.calibration.sample_count = 0;
             }
-            if (touched && calibration_view.wait_release && calibration_view.sample_count < 64)
+            if (touched && ui_.calibration.wait_release && ui_.calibration.sample_count < 64)
             {
-                calibration_view.sum_x += raw_x;
-                calibration_view.sum_y += raw_y;
-                calibration_view.sample_count++;
+                ui_.calibration.sum_x += raw_x;
+                ui_.calibration.sum_y += raw_y;
+                ui_.calibration.sample_count++;
             }
-            if (!touched && calibration_view.wait_release)
+            if (!touched && ui_.calibration.wait_release)
             {
-                calibration_view.wait_release = false;
-                if (calibration_view.sample_count == 0)
+                ui_.calibration.wait_release = false;
+                if (ui_.calibration.sample_count == 0)
                     break;
-                calibration_view.raw_x[calibration_view.step] =
-                    (calibration_view.sum_x + calibration_view.sample_count / 2) /
-                    calibration_view.sample_count;
-                calibration_view.raw_y[calibration_view.step] =
-                    (calibration_view.sum_y + calibration_view.sample_count / 2) /
-                    calibration_view.sample_count;
-                calibration_view.step++;
-                if (calibration_view.step < 4)
+                ui_.calibration.raw_x[ui_.calibration.step] =
+                    (ui_.calibration.sum_x + ui_.calibration.sample_count / 2) /
+                    ui_.calibration.sample_count;
+                ui_.calibration.raw_y[ui_.calibration.step] =
+                    (ui_.calibration.sum_y + ui_.calibration.sample_count / 2) /
+                    ui_.calibration.sample_count;
+                ui_.calibration.step++;
+                if (ui_.calibration.step < 4)
                 {
-                    calib_set_cross_pos(calibration_view.targets[calibration_view.step]);
+                    calib_set_cross_pos(ui_.calibration.targets[ui_.calibration.step]);
                 }
                 else
                 {
@@ -1055,14 +1055,14 @@ void MaclockApp::tick()
                     uint16_t maxy = 0;
                     bool valid =
                         calib_axis_bounds(
-                            calibration_view.raw_x[0], calibration_view.raw_x[3],
-                            calibration_view.raw_x[1], calibration_view.raw_x[2],
-                            calibration_view.targets[0].x, calibration_view.targets[1].x,
+                            ui_.calibration.raw_x[0], ui_.calibration.raw_x[3],
+                            ui_.calibration.raw_x[1], ui_.calibration.raw_x[2],
+                            ui_.calibration.targets[0].x, ui_.calibration.targets[1].x,
                             w, minx, maxx) &&
                         calib_axis_bounds(
-                            calibration_view.raw_y[0], calibration_view.raw_y[1],
-                            calibration_view.raw_y[3], calibration_view.raw_y[2],
-                            calibration_view.targets[0].y, calibration_view.targets[3].y,
+                            ui_.calibration.raw_y[0], ui_.calibration.raw_y[1],
+                            ui_.calibration.raw_y[3], ui_.calibration.raw_y[2],
+                            ui_.calibration.targets[0].y, ui_.calibration.targets[3].y,
                             h, miny, maxy);
                     TouchCalibration candidate;
                     candidate.valid = true;
@@ -1077,11 +1077,11 @@ void MaclockApp::tick()
                     }
                     else
                     {
-                        calibration_view.step = 0;
+                        ui_.calibration.step = 0;
                         lv_label_set_text(
-                            calibration_view.label,
+                            ui_.calibration.label,
                             tr("Calibration failed - try again"));
-                        calib_set_cross_pos(calibration_view.targets[0]);
+                        calib_set_cross_pos(ui_.calibration.targets[0]);
                     }
                 }
             }
@@ -1109,7 +1109,7 @@ void MaclockApp::tick()
         else
         {
             rotary_navigator_.leave();
-            input_service.setEncoderPosition(
+            this->input().setEncoderPosition(
                 rotary_brightness_position_);
             screensaver_last_encoder_ =
                 rotary_brightness_position_;
@@ -1119,7 +1119,7 @@ void MaclockApp::tick()
     if (rotary_menu_active_)
     {
         const int current_encoder =
-            input_service.encoderPosition();
+            this->input().encoderPosition();
         const int delta = current_encoder - rotary_last_position_;
         if (delta)
         {
@@ -1139,16 +1139,16 @@ void MaclockApp::tick()
 
     int enc = rotary_menu_active_
                   ? rotary_brightness_position_
-                  : input_service.encoderPosition();
+                  : this->input().encoderPosition();
     if (enc < 0)
         enc = 0;
     if (enc > kBrightnessMax)
         enc = kBrightnessMax;
     if (!rotary_menu_active_ &&
-        enc != input_service.encoderPosition())
-        input_service.setEncoderPosition(enc);
+        enc != this->input().encoderPosition())
+        this->input().setEncoderPosition(enc);
     const bool sunrise = current_state_ == UI_STATE_ALARM_RINGING &&
-        active_alarm_index_ >= 0 && alarm_service.settings(active_alarm_index_).sunrise;
+        active_alarm_index_ >= 0 && this->alarms().settings(active_alarm_index_).sunrise;
     const bool normal = current_state_ == UI_STATE_NORMAL;
     setBacklight(display_pwm(enc,
         static_cast<int32_t>(full_brightness_until_ms_ - now) > 0,
@@ -1156,10 +1156,10 @@ void MaclockApp::tick()
         normal && scheduled_display_state_ == NIGHT_DISPLAY_DIMMED,
         sunrise, now - state_start_ms_));
 
-    if (enc != g_last_saved_encoder && (now - last_encoder_save_ms_) >= 500)
+    if (enc != ui_.last_saved_encoder && (now - last_encoder_save_ms_) >= 500)
     {
-        settings_store.saveBrightness((uint8_t)enc);
-        g_last_saved_encoder = enc;
+        this->settingsStore().saveBrightness((uint8_t)enc);
+        ui_.last_saved_encoder = enc;
         last_encoder_save_ms_ = now;
     }
 }

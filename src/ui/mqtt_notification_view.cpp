@@ -4,7 +4,7 @@ namespace
 {
 void mqtt_notification_ok_event(lv_event_t *)
 {
-    mqtt_service.acknowledgeCurrent();
+    ui().app.mqtt().acknowledgeCurrent();
 }
 }
 

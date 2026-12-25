@@ -58,8 +58,8 @@ LittleFS, and boot lifecycle.
 - `include/maclock_app.h`, `src/maclock_app.cpp`: composition root, owned
   services, typed state, event sink, and private UI callback context.
 - Each top-level `src/ui/*.cpp` compiles independently on both targets.
-  Private view types, shared state and cross-unit declarations are under
-  `src/ui/view_*.h`. Only the nested screensaver algorithms remain included
+  `MaclockApp` owns the view state in `include/ui/view_context.h`; cross-unit
+  declarations live in `src/ui/view_actions.h`. Only the nested screensaver algorithms remain included
   by their two rendering units. Register new UI units in CMake as well.
 - `include/*_service.h`, matching `src/*.cpp`: settings, I2C, RTC, weather,
   input, display, audio, Wi-Fi, alarm, and timer ownership.

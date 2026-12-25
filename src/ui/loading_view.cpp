@@ -55,7 +55,7 @@ bool loading_text(const char *source, JsonObjectConst translations, char *out, s
         if (key_size >= sizeof(key)) return false;
         memcpy(key, cursor + 4, key_size);
         const char *language = "en";
-        switch (app_settings.language)
+        switch (ui().settings.language)
         {
         case UI_LANGUAGE_FRENCH: language = "fr"; break;
         case UI_LANGUAGE_SPANISH: language = "es"; break;
@@ -107,7 +107,7 @@ void LoadingView::setPreviewScreen(const char *screen)
 bool LoadingView::begin(uint32_t now)
 {
     clear();
-    String selected = preview_screen[0] ? preview_screen : app_settings.loading_screen;
+    String selected = preview_screen[0] ? preview_screen : ui().settings.loading_screen;
     preview_screen[0] = '\0';
     File directory;
     if (!selected.length()) directory = LittleFS.open("/loading");
@@ -210,16 +210,16 @@ bool LoadingView::begin(uint32_t now)
                 {
                     if (module_count || object_index + kMaxModules > kMaxObjects)
                     { valid = false; break; }
-                    const uint8_t addresses[kMaxModules] = {0x18, 0x38, weather_service.address(), 0x68};
+                    const uint8_t addresses[kMaxModules] = {0x18, 0x38, ui().app.weather().address(), 0x68};
                     const int16_t step_x = item["next_module_x"] | 0, step_y = item["next_module_y"] | 0;
                     for (size_t index = 0; index < kMaxModules; ++index)
                     {
                         char asset[24]; snprintf(asset, sizeof(asset), "plugin_0x%02X.png", addresses[index]);
                         String image_path = String("/loading/") + selected + "/" + asset;
                         lv_draw_buf_t *buffer = LittleFS.exists(image_path.c_str()) ? load_png_once((String("S:") + image_path).c_str()) : nullptr;
-                        if (!buffer) buffer = lv_draw_buf_dup(ui_shell.plugin_buf);
+                        if (!buffer) buffer = lv_draw_buf_dup(ui().shell.plugin_buf);
                         if (!buffer) { valid = false; break; }
-                        if (!addresses[index] || !i2c_bus.present(addresses[index])) replace_black_with_red(buffer);
+                        if (!addresses[index] || !ui().app.i2cBus().present(addresses[index])) replace_black_with_red(buffer);
                         buffers[object_index++] = buffer;
                         lv_obj_t *object = lv_image_create(root);
                         modules[module_count++] = object;
@@ -247,7 +247,7 @@ bool LoadingView::begin(uint32_t now)
         }
         if (!valid) { clear(); if (!directory) directory = LittleFS.open("/loading"); selected = ""; continue; }
         const char *sound = document["sound"] | "";
-        const uint8_t volume = document["sound_volume"] | g_floppy_sound_volume;
+        const uint8_t volume = document["sound_volume"] | ui().floppy_sound_volume;
         if (sound[0] == '/' && !strstr(sound, "..") && LittleFS.exists(sound) &&
             audio_volume_is_level(volume))
         {

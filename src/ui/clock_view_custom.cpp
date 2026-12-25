@@ -39,25 +39,25 @@ static void flip_scale_y_animation(void *object, int32_t scale)
 
 static uint32_t custom_flip_collapse_duration()
 {
-    return g_face_customization.flip_speed == FlipAnimationSpeed::Slow ? 260 :
-        g_face_customization.flip_speed == FlipAnimationSpeed::Fast ? 100 : 170;
+    return ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Slow ? 260 :
+        ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Fast ? 100 : 170;
 }
 
 static uint32_t custom_flip_expand_duration()
 {
-    return g_face_customization.flip_speed == FlipAnimationSpeed::Slow ? 320 :
-        g_face_customization.flip_speed == FlipAnimationSpeed::Fast ? 130 : 210;
+    return ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Slow ? 320 :
+        ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Fast ? 130 : 210;
 }
 
 static uint32_t custom_odometer_duration()
 {
-    return g_face_customization.flip_speed == FlipAnimationSpeed::Slow ? 480 :
-        g_face_customization.flip_speed == FlipAnimationSpeed::Fast ? 160 : 320;
+    return ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Slow ? 480 :
+        ui().settings.face_customization.flip_speed == FlipAnimationSpeed::Fast ? 160 : 320;
 }
 
 static uint32_t custom_colon_blink_period()
 {
-    return g_face_customization.colon_blink == ColonBlinkInterval::HalfSecond
+    return ui().settings.face_customization.colon_blink == ColonBlinkInterval::HalfSecond
         ? 500 : 1000;
 }
 
@@ -66,9 +66,9 @@ static uint32_t custom_elapsed_in_second(const ClockRenderSnapshot &snapshot);
 
 static bool custom_colon_visible(const ClockRenderSnapshot &snapshot)
 {
-    if (g_face_customization.colon_blink == ColonBlinkInterval::None)
+    if (ui().settings.face_customization.colon_blink == ColonBlinkInterval::None)
         return true;
-    if (g_face_customization.colon_blink == ColonBlinkInterval::OneSecond)
+    if (ui().settings.face_customization.colon_blink == ColonBlinkInterval::OneSecond)
         return snapshot.current.unixtime() % 2;
     return (custom_elapsed_in_second(snapshot) /
         custom_colon_blink_period()) % 2;
@@ -76,7 +76,7 @@ static bool custom_colon_visible(const ClockRenderSnapshot &snapshot)
 
 static uint32_t custom_face_refresh_interval()
 {
-    if (g_face_customization.colon_blink == ColonBlinkInterval::None)
+    if (ui().settings.face_customization.colon_blink == ColonBlinkInterval::None)
         return custom_second_refresh_interval();
     const uint32_t blink = custom_colon_blink_period();
     const uint32_t seconds = custom_second_refresh_interval();
@@ -118,7 +118,7 @@ static bool custom_face_localize_template(
         memcpy(key, value + 4, key_length);
         JsonObjectConst translated = translations[key];
         const char *language = "en";
-        switch (app_settings.language)
+        switch (ui().settings.language)
         {
         case UI_LANGUAGE_FRENCH: language = "fr"; break;
         case UI_LANGUAGE_SPANISH: language = "es"; break;
@@ -237,7 +237,7 @@ static bool render_custom_text(
 
 static uint32_t custom_second_refresh_interval()
 {
-    return g_face_customization.continuous_seconds ? 20 : 1000;
+    return ui().settings.face_customization.continuous_seconds ? 20 : 1000;
 }
 
 static uint32_t custom_elapsed_in_second(const ClockRenderSnapshot &snapshot)
@@ -587,7 +587,7 @@ static bool custom_face_expand(
     const DateTime &now = snapshot.current;
     char time[12];
     format_configured_time(now, time, sizeof(time));
-    if (g_time_format.show_seconds)
+    if (ui().settings.time_format.show_seconds)
     {
         const size_t length = strlen(time);
         snprintf(time + length, sizeof(time) - length, ":%02u", now.second());
@@ -698,7 +698,7 @@ static bool custom_face_expand(
             snprintf(buffer, sizeof(buffer), "%.1f", snapshot.online.current_temperature); replacement = buffer;
         }
         else if (key == face_render::Key::TemperatureUnit)
-            replacement = g_temperature_unit == UI_TEMPERATURE_FAHRENHEIT
+            replacement = ui().settings.temperature_unit == UI_TEMPERATURE_FAHRENHEIT
                 ? "\xC2\xB0" "F" : "\xC2\xB0" "C";
         else if (key == face_render::Key::ExternalMin)
         {
@@ -730,7 +730,7 @@ static bool custom_face_visible(
     if (snapshot.online.connected) flags |= Wifi;
     if (snapshot.timer_active) flags |= Timer;
     if (snapshot.alarm_indicator) flags |= Alarm;
-    if (g_time_format.show_seconds) flags |= Seconds;
+    if (ui().settings.time_format.show_seconds) flags |= Seconds;
     if (((condition.required | condition.forbidden) & Floppy) &&
         digitalRead(GPIO_FLOPPY) == LOW) flags |= Floppy;
     return condition.matches(flags);
@@ -772,7 +772,7 @@ bool custom_face_visible(const char *expression, const ClockRenderSnapshot &snap
 
 bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
 {
-    const char *name = app_settings.custom_clock_face;
+    const char *name = ui().settings.custom_clock_face;
     if (!custom_face_name_valid(name))
         return false;
     if (!custom_face)
@@ -964,7 +964,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         const JsonArrayConst random = item["random"];
                         const char *template_text = item["template"] | "";
                         const char *face_name = document["name"] | "";
-                        const bool blink = g_face_customization.colon_blink != ColonBlinkInterval::None &&
+                        const bool blink = ui().settings.face_customization.colon_blink != ColonBlinkInterval::None &&
                             strcmp(face_name, "Departure Board");
                         if (random.size())
                         {

@@ -174,8 +174,10 @@ Application code is divided by ownership:
   configuration.
 
 The 18 top-level UI sources compile independently under PlatformIO and CMake.
-The private headers in `src/ui/` separate view types, shared context and the
-callbacks needed across files. The two screensaver renderers still include
+Each `MaclockApp` owns its `UiContext` (see `include/ui/`). Members use their
+own state directly. Free view helpers and LVGL callbacks use the single
+display binding established in `begin()` and cleared on destruction. Their
+declarations live in `src/ui/view_actions.h`; service aliases are no longer macros. The two screensaver renderers still include
 their own algorithm fragments. All LVGL mutations remain on the application
 loop, irrespective of how many translation units contain the views.
 

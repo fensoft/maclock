@@ -3,12 +3,12 @@
 ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
 {
     ControlPanelSnapshot snapshot;
-    snapshot.settings = app_settings;
+    snapshot.settings = settings_;
     snapshot.touchscreen_present = touchscreen_available_;
     snapshot.screensaver_active =
-        clock_view.screensaver_active;
+        ui_.clock.screensaver_active;
 
-    int brightness = input_service.encoderPosition();
+    int brightness = this->input().encoderPosition();
     if (brightness < 0)
         brightness = 0;
     if (brightness > kBrightnessMax)
@@ -17,19 +17,19 @@ ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
     strlcpy(
         snapshot.startup_sound,
         SoundSelector::resolvePath(
-            g_startup_sound_path, "/startup.mp3"),
+            ui_.startup_sound_path, "/startup.mp3"),
         sizeof(snapshot.startup_sound));
-    snapshot.startup_volume = g_startup_sound_volume;
+    snapshot.startup_volume = ui_.startup_sound_volume;
     strlcpy(
         snapshot.floppy_sound,
         SoundSelector::resolvePath(
-            g_floppy_sound_path, "/floppy.mp3"),
+            ui_.floppy_sound_path, "/floppy.mp3"),
         sizeof(snapshot.floppy_sound));
-    snapshot.floppy_volume = g_floppy_sound_volume;
+    snapshot.floppy_volume = ui_.floppy_sound_volume;
     strlcpy(
         snapshot.chime_sound,
         SoundSelector::resolvePath(
-            g_chime_sound_path, "/quack.mp3"),
+            ui_.chime_sound_path, "/quack.mp3"),
         sizeof(snapshot.chime_sound));
 
     for (size_t i = 0;
@@ -37,7 +37,7 @@ ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
          ++i)
     {
         const AlarmSettings alarm =
-            alarm_service.settings(i);
+            this->alarms().settings(i);
         snapshot.alarms[i].enabled = alarm.enabled;
         snapshot.alarms[i].hour = alarm.hour;
         snapshot.alarms[i].minute = alarm.minute;
@@ -55,11 +55,11 @@ ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
             sizeof(snapshot.alarms[i].label));
         strlcpy(
             snapshot.alarms[i].sound,
-            alarm_service.soundPath(i),
+            this->alarms().soundPath(i),
             sizeof(snapshot.alarms[i].sound));
     }
     UpcomingAlarm upcoming;
-    if (alarm_service.upcoming(rtc_now(), upcoming))
+    if (this->alarms().upcoming(rtc_now(), upcoming))
     {
         snapshot.upcoming_alarm.valid = true;
         snapshot.upcoming_alarm.snoozed =
@@ -80,18 +80,18 @@ ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
             sizeof(snapshot.upcoming_alarm.label));
     }
 
-    snapshot.timer.active = timer_service.active();
+    snapshot.timer.active = timer_service_.active();
     snapshot.timer.minutes =
-        timer_service.selectedMinutes();
+        this->timer().selectedMinutes();
     snapshot.timer.remaining_seconds =
-        timer_service.remainingSeconds(millis());
+        this->timer().remainingSeconds(millis());
     snapshot.timer.volume =
-        timer_service.volumeIndex();
+        this->timer().volumeIndex();
     strlcpy(
         snapshot.timer.sound,
-        timer_service.soundPath(),
+        this->timer().soundPath(),
         sizeof(snapshot.timer.sound));
-    const WifiModeSnapshot wifi = wifi_service.snapshot();
+    const WifiModeSnapshot wifi = this->wifi().snapshot();
     strlcpy(
         snapshot.location.city,
         wifi.city,
@@ -108,8 +108,8 @@ ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
         snapshot.location.timezone,
         wifi.timezone,
         sizeof(snapshot.location.timezone));
-    snapshot.update = update_service.snapshot();
-    snapshot.mqtt = mqtt_service.snapshot();
+    snapshot.update = this->updates().snapshot();
+    snapshot.mqtt = this->mqtt().snapshot();
     return snapshot;
 }
 
@@ -149,7 +149,7 @@ MaclockApp::controlPanelConfiguration()
     configuration.mqtt.quiet = snapshot.mqtt.do_not_disturb;
     configuration.mqtt.volume = snapshot.mqtt.sound_volume;
     strlcpy(configuration.mqtt.sound, snapshot.mqtt.sound, sizeof(configuration.mqtt.sound));
-    configuration.wifi = wifi_service.backupSettings();
+    configuration.wifi = this->wifi().backupSettings();
     configuration.touch = touch_calibration();
     return configuration;
 }
@@ -176,8 +176,8 @@ bool MaclockApp::applyControlConfiguration(
 
     // Restore can replace JSON and images without changing the selected ID.
     lv_image_cache_drop(nullptr);
-    clock_view.custom_loaded_name[0] = '\0';
-    clock_view.custom_last_refresh_ms = 0;
+    ui_.clock.custom_loaded_name[0] = '\0';
+    ui_.clock.custom_last_refresh_ms = 0;
     if (!applyControlAppearance(
             configuration.settings.language,
             configuration.brightness,
@@ -199,7 +199,7 @@ bool MaclockApp::applyControlConfiguration(
             configuration.startup_volume,
             configuration.floppy_sound,
             configuration.floppy_volume) ||
-        !timer_service.configure(
+        !this->timer().configure(
             configuration.timer.minutes,
             configuration.timer.sound,
             configuration.timer.volume))
@@ -207,27 +207,27 @@ bool MaclockApp::applyControlConfiguration(
         return false;
     }
 
-    app_settings.date_format =
+    settings_.date_format =
         configuration.settings.date_format;
-    app_settings.temperature_unit =
+    settings_.temperature_unit =
         configuration.settings.temperature_unit;
-    app_settings.boot_brightness =
+    settings_.boot_brightness =
         configuration.settings.boot_brightness;
-    app_settings.boot_floppy_emulator =
+    settings_.boot_floppy_emulator =
         configuration.settings.boot_floppy_emulator;
-    if (!settings_store.saveDateFormat(app_settings.date_format) ||
-        !settings_store.saveTemperatureUnit(app_settings.temperature_unit) ||
-        !settings_store.saveBootBrightness(app_settings.boot_brightness) ||
-        !settings_store.saveBootMode(app_settings.boot_floppy_emulator))
+    if (!this->settingsStore().saveDateFormat(settings_.date_format) ||
+        !this->settingsStore().saveTemperatureUnit(settings_.temperature_unit) ||
+        !this->settingsStore().saveBootBrightness(settings_.boot_brightness) ||
+        !this->settingsStore().saveBootMode(settings_.boot_floppy_emulator))
         return false;
-    datetime_editor.setDateFormat(app_settings.date_format);
+    this->dateTimeEditor().setDateFormat(settings_.date_format);
     set_checked_button(
-        boot_options_view.brightness_options,
+        ui_.boot.brightness_options,
         static_cast<uint8_t>(
-            app_settings.boot_brightness));
+            settings_.boot_brightness));
     update_regional_options_ui();
 
-    alarm_service.clearPending();
+    this->alarms().clearPending();
     for (size_t index = 0;
          index < kControlPanelAlarmCount; ++index)
     {
@@ -238,9 +238,9 @@ bool MaclockApp::applyControlConfiguration(
         }
     }
 
-    if (!mqtt_service.restore(configuration.mqtt) ||
+    if (!this->mqtt().restore(configuration.mqtt) ||
         !touch_restore_calibration(configuration.touch) ||
-        !wifi_service.restoreSettings(
+        !this->wifi().restoreSettings(
             configuration.wifi, network_changed))
     {
         return false;
@@ -249,13 +249,13 @@ bool MaclockApp::applyControlConfiguration(
     update_wifi_options_ui();
     if (current_state_ == UiState::AlarmEditor)
     {
-        alarm_view.enter(rtc_now());
-        alarm_view.showEditor();
+        this->alarmView().enter(rtc_now());
+        this->alarmView().showEditor();
     }
     if (current_state_ == UiState::TimerEditor)
     {
-        timer_view.enter(millis());
-        timer_view.show(millis());
+        this->timerView().enter(millis());
+        this->timerView().show(millis());
     }
     lv_timer_handler();
     return true;
@@ -281,31 +281,31 @@ bool MaclockApp::applyControlAppearance(
     }
 
     const bool language_changed =
-        app_settings.language != language;
+        settings_.language != language;
     const bool time_format_changed =
-        app_settings.time_format.hour_format != time_format.hour_format ||
-        app_settings.time_format.show_seconds != time_format.show_seconds;
-    if (!settings_store.saveFaceCustomization(face_customization) ||
-        !settings_store.saveTimeFormat(time_format))
+        settings_.time_format.hour_format != time_format.hour_format ||
+        settings_.time_format.show_seconds != time_format.show_seconds;
+    if (!this->settingsStore().saveFaceCustomization(face_customization) ||
+        !this->settingsStore().saveTimeFormat(time_format))
         return false;
-    app_settings.language = language;
-    app_settings.face_customization = face_customization;
-    app_settings.time_format = time_format;
+    settings_.language = language;
+    settings_.face_customization = face_customization;
+    settings_.time_format = time_format;
     strlcpy(
-        app_settings.custom_clock_face,
+        settings_.custom_clock_face,
         custom_clock_face ? custom_clock_face : "",
-        sizeof(app_settings.custom_clock_face));
+        sizeof(settings_.custom_clock_face));
     strlcpy(
-        app_settings.loading_screen,
+        settings_.loading_screen,
         loading_screen ? loading_screen : "",
-        sizeof(app_settings.loading_screen));
-    if (!settings_store.saveLanguage(language) ||
-        !settings_store.saveCustomClockFace(app_settings.custom_clock_face) ||
-        !settings_store.saveLoadingScreen(app_settings.loading_screen) ||
-        !settings_store.saveBrightness(brightness))
+        sizeof(settings_.loading_screen));
+    if (!this->settingsStore().saveLanguage(language) ||
+        !this->settingsStore().saveCustomClockFace(settings_.custom_clock_face) ||
+        !this->settingsStore().saveLoadingScreen(settings_.loading_screen) ||
+        !this->settingsStore().saveBrightness(brightness))
         return false;
-    input_service.setEncoderPosition(brightness);
-    g_last_saved_encoder = brightness;
+    this->input().setEncoderPosition(brightness);
+    ui_.last_saved_encoder = brightness;
     last_encoder_save_ms_ = millis();
     update_clock_face_selection(false);
     update_face_customization_options_ui();
@@ -319,12 +319,12 @@ bool MaclockApp::applyControlAppearance(
     if (current_state_ == UiState::Normal)
     {
         if (time_format_changed)
-            clock_view.hideCustomFace();
-        clock_view.last_second = -1;
+            ui_.clock.hideCustomFace();
+        ui_.clock.last_second = -1;
         const ClockRenderSnapshot snapshot =
             make_clock_snapshot(millis());
-        clock_view.show(snapshot);
-        clock_view.update(snapshot);
+        ui_.clock.show(snapshot);
+        ui_.clock.update(snapshot);
     }
     return true;
 }
@@ -355,10 +355,10 @@ bool MaclockApp::applyControlScreensaver(
     }
     else
     {
-        app_settings.screensaver_mode = mode;
-        app_settings.screensaver_delay_index = delay_index;
-        if (!settings_store.saveScreensaverMode(mode) ||
-            !settings_store.saveScreensaverDelay(delay_index))
+        settings_.screensaver_mode = mode;
+        settings_.screensaver_delay_index = delay_index;
+        if (!this->settingsStore().saveScreensaverMode(mode) ||
+            !this->settingsStore().saveScreensaverDelay(delay_index))
             return false;
         update_screensaver_mode_button();
         update_screensaver_delay_selection(false);
@@ -388,13 +388,13 @@ bool MaclockApp::applyControlAlarm(
         settings.label,
         alarm.label,
         sizeof(settings.label));
-    const bool configured = alarm_service.configure(
+    const bool configured = this->alarms().configure(
         index, settings, alarm.sound);
     if (configured &&
         current_state_ == UiState::AlarmEditor)
     {
-        alarm_view.enter(rtc_now());
-        alarm_view.showEditor();
+        this->alarmView().enter(rtc_now());
+        this->alarmView().showEditor();
         lv_timer_handler();
     }
     return configured;
@@ -404,19 +404,19 @@ bool MaclockApp::applyControlTimer(
     const ControlPanelTimer &timer,
     bool start, bool cancel)
 {
-    if (!timer_service.configure(
+    if (!this->timer().configure(
             timer.minutes, timer.sound, timer.volume))
     {
         return false;
     }
     if (cancel)
-        timer_service.cancel();
+        this->timer().cancel();
     else if (start)
-        timer_service.start(timer.minutes);
+        this->timer().start(timer.minutes);
     if (current_state_ == UiState::TimerEditor)
     {
-        timer_view.enter(millis());
-        timer_view.show(millis());
+        this->timerView().enter(millis());
+        this->timerView().show(millis());
         lv_timer_handler();
     }
     return true;
@@ -431,8 +431,8 @@ bool MaclockApp::applyControlNightMode(
     {
         return false;
     }
-    app_settings.night_mode = night_mode;
-    if (!settings_store.saveNightMode(night_mode))
+    settings_.night_mode = night_mode;
+    if (!this->settingsStore().saveNightMode(night_mode))
         return false;
     update_night_options_ui();
     last_night_check_ms_ = 0;
@@ -453,13 +453,13 @@ bool MaclockApp::applyControlChime(
         return false;
     }
 
-    app_settings.chime = chime;
+    settings_.chime = chime;
     strlcpy(
-        g_chime_sound_path,
+        ui_.chime_sound_path,
         SoundSelector::resolvePath(
             sound_path, "/quack.mp3"),
-        sizeof(g_chime_sound_path));
-    if (!settings_store.saveChime(app_settings.chime, g_chime_sound_path))
+        sizeof(ui_.chime_sound_path));
+    if (!this->settingsStore().saveChime(settings_.chime, ui_.chime_sound_path))
         return false;
     update_chime_options_ui();
     return true;
@@ -477,26 +477,26 @@ bool MaclockApp::applyControlSystemSounds(
         return false;
     }
     strlcpy(
-        g_startup_sound_path,
+        ui_.startup_sound_path,
         SoundSelector::resolvePath(
             startup_path, "/startup.mp3"),
-        sizeof(g_startup_sound_path));
+        sizeof(ui_.startup_sound_path));
     strlcpy(
-        g_floppy_sound_path,
+        ui_.floppy_sound_path,
         SoundSelector::resolvePath(
             floppy_path, "/floppy.mp3"),
-        sizeof(g_floppy_sound_path));
-    g_startup_sound_volume = startup_volume;
-    g_floppy_sound_volume = floppy_volume;
-    return settings_store.saveSystemSounds(
-        g_startup_sound_path, g_startup_sound_volume,
-        g_floppy_sound_path, g_floppy_sound_volume);
+        sizeof(ui_.floppy_sound_path));
+    ui_.startup_sound_volume = startup_volume;
+    ui_.floppy_sound_volume = floppy_volume;
+    return this->settingsStore().saveSystemSounds(
+        ui_.startup_sound_path, ui_.startup_sound_volume,
+        ui_.floppy_sound_path, ui_.floppy_sound_volume);
 }
 
 bool MaclockApp::applyControlLocation(
     const char *city, const char *country)
 {
-    return wifi_service.setLocation(city, country);
+    return this->wifi().setLocation(city, country);
 }
 
 bool MaclockApp::previewControlSound(
@@ -522,19 +522,19 @@ void MaclockApp::clockProjectCommitted(const char *name)
 {
     // A project swap can replace multiple cached paths, even for inactive faces.
     lv_image_cache_drop(nullptr);
-    if (strcmp(clock_view.custom_loaded_name, name)) return;
-    clock_view.custom_loaded_name[0] = '\0';
-    clock_view.custom_loaded = false;
-    if (current_state_ == UiState::Normal && !clock_view.screensaver_active)
-        clock_view.showCustomFace(make_clock_snapshot(millis()));
+    if (strcmp(ui_.clock.custom_loaded_name, name)) return;
+    ui_.clock.custom_loaded_name[0] = '\0';
+    ui_.clock.custom_loaded = false;
+    if (current_state_ == UiState::Normal && !ui_.clock.screensaver_active)
+        ui_.clock.showCustomFace(make_clock_snapshot(millis()));
 }
 
 bool MaclockApp::moveLoadingSelection(const char *from, const char *to)
 {
-    if (strcmp(app_settings.loading_screen, from)) return true;
-    if (strlen(to) >= sizeof(app_settings.loading_screen) || !settings_store.saveLoadingScreen(to))
+    if (strcmp(settings_.loading_screen, from)) return true;
+    if (strlen(to) >= sizeof(settings_.loading_screen) || !this->settingsStore().saveLoadingScreen(to))
         return false;
-    strlcpy(app_settings.loading_screen, to, sizeof(app_settings.loading_screen));
+    strlcpy(settings_.loading_screen, to, sizeof(settings_.loading_screen));
     return true;
 }
 
@@ -542,7 +542,7 @@ bool MaclockApp::previewControlLoadingScreen(const char *screen)
 {
     if (current_state_ != UiState::Normal || !screen || !screen[0])
         return false;
-    loading_view.setPreviewScreen(screen);
+    ui_.loading.setPreviewScreen(screen);
     requestState(UiState::BootPlugins);
     return true;
 }
@@ -551,10 +551,10 @@ bool MaclockApp::acquirePlayback()
 {
     if (!network_transfer_depth_)
     {
-        if (!audio_service.suspendTask())
+        if (!this->audio().suspendTask())
             return false;
         control_preview_pending_ = false;
-        audio_service.stop();
+        this->audio().stop();
     }
     ++network_transfer_depth_;
     return true;
@@ -562,10 +562,10 @@ bool MaclockApp::acquirePlayback()
 
 bool MaclockApp::beginControlPanelNetworkTransfer()
 {
-    if (control_panel_service.backgroundNetworkActive() || !acquirePlayback())
+    if (this->controlPanel().backgroundNetworkActive() || !acquirePlayback())
         return false;
     if (network_transfer_depth_ == 1 && !hal_.isLocal())
-        display_service.stopAudioOutput();
+        this->display().stopAudioOutput();
     return true;
 }
 
@@ -574,18 +574,18 @@ void MaclockApp::serviceTransferSlice(uint32_t now)
     // Called only by foreground transfers on the Arduino loop. Do not start
     // another HTTP request, switch owners or present alerts inside a callback.
     hal_.pump();
-    timer_service.update(now);
+    this->timer().update(now);
     if (now - last_alarm_check_ms_ >= 250)
     {
         last_alarm_check_ms_ = now;
         const DateTime time = rtc_now();
-        if (rtc_service.valid()) alarm_service.poll(time, now);
+        if (this->rtc().valid()) this->alarms().poll(time, now);
     }
-    if (current_state_ == UiState::Normal && !clock_view.screensaver_active &&
-        now - clock_view.last_update_ms >= 100)
+    if (current_state_ == UiState::Normal && !ui_.clock.screensaver_active &&
+        now - ui_.clock.last_update_ms >= 100)
     {
-        clock_view.update(make_clock_snapshot(now));
-        clock_view.last_update_ms = now;
+        ui_.clock.update(make_clock_snapshot(now));
+        ui_.clock.last_update_ms = now;
     }
     lv_timer_handler();
     yield();
@@ -596,42 +596,42 @@ void MaclockApp::endControlPanelNetworkTransfer()
     if (!network_transfer_depth_ || --network_transfer_depth_ != 0)
         return;
     if (!hal_.isLocal())
-        display_service.startAudioOutput();
-    audio_service.resumeTask();
+        this->display().startAudioOutput();
+    this->audio().resumeTask();
     // stop() clears the decoder's completion edge, so an interrupted
     // alert will not loop again by itself.
     if (current_state_ == UiState::AlarmRinging && active_alarm_index_ >= 0)
-        audio_service.play(alarm_service.soundPath(active_alarm_index_), active_alarm_volume_);
+        this->audio().play(this->alarms().soundPath(active_alarm_index_), active_alarm_volume_);
     else if (current_state_ == UiState::TimerFinished)
-        audio_service.play(timer_service.soundPath(), timer_service.volume());
+        this->audio().play(this->timer().soundPath(), this->timer().volume());
 }
 
 void MaclockApp::showControlPanelDownload(
     const char *message, uint8_t progress)
 {
-    if (!ui_shell.boot || !ui_shell.boot_message ||
-        !ui_shell.boot_progress)
+    if (!ui_.shell.boot || !ui_.shell.boot_message ||
+        !ui_.shell.boot_progress)
         return;
 
-    ui_shell.hideAll();
+    ui_.shell.hideAll();
     lv_obj_clear_flag(
-        ui_shell.background, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui_shell.boot, LV_OBJ_FLAG_HIDDEN);
+        ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(ui_.shell.boot, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(
-        ui_shell.boot_progress, LV_OBJ_FLAG_HIDDEN);
+        ui_.shell.boot_progress, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(
-        ui_shell.corners, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_size(ui_shell.boot_message, 188, 30);
-    lv_obj_set_pos(ui_shell.boot_message, 68, 20);
+        ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_size(ui_.shell.boot_message, 188, 30);
+    lv_obj_set_pos(ui_.shell.boot_message, 68, 20);
     lv_label_set_long_mode(
-        ui_shell.boot_message, LV_LABEL_LONG_WRAP);
+        ui_.shell.boot_message, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(
-        ui_shell.boot_message, LV_TEXT_ALIGN_CENTER, 0);
+        ui_.shell.boot_message, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(
-        ui_shell.boot_message,
+        ui_.shell.boot_message,
         message ? tr(message) : "");
     lv_bar_set_value(
-        ui_shell.boot_progress,
+        ui_.shell.boot_progress,
         progress > 100 ? 100 : progress,
         LV_ANIM_OFF);
     lv_timer_handler();
@@ -639,25 +639,25 @@ void MaclockApp::showControlPanelDownload(
 
 void MaclockApp::hideControlPanelDownload()
 {
-    if (ui_shell.boot_progress)
+    if (ui_.shell.boot_progress)
         lv_obj_add_flag(
-            ui_shell.boot_progress, LV_OBJ_FLAG_HIDDEN);
-    if (ui_shell.boot_message)
+            ui_.shell.boot_progress, LV_OBJ_FLAG_HIDDEN);
+    if (ui_.shell.boot_message)
     {
-        lv_obj_set_size(ui_shell.boot_message, 188, 24);
-        lv_obj_set_pos(ui_shell.boot_message, 68, 25);
+        lv_obj_set_size(ui_.shell.boot_message, 188, 24);
+        lv_obj_set_pos(ui_.shell.boot_message, 68, 25);
         lv_label_set_long_mode(
-            ui_shell.boot_message, LV_LABEL_LONG_CLIP);
+            ui_.shell.boot_message, LV_LABEL_LONG_CLIP);
         lv_obj_set_style_text_align(
-            ui_shell.boot_message, LV_TEXT_ALIGN_LEFT, 0);
+            ui_.shell.boot_message, LV_TEXT_ALIGN_LEFT, 0);
     }
-    ui_shell.updateBootMessage();
+    ui_.shell.updateBootMessage();
     lv_timer_handler();
 }
 
 bool MaclockApp::requestControlUpdateCheck()
 {
-    return update_service.requestCheck();
+    return this->updates().requestCheck();
 }
 
 bool MaclockApp::requestControlUpdateInstall()
@@ -671,7 +671,7 @@ bool MaclockApp::requestControlUpdateInstall()
         update_network_guard_active_ = true;
     }
     const bool requested =
-        update_service.requestInstall();
+        this->updates().requestInstall();
     if (!requested && started_guard)
     {
         endControlPanelNetworkTransfer();
@@ -689,7 +689,7 @@ bool MaclockApp::requestAssetRefresh()
             return false;
         update_network_guard_active_ = true;
     }
-    const bool requested = update_service.requestAssetRefresh();
+    const bool requested = this->updates().requestAssetRefresh();
     if (!requested && started_guard)
     {
         endControlPanelNetworkTransfer();
@@ -700,7 +700,7 @@ bool MaclockApp::requestAssetRefresh()
 
 void MaclockApp::dismissControlUpdate(bool ignore_version)
 {
-    update_service.dismiss(ignore_version);
+    this->updates().dismiss(ignore_version);
 }
 
 bool MaclockApp::beginControlFirmwareUpload(
@@ -708,7 +708,7 @@ bool MaclockApp::beginControlFirmwareUpload(
 {
     if (update_network_guard_active_ || !beginControlPanelNetworkTransfer())
         return false;
-    if (!update_service.beginManualFirmware(filename))
+    if (!this->updates().beginManualFirmware(filename))
     {
         endControlPanelNetworkTransfer();
         return false;
@@ -721,22 +721,22 @@ bool MaclockApp::beginControlFirmwareUpload(
 bool MaclockApp::writeControlFirmwareUpload(
     const uint8_t *data, size_t length)
 {
-    return update_service.writeManualFirmware(data, length);
+    return this->updates().writeManualFirmware(data, length);
 }
 
 bool MaclockApp::finishControlFirmwareUpload()
 {
-    return update_service.finishManualFirmware();
+    return this->updates().finishManualFirmware();
 }
 
 void MaclockApp::abortControlFirmwareUpload()
 {
-    update_service.abortManualFirmware();
+    this->updates().abortManualFirmware();
 }
 
 bool MaclockApp::rebootAfterControlUpdate()
 {
-    return update_service.reboot();
+    return this->updates().reboot();
 }
 
 bool MaclockApp::applyControlMqtt(
@@ -744,39 +744,39 @@ bool MaclockApp::applyControlMqtt(
     const char *new_password,
     bool clear_password)
 {
-    return mqtt_service.configure(
+    return this->mqtt().configure(
         settings, new_password, clear_password);
 }
 
 bool MaclockApp::playMqttSound(
     const char *path, uint8_t volume)
 {
-    audio_service.stop();
-    return audio_service.play(path, volume);
+    this->audio().stop();
+    return this->audio().play(path, volume);
 }
 
 void MaclockApp::setMqttBacklight(uint8_t level)
 {
     if (level > kBrightnessMax)
         return;
-    settings_store.saveBrightness(level);
-    input_service.setEncoderPosition(level);
-    g_last_saved_encoder = level;
+    this->settingsStore().saveBrightness(level);
+    this->input().setEncoderPosition(level);
+    ui_.last_saved_encoder = level;
     last_encoder_save_ms_ = millis();
     setBacklight(brightness_to_pwm(level));
 }
 
 void MaclockApp::stopMqttSound()
 {
-    audio_service.stop();
+    this->audio().stop();
 }
 
 bool MaclockApp::controlMqttTimer(bool start)
 {
     if (start)
-        timer_service.start(timer_service.selectedMinutes());
+        this->timer().start(this->timer().selectedMinutes());
     else
-        timer_service.cancel();
+        this->timer().cancel();
     return true;
 }
 
@@ -787,7 +787,7 @@ bool MaclockApp::setMqttScreensaver(
         return false;
     return applyControlScreensaver(
         static_cast<ScreensaverMode>(mode),
-        app_settings.screensaver_delay_index,
+        settings_.screensaver_delay_index,
         launch);
 }
 
@@ -801,25 +801,25 @@ void MaclockApp::rebootMqttDevice()
 
 bool MaclockApp::mqttTimerActive() const
 {
-    return timer_service.active();
+    return timer_service_.active();
 }
 
 void MaclockApp::showMqttMessage(const MqttMessage &message)
 {
     if (current_state_ == UI_STATE_NORMAL &&
-        clock_view.screensaver_active)
+        ui_.clock.screensaver_active)
     {
-        clock_view.screensaver_active = false;
+        ui_.clock.screensaver_active = false;
         const ClockRenderSnapshot snapshot =
             make_clock_snapshot(millis());
-        clock_view.show(snapshot);
-        clock_view.update(snapshot);
+        ui_.clock.show(snapshot);
+        ui_.clock.update(snapshot);
     }
     full_brightness_until_ms_ = millis() + 2000;
-    mqtt_notification_view.show(message);
+    ui_.notification.show(message);
 }
 
 void MaclockApp::hideMqttMessage()
 {
-    mqtt_notification_view.hide();
+    ui_.notification.hide();
 }

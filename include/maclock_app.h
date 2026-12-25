@@ -23,6 +23,7 @@
 #include "update_service.h"
 #include "weather_service.h"
 #include "wifi_mode.h"
+#include "ui/view_context.h"
 
 class MaclockApp final
     : public AppEventSink,
@@ -165,6 +166,7 @@ private:
     AlarmView alarm_view_;
     TimerService timer_service_;
     TimerView timer_view_;
+    UiContext ui_;
     DateTimeEditor datetime_editor_;
     RotaryNavigator rotary_navigator_;
 
