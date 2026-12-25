@@ -2,6 +2,7 @@
 
 #include "control_panel.h"
 #include "maintenance_access.h"
+#include "firmware_upload.h"
 #include "update_transaction.h"
 #include <functional>
 
@@ -28,9 +29,7 @@ struct ControlPanelService::State
     bool routes_ready = false;
     bool server_running = false;
     bool mdns_running = false;
-    bool update_upload_started = false;
-    bool update_upload_finished = false;
-    String update_upload_error;
+    FirmwareUpload<ControlPanelEventSink> firmware_upload;
     ConfigurationArchive configuration_archive;
     ControlPanelSoundLibrary sound_library;
     ControlPanelUpload minivmac_upload;
@@ -85,5 +84,4 @@ void register_control_panel_loading_routes(WebServer &server);
 void register_control_panel_screensaver_routes(WebServer &server);
 void register_control_panel_minivmac_routes(WebServer &server);
 void register_control_panel_update_routes(WebServer &server);
-void reset_control_firmware_upload();
 void append_update_json(JsonObject update, const UpdateSnapshot &snapshot, bool compact = false);

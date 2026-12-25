@@ -51,9 +51,6 @@ namespace
 #define g_mdns_running (active_control_panel->state().mdns_running)
 #define g_sound_library (active_control_panel->state().sound_library)
 #define g_configuration_archive (active_control_panel->state().configuration_archive)
-#define g_update_upload_started (active_control_panel->state().update_upload_started)
-#define g_update_upload_finished (active_control_panel->state().update_upload_finished)
-#define g_update_upload_error (active_control_panel->state().update_upload_error)
 
 static const char *update_stage_name(UpdateStage stage)
 {
@@ -161,64 +158,16 @@ static void dismiss_update()
 
 static void receive_firmware_upload()
 {
-    if (!g_events)
-        return;
-    HTTPUpload &upload = g_server.upload();
-    if (upload.status == UPLOAD_FILE_START)
-    {
-        reset_control_firmware_upload();
-        g_update_upload_started =
-            g_events->beginControlFirmwareUpload(
-                upload.filename.c_str());
-        if (!g_update_upload_started)
-            g_update_upload_error =
-                "Firmware upload could not be started";
-        return;
-    }
-    if (upload.status == UPLOAD_FILE_WRITE)
-    {
-        if (g_update_upload_started &&
-            !g_events->writeControlFirmwareUpload(
-                upload.buf, upload.currentSize))
-        {
-            g_update_upload_error = "Firmware upload failed while writing";
-            g_events->abortControlFirmwareUpload();
-            g_update_upload_started = false;
-        }
-        return;
-    }
-    if (upload.status == UPLOAD_FILE_ABORTED)
-    {
-        reset_control_firmware_upload();
-        g_update_upload_error =
-            "Firmware upload was cancelled";
-        return;
-    }
-    if (upload.status == UPLOAD_FILE_END)
-    {
-        if (g_update_upload_started)
-        {
-            g_update_upload_finished = g_events->finishControlFirmwareUpload();
-            if (!g_update_upload_finished)
-            {
-                g_update_upload_error = "Firmware validation failed";
-                g_events->abortControlFirmwareUpload();
-            }
-        }
-        g_update_upload_started = false;
-    }
+    auto &state = active_control_panel->state();
+    if (state.events)
+        state.firmware_upload.receive(*state.events, state.server.upload());
 }
 
 static void finish_firmware_upload()
 {
-    const bool success = g_update_upload_finished;
-    send_result(
-        success,
-        success ? "Firmware uploaded; reboot to finish"
-                : g_update_upload_error.length() ? g_update_upload_error.c_str()
-                                                 : "No firmware was uploaded",
-        success ? 201 : 400);
-    reset_control_firmware_upload();
+    const char *error = active_control_panel->state().firmware_upload.finish();
+    send_result(!error, error ? error : "Firmware uploaded; reboot to finish",
+                error ? 400 : 201);
 }
 
 static void reboot_after_update()
@@ -244,15 +193,6 @@ void register_control_panel_update_routes_impl(WebServer &server) {
     maintenance_route(server, "/api/update/firmware", HTTP_POST, finish_firmware_upload, receive_firmware_upload);
 }
 } // namespace
-
-void reset_control_firmware_upload()
-{
-    if (g_update_upload_started && g_events)
-        g_events->abortControlFirmwareUpload();
-    g_update_upload_started = false;
-    g_update_upload_finished = false;
-    g_update_upload_error.clear();
-}
 
 void append_update_json(JsonObject update, const UpdateSnapshot &snapshot, bool compact)
 {

@@ -51,9 +51,6 @@ LV_FONT_DECLARE(lv_font_seven_segment_96);
 #define g_mdns_running (active_control_panel->state().mdns_running)
 #define g_sound_library (active_control_panel->state().sound_library)
 #define g_configuration_archive (active_control_panel->state().configuration_archive)
-#define g_update_upload_started (active_control_panel->state().update_upload_started)
-#define g_update_upload_finished (active_control_panel->state().update_upload_finished)
-#define g_update_upload_error (active_control_panel->state().update_upload_error)
 
 ControlPanelService *active_control_panel = nullptr;
 
@@ -162,7 +159,7 @@ void ControlPanelService::begin(ControlPanelEventSink &events)
 static void discard_unfinished_uploads(ControlPanelService::State &state)
 {
     state.authorized_upload = false;
-    reset_control_firmware_upload();
+    state.firmware_upload.reset();
     state.photo_upload.reset();
     state.clockface_upload.reset();
     state.loading_upload.reset();

@@ -530,6 +530,15 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(response.status, status, result)
             return result
 
+    def test_simulator_rejects_repeated_firmware_uploads(self):
+        # The host exercises the HTTP route but must never activate firmware.
+        for size in (1, 7, 1024):
+            result = self.upload_file("update/firmware", "dummy.bin", bytes(size), 400)
+            self.assertFalse(result["ok"])
+            with urlopen(self.base.split("configuration/")[0] + "update/status", timeout=4) as response:
+                update = json.load(response)["update"]
+                self.assertFalse(update["busy"] or update["rebootRequired"])
+
     def test_sound_upload_publishes_only_on_confirmation(self):
         self.stop()
         self.start({"MACLOCK_TEST_ABORT_AFTER_END": "cancel.mp3",

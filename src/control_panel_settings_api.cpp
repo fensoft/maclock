@@ -52,9 +52,6 @@ namespace
 #define g_mdns_running (active_control_panel->state().mdns_running)
 #define g_sound_library (active_control_panel->state().sound_library)
 #define g_configuration_archive (active_control_panel->state().configuration_archive)
-#define g_update_upload_started (active_control_panel->state().update_upload_started)
-#define g_update_upload_finished (active_control_panel->state().update_upload_finished)
-#define g_update_upload_error (active_control_panel->state().update_upload_error)
 
 static bool read_uint(
     const char *name, uint32_t minimum, uint32_t maximum,

@@ -1,4 +1,5 @@
 #include "../include/update_admission.h"
+#include "../include/firmware_upload.h"
 // Exercise the device-side upload state machine with a deterministic SDK writer.
 #ifdef NDEBUG
 #undef NDEBUG
@@ -122,8 +123,55 @@ static void retry(UpdateService &service, unsigned expected_aborts)
     assert(!Update.running && !Update.aborts);
 }
 
+static void test_http_commit()
+{
+    struct Sink {
+        UpdateService service;
+        bool beginControlFirmwareUpload(const char *name) { return service.beginManualFirmware(name); }
+        bool writeControlFirmwareUpload(const uint8_t *p, size_t n) { return service.writeManualFirmware(p, n); }
+        bool finishControlFirmwareUpload() { return service.finishManualFirmware(); }
+        void abortControlFirmwareUpload() { service.abortManualFirmware(); }
+    } sink;
+    FirmwareUpload<Sink> transfer;
+    HTTPUpload part;
+    part.filename = "fixture.bin";
+    part.buf = firmware;
+    part.currentSize = 16;
+    auto send = [&](HTTPUploadStatus status) {
+        part.status = status;
+        transfer.receive(sink, part);
+    };
+    for (int scenario = 0; scenario < 5; ++scenario)
+    {
+        Update = {};
+        send(UPLOAD_FILE_START);
+        send(UPLOAD_FILE_WRITE);
+        part.totalSize = scenario == 2 ? 17 : 16;
+        if (scenario != 1) send(UPLOAD_FILE_END);
+        assert(!sink.service.snapshot().reboot_required);
+        if (scenario == 0) send(UPLOAD_FILE_ABORTED);
+        if (scenario == 3) transfer.reset(); // server stop
+        if (scenario == 4) Update.fail_end = true;
+        assert(transfer.finish());
+        assert(transfer.finish()); // no stale success
+        assert(!Update.running && Update.aborts == 1);
+        assert(!sink.service.snapshot().busy && !sink.service.snapshot().reboot_required);
+    }
+    Update = {};
+    send(UPLOAD_FILE_START);
+    send(UPLOAD_FILE_WRITE);
+    send(UPLOAD_FILE_START);
+    assert(Update.aborts == 1);
+    send(UPLOAD_FILE_WRITE);
+    send(UPLOAD_FILE_END);
+    assert(Update.running && !sink.service.snapshot().reboot_required);
+    assert(!transfer.finish() && sink.service.snapshot().reboot_required);
+    assert(transfer.finish() && Update.aborts == 1);
+}
+
 int main()
 {
+    test_http_commit();
     for (size_t length : {size_t(0), size_t(1), kFirmwarePrefixSize - 1, kFirmwarePrefixSize})
     {
         UpdateService service;
