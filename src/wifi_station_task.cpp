@@ -1,3 +1,4 @@
+#include "retry_delay.h"
 #include "wifi_mode_internal.h"
 #include "runtime_metrics.h"
 #include <WiFi.h>
@@ -58,6 +59,9 @@ void WifiService::State::run_station()
     uint32_t connection_deadline = 0;
     bool connection_pending = false;
     bool station_was_connected = false;
+    RetryDelay weather_retry(kConnectRetryMs, 15 * 60 * 1000);
+    RetryDelay ntp_retry(kConnectRetryMs, 15 * 60 * 1000);
+    char city[49] = {}, country[3] = {};
 
     for (;;)
     {
@@ -147,8 +151,13 @@ void WifiService::State::run_station()
 
         connection_pending = false;
         next_connection_attempt = 0;
-        if (!station_was_connected)
+        if (!station_was_connected || strcmp(city, settings.city) ||
+            strcmp(country, settings.country))
         {
+            weather_retry.reset();
+            ntp_retry.reset();
+            copy_text(city, settings.city);
+            copy_text(country, settings.country);
             station_was_connected = true;
             this->last_forecast_ms = 0;
             this->last_ntp_ms = 0;
@@ -158,15 +167,20 @@ void WifiService::State::run_station()
         // station is associating, so cache their values for the UI thread.
         cache_station_details(true);
 
-        if (!settings.coordinates_valid &&
-            !geocode_city(settings))
+        if (!settings.coordinates_valid && !weather_retry.ready(millis()))
         {
+            responsive_delay(1000);
+            continue;
+        }
+        if (!settings.coordinates_valid && !geocode_city(settings))
+        {
+            weather_retry.failed(millis());
             // The first outbound attempt has released its resources. A
             // location outage must not keep the local control panel offline.
             lock_state();
             this->snapshot.services_ready = !this->handoff.requested() && !this->portal_active;
             unlock_state();
-            responsive_delay(kConnectRetryMs);
+            responsive_delay(1000);
             continue;
         }
         if (this->handoff.requested() || this->portal_active)
@@ -174,25 +188,37 @@ void WifiService::State::run_station()
 
         const uint32_t now = millis();
         bool forecast_updated = false;
-        if (!this->last_forecast_ms ||
-            now - this->last_forecast_ms >= kForecastRefreshMs)
+        if (weather_retry.ready(now) && (!this->last_forecast_ms ||
+            now - this->last_forecast_ms >= kForecastRefreshMs))
         {
             forecast_updated = fetch_forecast(settings);
-            if (!forecast_updated)
+            if (forecast_updated)
+            {
+                weather_retry.reset();
+                ntp_retry.reset();
+            }
+            else
+            {
+                weather_retry.failed(millis());
                 set_status("Forecast unavailable - using sensor");
+            }
             settings = settings_snapshot();
         }
         if (this->handoff.requested() || this->portal_active)
             continue;
 
-        bool time_synchronized = true;
-        if (!this->last_ntp_ms ||
-            now - this->last_ntp_ms >= kNtpRefreshMs ||
-            forecast_updated)
+        bool time_synchronized = !ntp_retry.retrying();
+        if (ntp_retry.ready(now) && (ntp_retry.retrying() || !this->last_ntp_ms ||
+            now - this->last_ntp_ms >= kNtpRefreshMs || forecast_updated))
         {
             time_synchronized = synchronize_time(settings);
-            if (!time_synchronized)
+            if (time_synchronized)
+                ntp_retry.reset();
+            else
+            {
+                ntp_retry.failed(millis());
                 set_status("Online - NTP unavailable");
+            }
         }
 
         lock_state();
