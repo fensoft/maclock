@@ -1886,7 +1886,8 @@ hr {
 
   .menu-bar:not(.menu-bar--face-editor) {
     justify-content: space-between;
-    gap: 4px;
+    gap: 2px;
+    padding-inline: 5px;
     font-size: clamp(12px, 3.8vw, 15px);
   }
 

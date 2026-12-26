@@ -93,6 +93,72 @@ class PanelBrowser(unittest.TestCase):
                 page.close()
         self.assertFalse(issues, issues)
 
+    def test_editor_studio(self):
+        page = self.panel(0, 1080)
+        page.on("dialog", lambda dialog: dialog.accept())
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.locator('[data-app="faceEditor"]').press("Enter")
+        expect(page.locator(".face-editor__main-canvas")).to_be_visible()
+        shop = page.locator("details").filter(has=page.get_by_text("Face shop", exact=True))
+        shop.locator("summary").click()
+        expect(shop.locator("canvas")).to_be_visible()
+        shop.get_by_role("button", name="Install", exact=True).click()
+        expect(shop.get_by_role("status")).to_contain_text("Installed as paper")
+        self.assertIn("clockface/paper/clockface.json", self.device.export())
+        shop.locator("summary").click()
+        designer = page.locator("details").filter(has=page.get_by_text("Design from a description", exact=True))
+        designer.locator("summary").click()
+        designer.locator("textarea").fill("Digital blue night clock with date")
+        designer.get_by_role("button", name="Create draft").click()
+        designer.locator("summary").click()
+        widgets = page.locator("details").filter(has=page.get_by_text("Live widgets", exact=True))
+        widgets.locator("summary").click()
+        widgets.locator("select").first.select_option("timer_remaining")
+        widgets.get_by_role("button").click()
+        selected = page.locator(".face-editor__properties summary").filter(has_text="timer_remaining")
+        expect(selected).to_have_count(1)
+        page.keyboard.press("Control+z")
+        expect(selected).to_have_count(0)
+        page.keyboard.press("Control+Shift+z")
+        expect(selected).to_have_count(1)
+        self.assertEqual(errors, [])
+
+    def test_plus_workflows(self):
+        page = self.panel(1, 320)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.locator('[data-app="plus"]').press("Enter")
+        expect(page.locator(".plus-app")).to_be_visible()
+        for name in ("floppy", "rotation", "pomodoro", "world", "countdown", "theme", "jukebox",
+                     "live", "mirror", "variables", "dashboard", "webhooks", "notifications",
+                     "calendar", "rss", "rss2"):
+            with self.subTest(section=name):
+                pane = page.locator(f'details[data-section="{name}"]')
+                pane.locator("summary").click()
+                if name == "live":
+                    expect(pane.locator("strong")).to_contain_text("LIVE")
+                elif name == "mirror":
+                    allow = pane.get_by_role("checkbox")
+                    expect(allow).to_be_enabled()
+                    allow.check()
+                    with page.expect_response(lambda r: r.url.endswith("/api/plus/tap")) as response:
+                        pane.locator("canvas").click(position={"x": 20, "y": 20})
+                    self.assertTrue(response.value.ok)
+                else:
+                    expect(pane.locator("footer button").last).to_be_enabled()
+                    if name == "floppy":
+                        pane.locator("select").first.select_option("timer")
+                        pane.locator("input").fill("14")
+                        pane.get_by_role("button", name="Enregistrer").click()
+                        expect(pane.locator("output")).to_contain_text("Terminé")
+                        pane.get_by_role("button", name="Recharger").click()
+                        expect(pane.locator("input")).to_have_value("14")
+                overflow = pane.evaluate("el => el.scrollWidth - el.clientWidth")
+                self.assertLessEqual(overflow, 1, name)
+                pane.locator("summary").click()
+        self.assertEqual(errors, [])
+
     def test_randomized_weather_images(self):
         page = self.panel(0, 1000)
         page.evaluate("localStorage.setItem('maclock.face-editor.last-face', 'macintosh')")

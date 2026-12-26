@@ -1,5 +1,7 @@
 # Maclock Plus
 
+[Guide en français](MACLOCK-PLUS.fr.md) · [Network integrations](NETWORK-PLUS.md)
+
 Open **Maclock Plus** in the local web panel. Settings are opt-in. The new
 preferences use a separate namespace and are not part of legacy backup v3.
 

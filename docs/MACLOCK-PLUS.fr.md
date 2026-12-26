@@ -1,0 +1,75 @@
+# Maclock Plus · Guide de prise en main
+
+**Sur le Maclock** : Configuration → Système → Outils → Maclock Plus.
+Les flèches changent de page. Le bouton central inférieur revient aux réglages.
+Le menu peut aussi se parcourir à la molette, avec le capteur supérieur pour valider.
+
+**Dans le navigateur** : ouvrir **Maclock Plus** depuis le bureau du panneau
+local. Ouvrir la rubrique voulue, régler les valeurs puis enregistrer.
+« Recharger » remplace les modifications non enregistrées. Les réglages Plus
+restent sur l’appareil, dans un espace distinct de la sauvegarde v3. Les noter
+séparément avant de changer de carte. L’heure de référence est celle du Maclock.
+
+## Sur l’horloge
+
+| Fonction | Utilisation |
+| --- | --- |
+| Disquette intelligente | Choisir séparément quoi faire à l’insertion et au retrait : son, minuteur libre, économiseur sélectionné ou rien. Le contact détecte une présence, pas l’identité de la disquette. |
+| Rotation des cadrans | Créer une liste ordonnée de 16 cadrans maximum. Rotation à intervalle fixe, par jour à partir du lundi ou par météo (soleil, nuages, pluie). La désactiver pour retrouver le cadran manuel. |
+| Pomodoro | Configurer travail, pause et objectif. Sur l’appareil, démarrer, suspendre ou reprendre. La session se réinitialise à l’enregistrement des paramètres ou au redémarrage. |
+| Horloge mondiale | Ajouter jusqu’à quatre villes avec décalage en minutes par rapport au Maclock. Ajuster les décalages au changement d’heure si nécessaire. |
+| Compte à rebours | Entrer une date et une heure locales, puis ouvrir la page du décompte. Sans heure fiable, la page affiche des tirets. |
+| Thèmes système | Choisir classique, négatif, ambre, phosphore ou papier. La palette affecte les écrans LVGL, pas les images enregistrées ni Mini vMac. |
+| Mini-jeux natifs | **Reflex** : toucher Stop après GO. **Memory** : reproduire la séquence A/B/C une fois masquée, jusqu’à neuf symboles. |
+| Animal virtuel | Nourrir Pixel, jouer ou l’endormir. Ses jauges évoluent toutes les dix minutes et se réinitialisent au démarrage. |
+| Mode terminal | Consulter la version et le temps de fonctionnement, le réseau ou la synchronisation RTC. Aucun shell distant. |
+| Fausses erreurs | Parcourir les messages humoristiques sur la page PARODY. Ils ne remplacent jamais les vraies alertes. |
+| Jukebox | Ajouter jusqu’à 12 MP3 installés dans l’ordre souhaité. Liste vide : tous les sons. Sur l’appareil, avancer, reculer ou arrêter. Les barres indiquent les pics des échantillons décodés. |
+| Diagnostic interactif | Vérifier les coordonnées, le codeur et les boutons. RGB fait défiler cinq couleurs. I²C interroge les adresses connues. Son joue un effet de test. |
+
+## Création de cadrans
+
+Ouvrir **Éditeur de cadrans**, et non la rubrique Maclock Plus. Les contrôles
+sont dans les volets de propriétés et les menus de l’éditeur.
+
+| Fonction | Utilisation |
+| --- | --- |
+| Widgets personnalisables | Ajouter une valeur dynamique, choisir taille, couleur et alignement puis déplacer le calque. |
+| Historique | Annuler et rétablir les modifications du projet courant avec le menu Édition ou Ctrl/⌘ Z et Maj Ctrl/⌘ Z. L’historique est local à la session. |
+| Boutique de cadrans | Prévisualiser les quatre modèles intégrés hors ligne ou charger un catalogue HTTPS compatible. Installer ajoute une copie sans remplacer les modèles existants. |
+| Générateur | Essayer « horloge analogique sombre, date et météo, accent bleu ». Le mode local interprète des mots-clés. Une URL facultative permet de brancher son propre service de génération. |
+| Import de polices | Sélectionner une police TTF/OTF dont vous avez les droits. Le navigateur convertit le texte **fixe** en image PNG. La police n’est pas installée sur la carte. |
+| Animations de calques | Choisir glissement, flottement ou rebond sur huit calques maximum. Régler la période et la distance signée. |
+| GIF animés | Importer un GIF dans le cadran. Le navigateur le réduit si nécessaire à 32 images maximum dans un atlas PNG. Deux animations GIF maximum par projet. |
+| Export ZIP universel | Fichier → exporter une archive. Le ZIP contient le manifeste et les ressources utilisées. Pour un son de chargement personnalisé, fournir le MP3 local demandé. Importer dans le bon éditeur sous un nouvel identifiant. |
+
+Le générateur distant reçoit un POST JSON avec `prompt` et `vocabulary`.
+Il doit renvoyer **un objet** de la forme ci-dessous. Le catalogue accepte
+le même format dans une liste `{"faces":[…]}`. Autoriser l’origine du panneau
+dans la configuration CORS du serveur. Aucun fournisseur n’est activé par défaut.
+
+```json
+{"name":"Minuit","layout":"digital","background":"#101820","ink":"#ffffff","accent":"#4488ff","fields":["date","weather"],"seconds":true}
+```
+
+## Réseau et accès local
+
+Réserver ces fonctions à un réseau privé de confiance. L’accès Web de cinq
+minutes se déverrouille **sur le Maclock** dans Système → Wi-Fi. Il s’agit
+d’une autorisation pour le réseau local, pas d’un compte personnel. Les
+configurations réseau Plus, l’historique des notifications et les valeurs
+reçues ne sont pas inclus dans les sauvegardes.
+
+| Fonction | Utilisation |
+| --- | --- |
+| Variables MQTT | Configurer le courtier puis jusqu’à six sujets de valeur. Insérer par exemple `{mqtt.1}` dans un calque texte. |
+| Centre de notifications | Parcourir les huit derniers messages reçus et marquer les messages lus. Les alertes prioritaires portent un point d’exclamation. |
+| Tableau Home Assistant | Relier jusqu’à quatre tuiles aux sujets MQTT d’état. Ajouter un sujet de commande pour envoyer ON ou OFF. Il ne s’agit pas d’un accès direct à l’API Home Assistant. |
+| Webhooks | Configurer une URL pour chaque mouvement de disquette. Le bouton de test envoie un vrai POST. Préférer HTTPS. |
+| Calendrier iCal | Utiliser un flux ICS direct, avec récurrences déjà développées. Les dates UTC utilisent le décalage configuré. Les autres sont lues en heure locale. |
+| Flux RSS | Deux sources RSS ou Atom. Afficher les huit premiers titres de chacune. Comme l’agenda : flux UTF-8 direct, non compressé, 48 Kio maximum, actualisé toutes les 30 minutes. |
+| API WebSocket | Ouvrir État en direct pour suivre horloge, minuteur, disquette et Wi-Fi chaque seconde. Un client à la fois, lecture seule. |
+| Miroir de l’écran | Après déverrouillage physique, quitter la page Wi-Fi et ouvrir le miroir. Cocher « Envoyer les clics » pour piloter l’écran logique. Pas de contrôle de Mini vMac ni de l’étalonnage. |
+
+Détails techniques : [Maclock Plus](MACLOCK-PLUS.md), [intégrations](NETWORK-PLUS.md)
+et [autorisations](local-access.md).

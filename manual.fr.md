@@ -207,6 +207,10 @@ météo, recherche les mises à jour et propose son panneau web.
 
 ## 12. Panneau de contrôle web
 
+**[Maclock Plus : les 28 fonctionnalités](docs/MACLOCK-PLUS.fr.md)** · Sur l’appareil,
+ouvrir **Configuration → Système → Outils → Maclock Plus**. Dans le navigateur,
+choisir **Maclock Plus** ou **Éditeur de cadrans** pour les outils de création.
+
 Pour les sauvegardes, les fichiers Mini vMac, les identifiants MQTT et les mises à jour, sélectionnez **Système → Wi-Fi → Web : 5 min** sur le Maclock. Tous les clients du réseau local y ont alors accès. **Verrouiller** ferme la fenêtre. Fournissez vos propres fichiers pour l’émulateur : le firmware standard ne les télécharge pas.
 
 Depuis un appareil du même réseau, ouvrez l’adresse indiquée dans

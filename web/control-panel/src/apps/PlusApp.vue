@@ -8,7 +8,7 @@ import MirrorPanel from "./MirrorPanel.vue";
 </script>
 <template>
   <div class="plus-app">
-    <PlusNetwork :language="language" />
+    <h3>{{ l("On the clock","Sur le Maclock","En el reloj","Auf der Uhr","Sull’orologio") }}</h3>
     <PlusPane section="floppy" :language="language" :title="l('Smart floppy','Disquette intelligente','Disquete inteligente','Intelligente Diskette','Dischetto intelligente')" v-slot="{ data }">
       <label v-for="key in ['insert','remove']" :key="key">
         {{ key === 'insert' ? l('Insert','Insertion','Insertar','Einlegen','Inserimento') : l('Remove','Retrait','Retirar','Auswerfen','Rimozione') }}
@@ -78,12 +78,18 @@ import MirrorPanel from "./MirrorPanel.vue";
       </div>
       <button type="button" :disabled="!sounds.length || data.tracks.length >= 12" @click="data.tracks.push(sounds[0].path)">+ MP3</button>
     </PlusPane>
+    <h3>{{ l("Local control","Contrôle local","Control local","Lokale Steuerung","Controllo locale") }}</h3>
     <LivePanel :language="language" />
     <MirrorPanel :language="language" />
+    <h3>{{ l("Connected services","Services connectés","Servicios conectados","Netzwerkdienste","Servizi connessi") }}</h3>
+    <PlusNetwork :language="language" />
   </div>
 </template>
 <style>
 .plus-app{display:grid;gap:10px;min-width:0}
+.plus-app h3{margin:8px 0 0;font:inherit;font-weight:bold;display:flex;align-items:center;gap:8px}
+.plus-app h3::after{content:"";height:7px;flex:1;background:repeating-linear-gradient(#111 0 1px,transparent 1px 3px)}
+.plus-app details[open] summary{background:#111;color:white}
 .plus-app details{border:1px solid #111;background:#fff;min-width:0}
 .plus-app summary{background:#eee;cursor:pointer;padding:9px;font-weight:bold;overflow-wrap:anywhere}
 .plus-app form,.plus-app .stack{display:grid;gap:10px;padding:12px;min-width:0}
