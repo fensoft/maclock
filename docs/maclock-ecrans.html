@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maclock — Les 17 applications Macintosh</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ed;color:#172e31;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1120px;padding:24px;margin:auto}header,nav,.line,.controls,footer,.task,.tools{display:flex;align-items:center}
+header{justify-content:space-between;font: bold 13px monospace;border-bottom:1px solid;padding-bottom:12px;letter-spacing:1px}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.04;letter-spacing:-.05em;margin:28px 0 12px}h2{font-size:22px;letter-spacing:-.025em;margin:0 0 10px}p{margin:8px 0 18px;max-width:73ch}
+button,select{font:inherit;color:inherit;background:white;border:1px solid;border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover{background:#d7efe5}button:focus-visible,select:focus-visible{outline:3px solid #e78337;outline-offset:1px}
+nav,.tools{flex-wrap:wrap;gap:6px;margin:18px 0}nav button[aria-pressed=true],.solid{background:#172e31;color:white}
+[hidden]{display:none!important}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,316px),1fr));gap:18px 10px;background:#f4f3ed;padding:10px 0}
+article{display:grid;justify-items:center;gap:8px;align-content:start}article>button{padding:0;border:0;border-radius:9px;box-shadow:0 2px 0 #152c31;max-width:100%}article>button:hover{outline:3px solid #32927b}
+.tag{width:min(100%,316px);font-size:13px;font-weight:650}.tag b{color:#147461;font: bold 13px monospace;margin-right:8px}
+.lcd{display:block;width:316px;max-width:100%;height:236px;border:6px solid #161616;border-radius:9px;overflow:hidden;background:white url('../data/clockface/macintosh/background.png');color:#000;font:bold 14px/1.15 Geneva,Arial,sans-serif;text-align:center;position:relative;image-rendering:pixelated}
+.menu{display:flex;align-items:center;justify-content:space-between;padding:0 40px;height:20px;background:white url('../data/clockface/macintosh/menu.png') center/100% 20px no-repeat;font:bold 12px Geneva,Arial,sans-serif}
+.window{display:block;margin:6px 7px;background:#fff;border:1px solid;box-shadow:2px 2px #000}
+.line{height:24px;border-bottom:1px solid;justify-content:center;position:relative;background:repeating-linear-gradient(#000 0 1px,#fff 1px 3px) center/100% 16px no-repeat}
+.line strong{padding:1px 8px;background:white;font-size:14px}
+.lcd .line .close{position:absolute;left:0;top:0;width:34px;height:23px;background:transparent;border:0;box-shadow:none;display:grid;place-items:start center;padding:5px 0}
+.close:before{content:"";width:13px;height:13px;background:white;border:1px solid black;box-shadow:0 0 0 2px white}
+.close:hover:before{background:black}
+.body{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;height:94px;padding:0 4px}
+.big{font-size:36px;line-height:1;letter-spacing:-1.6px}.normal{font-size:18px;letter-spacing:-.4px}.sub{font:13px/1.15 Geneva,Arial,sans-serif}
+.controls{height:36px;padding:2px 6px 5px;gap:6px}
+.lcd button,.key{font: bold 13px Geneva,Arial,sans-serif;background:white;color:#000;border:1.5px solid #000;display:grid;place-items:center;flex:1;height:100%;min-width:0;padding:0 2px;border-radius:5px;box-shadow:1px 1px #000}
+.lcd button:hover{background:#e2e2e2}.lcd button:active{color:white;background:#000}
+footer{height:36px;border-top:1px solid;background:#fff;gap:6px;padding:3px 6px 5px}
+footer .key,footer button{font-size:13px!important}
+footer .count{flex:.75;font:bold 13px Monaco,monospace}
+.town{display:flex;width:100%;justify-content:space-evenly;font:13px/1.15 Geneva,Arial,sans-serif}
+.town b{display:block}.cal{line-height:13px!important}
+.bars{height:31px;display:flex;align-items:end;gap:3px}.bars i{background:#000;width:6px}
+.box{border:1.5px solid;padding:4px 8px;box-shadow:2px 2px}.mono{font:bold 14px/1.35 monospace}.terminal{background:#000;color:#fff;width:100%;text-align:left;padding:8px 12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);width:100%;font:bold 12px/15px monospace}.cal b{background:#000;color:white}.cal i{font-style:normal;text-decoration:underline}
+.gauge{background:#dedfd6;width:155px;height:7px;display:inline-block;margin-left:8px}.gauge i{display:block;height:100%;background:#000}
+.demo{display:grid;grid-template-columns: minmax(330px,1fr) 1fr;gap:36px;align-items:start;padding:22px;background:#e4e6de;border-radius:12px}
+.shell{justify-self:center;max-width:100%;padding:16px;background:#d0ccbd;border:2px solid #595b51;border-radius:17px;box-shadow:inset 3px 3px #ffffff90,inset -4px -4px #0002}
+.hardware{display:flex;gap:6px;margin-top:12px;align-items:center}.hardware button{font:bold 13px monospace;background:#eeeada}.hardware:after{content:"";height:6px;flex:1;background:#323431;border-radius:5px;margin-left:14px}
+.hint,small{font-size:13px}.hint{min-height:23px;margin-top:12px;color:#226854;font-weight:600}.tools select{max-width:100%}
+.task{border-top:1px solid #bcc6be;padding:6px 0;gap:6px}.task label{flex:1}.task input{accent-color:#196655;width:17px;height:17px;vertical-align:middle}
+.task button:disabled{opacity:.35}details{margin:16px 0;border-top:1px solid #94a39c;padding-top:12px}summary{cursor:pointer;font-weight:650}li{margin:8px 0}
+@media(max-width:780px){main{padding:14px}.demo{grid-template-columns:1fr;padding:12px 0;gap:20px}.aside{padding:0 12px}.shell{padding:8px}.lcd{width:min(316px,calc(100vw - 48px))}.lcd button,.key{font-size:12px}.big{font-size:36px}.grid{gap:15px}.tag{width:min(316px,calc(100vw - 48px))}}
+@media print{header,nav,.demo,.tools,#settings,#guide{display:none!important}#gallery{display:grid!important;grid-template-columns:repeat(2,1fr)}article{break-inside:avoid}main{padding:0}}
+</style>
+<main>
+<header><span>MACLOCK / PLUS</span><span>ÉTUDE · 304 × 224</span></header>
+<h1>Applications Macintosh</h1>
+<p>Le cadran conserve son thème et reste hors de la liste. Choisis une application pour essayer ◀ et ▶. La case en haut à gauche ferme la fenêtre. Données de démonstration, sans connexion au Maclock.</p>
+<details id="sources"><summary>Simuler les données · <span id="available" aria-live="polite"></span></summary>
+<p>Décoche une source pour voir disparaître les écrans qui en dépendent. L’ordre et les favoris sont conservés.</p>
+<div class="tools"><button id="empty">Sans données</button><button id="full">Toutes les données</button></div>
+<div id="inputs" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"></div></details>
+<nav><button data-tab="gallery">Tous les écrans</button><button data-tab="demo">Essayer</button><button data-tab="settings">Ordre et favoris</button><button data-tab="guide">Parcours de A à Z</button></nav>
+<section id="gallery" class="grid"></section>
+<section id="demo" class="demo" hidden>
+  <div class="shell"><div class="lcd" id="screen" aria-live="polite"></div><div class="hardware"><button data-op="clock">Clock</button><button data-op="alarm">Alarm</button></div></div>
+  <div class="aside"><small id="position"></small><h2 id="title"></h2><p id="desc"></p>
+  <div class="tools"><select id="jump" aria-label="Aller à un écran"></select><button data-op="home">Fermer</button></div>
+  <div class="tools"><button data-op="prev">◀ Précédent</button><button data-op="next">Suivant ▶</button></div>
+  <small>Flèches du clavier : changer d’écran. Échap : fermer. Dans la maquette, fermer revient à la planche ; sur le Maclock, au cadran actif. Les boutons au-dessus de la barre agissent uniquement sur le contenu.</small>
+  <div class="hint" id="hint" role="status"></div></div>
+</section>
+<section id="settings" hidden><h2>Apparence → Navigation</h2><p>Le cadran reste le point de départ. Coche les écrans à parcourir avec ◀ et ▶, puis change leur ordre. Une application décochée reste accessible par « Tous ». Ces choix ne concernent que la maquette.</p>
+<div class="tools"><button id="short">Essayer une sélection</button><button id="all">Tout remettre</button><button data-op="start">Essayer cet ordre</button></div><div id="order"></div></section>
+<section id="guide" hidden>
+<h2>Un parcours sans bureau intermédiaire</h2>
+<ol>
+<li><b>Réveiller.</b> Si l’écran dort, le premier contact ne fait que le réveiller. Aucune action déclenchée par erreur.</li>
+<li><b>Depuis le cadran.</b> Toucher le fond ou l’heure révèle ◀ / Tous / ▶ pendant 3 secondes. Sur un cadran configuré, la date mène au mois et la météo à la prévision. La bande de navigation doit rester accessible, même sur un cadran rempli de zones tactiles.</li>
+<li><b>Parcourir.</b> ◀ et ▶ ouvrent directement un écran. Après le dernier, retour à la première application. « Tous » parcourt la liste complète, même les écrans hors favoris. Fermer avec la case carrée à gauche du titre ou avec Clock pour retrouver son cadran et son thème. Sans favori, on parcourt tout.</li>
+<li><b>Agir.</b> Les commandes locales restent dans une rangée séparée : changer de piste n’ouvre pas l’écran voisin. Aucun geste de navigation ne lance un minuteur, une lecture ou une commande domotique.</li>
+<li><b>Accès physique.</b> Alarm garde son accès aux alarmes et aux trois minuteurs, même sans widget. Clock revient au cadran depuis une application et ouvre Configuration depuis le cadran. Clock + Alarm conserve les options de démarrage.</li>
+<li><b>Molette.</b> Luminosité sur le cadran, défilement dans les applications. Sans tactile, la molette conserve le déplacement du focus et le capteur supérieur valide. Le diagnostic peut ainsi lire la molette sans changer d’écran.</li>
+<li><b>Quitter.</b> Retour après 2 minutes d’inactivité par défaut, sauf lecture ou partie active. Un minuteur et un Pomodoro continuent hors écran. Les sonneries passent devant toutes les applications. En quittant le Jukebox, la lecture s’arrête comme aujourd’hui.</li>
+<li><b>Personnaliser.</b> Dans le panneau web, choisir l’ordre, les favoris et le délai. Dans l’éditeur de cadrans, associer une action à un calque ou à une zone invisible. Les anciens cadrans fonctionnent sans modification. Les réglages réseau restent dans Maclock Plus sur le web.</li>
+</ol>
+<details open><summary>Pas de données, pas d’application</summary><p>« Tous » ne montre que les applications utilisables. Une source configurée mais vide ne suffit pas. Les favoris et leur ordre sont conservés pendant l’absence des données. Si aucun favori n’est disponible, les flèches parcourent tous les écrans utilisables.</p>
+<ul><li>Home : MQTT connecté, au moins une tuile configurée et une valeur reçue. OFF est une vraie valeur.</li><li>Messages : au moins un message conservé, même déjà lu. Agenda et RSS : au moins un événement ou titre disponible. Le calendrier mensuel reste utilisable sans agenda.</li><li>Historique : assez de relevés pour une courbe. Prévision : trois heures de pression exploitables. Sans baromètre, pas de prévision.</li><li>Monde : au moins une ville. Décompte : une date cible. Les deux exigent une heure fiable.</li><li>Jukebox : au moins un MP3 lisible. Les minuteurs et les autres applications autonomes restent accessibles, même au repos.</li></ul></details>
+<details open><summary>Étapes proposées, un commit par étape</summary><ol>
+<li>Définir l’ordre circulaire, les identifiants stables et le retour au cadran. Tester les listes vides, courtes et complètes.</li>
+<li>Remplacer le cadre de fenêtre par un écran plein format. Réutiliser les 16 applications et vérifier chaque rendu dans les cinq langues.</li>
+<li>Ajouter le bandeau temporaire, les raccourcis physiques, les minuteurs et le retour automatique. Tester les alertes et les réveils.</li>
+<li>Ajouter les favoris et le délai au panneau web, avec sauvegarde sur l’appareil. Reprendre les raccourcis masqués comme non-favoris.</li>
+<li>Ajouter les zones tactiles dans l’éditeur et vérifier l’import des anciens cadrans, sans bloquer la navigation.</li>
+<li>Retirer l’ancien bureau après validation sur simulateur, puis compiler l’ESP32. Vérifier ensuite sur matériel la précision tactile, la molette et les capteurs.</li>
+</ol></details></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const big=t=>'<strong class="big">'+t+'</strong>',sub=t=>'<span class="sub">'+t+'</span>',mid=t=>'<span class="normal">'+t+'</span>';
+const entries=[
+ null,
+ ['Minuteurs','Trois minuteurs indépendants. Choisis le numéro, puis démarre, suspends ou remets à zéro. Ici les durées sont des exemples fixes.'],
+ ['Pomodoro','Alternance travail et pause. Une session lancée continue quand on consulte un autre écran.'],
+ ['Agenda','Consulte les rendez-vous iCal un par un. Le bouton Mois ouvre le calendrier.'],
+ ['Mois','Parcours les mois. Le jour inversé indique aujourd’hui, les jours soulignés signalent un événement.'],
+ ['Prévision','Variation de pression sur trois heures, mesurée localement avec un BMP5xx. La tendance est indicative.'],
+ ['Historique','Compare température et pression sur 6 ou 24 heures. Avec un HTU2x, l’humidité remplace la pression.'],
+ ['Monde','Quatre villes avec décalages configurables. Fais passer la ville de ton choix au premier plan.'],
+ ['Décompte','Temps restant avant une date précise. À zéro, le décompte ne passe pas en négatif.'],
+ ['Messages','Lis les notifications MQTT et marque chacune comme lue. Un point signale un message non lu.'],
+ ['Home','Change d’équipement avant de choisir explicitement ON ou OFF. Les commandes de la maquette sont fictives.'],
+ ['RSS','Deux flux d’actualités. Titre − et Titre + parcourent les articles sans changer d’application.'],
+ ['Jukebox','Lecture des MP3 installés. Piste − et Piste + restent distincts des flèches qui changent d’écran. Aucun son dans cette démo.'],
+ ['Arcade','Reflex : touche Stop après GO. Memory : retiens la séquence, puis reproduis-la. Les parties de démonstration sont courtes.'],
+ ['Pixel','Nourris ton compagnon, joue avec lui ou laisse-le dormir. Ses jauges restent visibles.'],
+ ['Terminal','Consulte la version, le réseau ou la synchronisation de l’heure. Ce terminal ne permet pas de lancer de commandes.'],
+ ['Parodie','Des messages absurdes pour le plaisir. Le libellé Parodie les distingue des vraies alertes.'],
+ ['Diagnostic','Teste les couleurs, les modules I²C et le son. Les résultats montrés ici sont des exemples, pas des mesures.']
+];
+let ring=entries.map((_,i)=>i).slice(1),fav=ring.slice(),complete=false,id=1,gameTimer;
+const state={timer:0,running:[false,true,false],focus:false,event:0,month:0,hours:6,pressure:false,city:0,msg:0,read:[false,false],tile:0,on:[true,false],feed:0,news:0,track:0,play:false,game:'',food:7,fun:5,sleep:false,term:0,joke:0,diag:0};
+const s=state;
+const sources={
+ mqtt:'MQTT connecté',tiles:'Home Assistant configuré',value:'État reçu pour une tuile',
+ messages:'Notifications conservées',agenda:'Événements iCal',rss:'Titres RSS ou Atom',
+ readings:'Relevés météo disponibles',pressure:'Pression valide sur 3 h',
+ time:'Heure synchronisée',cities:'Villes configurées',target:'Date cible définie',audio:'MP3 lisibles'
+};
+const data=Object.fromEntries(Object.keys(sources).map(k=>[k,true]));
+const needs={3:['agenda'],5:['readings','pressure'],6:['readings'],7:['time','cities'],8:['time','target'],
+ 9:['messages'],10:['mqtt','tiles','value'],11:['rss'],12:['audio']};
+const usable=i=>(needs[i]||[]).every(k=>data[k]);
+const visible=()=>ring.filter(usable);
+function active(){
+ const choices=fav.filter(usable);
+ return complete||!choices.length?visible():choices;
+}
+function refreshSources(){
+ const apps=visible();
+ $('available').textContent=apps.length+' / '+ring.length+' écrans disponibles';
+ $('jump').innerHTML=apps.map(i=>'<option value="'+i+'">'+entries[i][0]+'</option>').join('');
+ order();
+ if(!$('demo').hidden){
+  if(!active().includes(id)){
+   const next=ring.slice(ring.indexOf(id)+1).find(i=>active().includes(i));
+   go(next||active()[0]);
+  }else render();
+ }
+}
+const calendar=()=>{
+ const first=new Date(2026,11+s.month,1),start=(first.getDay()+6)%7,count=new Date(2026,12+s.month,0).getDate();
+ return '<div class="cal">'+[...'LMMJVSD'].map(x=>'<span>'+x+'</span>').join('')+'<span></span>'.repeat(start)+Array.from({length:count},(_,i)=>{const a=data.time&&!s.month&&i===25?'b':data.agenda&&!s.month&&i===27?'i':'span';return '<'+a+'>'+(i+1)+'</'+a+'>'}).join('')+'</div>';
+};
+function content(i){
+ const t=s.timer,n=s.city,ct=['Paris','Tokyo','Montréal','Londres'],tm=['10:09','18:09','04:09','09:09'];
+ const gauge=(label,v)=>'<span>'+label+' <span class="gauge"><i style="width:'+v*10+'%"></i></span> '+v+'</span>';
+ switch(i){
+ case 1:return [sub('Minuteur '+(t+1)+' / 3 · '+(s.running[t]?'En cours':'Prêt'))+big(['05:00','12:00','30:00'][t])+sub('1 · 05:00　 2 · 12:00　 3 · 30:00'),['N° suivant',s.running[t]?'Pause':'Démarrer','Réinitialiser']];
+ case 2:return [sub('Concentration · 1 / 4')+big('25:00')+sub('Prochaine pause : 5 min'),[s.focus?'Pause':'Démarrer','Réinitialiser']];
+ case 3:return [sub(s.event?'Lundi 28 décembre':'Aujourd’hui · 26 décembre')+big(s.event?'14:00':'10:30')+mid(s.event?'Atelier photo':'Café avec Camille'),['RDV −','Mois','RDV +']];
+ case 4:return [calendar(),['Mois −','Auj.','Mois +'],new Date(2026,11+s.month,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})];
+ case 5:return [sub('Pression locale · 1 018 hPa')+big('↗ +2,1 hPa')+mid('Amélioration probable')+sub('Tendance sur 3 heures'),['Voir la courbe']];
+ case 6:return [mid((s.pressure?'1 018 hPa':'21,4 °C')+'　 /　'+s.hours+' h')+'<svg viewBox="0 0 256 50" width="95%" height="43" aria-label="Courbe simulée"><path d="M0 5H256M0 25H256M0 45H256" stroke="#bbc5c1" stroke-dasharray="3 3"/><polyline fill="none" stroke="#000" stroke-width="3" points="'+(s.pressure?'1,44 28,34 60,37 82,29 110,32 137,24 169,28 189,16 220,14 254,6':s.hours===6?'1,41 25,37 47,19 72,26 101,12 123,29 156,32 187,10 211,9 254,16':'1,10 40,22 67,39 93,35 121,43 154,35 180,29 210,20 254,10')+'"/></svg>'+sub((s.hours===6?'04:09':'Hier 10:09')+'　　　　　　10:09'),['°C','hPa',s.hours===6?'Voir 24 h':'Voir 6 h']];
+ case 7:return [mid(ct[n])+big(tm[n])+'<div class="town">'+[1,2,3].map(d=>'<span>'+ct[(n+d)%4]+'<b>'+tm[(n+d)%4]+'</b></span>').join('')+'</div>',['Ville suivante']];
+ case 8:return [mid('Nouvel An')+big('5 j 13:51')+sub('1er janvier 2027 · 00:00'),[]];
+ case 9:return [sub((s.read[s.msg]?'Lu':'● Non lu')+'　'+(s.msg+1)+' / 2')+mid(s.msg?'Garage':'Livraison')+sub(s.msg?'Porte fermée à 09:12':'Colis déposé à 09:40'),['Msg −',s.read[s.msg]?'Lu':'Marquer lu','Msg +']];
+ case 10:return [sub('Home Assistant · MQTT')+mid(s.tile?'Bureau · Lampe':'Salon · Lampe')+big(s.on[s.tile]?'ON':'OFF'),['ON','Appareil +','OFF']];
+ case 11:return [sub((s.feed?'Sciences':'Actualités locales')+'　'+(s.news+1)+' / 2')+mid([['Une piste cyclable rejoint le centre-ville','Le cinéma rouvre ce soir'],['La Lune passe près de Jupiter','Un nouveau télescope en orbite']][s.feed][s.news])+sub('Mis à jour à 10:00'),['Titre −',s.feed?'Flux 1':'Flux 2','Titre +']];
+ case 12:return [sub('MP3 · '+(s.track+1)+' / 3')+mid(['Matin.mp3','Bureau.mp3','Balade.mp3'][s.track])+'<div class="bars">'+[3,7,5,8,2,6,9,10,6,7,9,4,8,7,4,3,6,4,2,5].map(x=>'<i style="height:'+(s.play?x*3:3)+'px"></i>').join('')+'</div>', ['Piste −',s.play?'Stop':'Lecture','Piste +']];
+ case 13:return [sub('Pocket Arcade')+big(s.game||'Jouer')+sub(s.game==='A C B'?'Mémorise la séquence':'Reflex · Memory'),s.game==='...'||s.game==='GO !'?['STOP']:s.game.includes('?')?['A','B','C']:s.game==='A C B'?[]:['Reflex','Memory']];
+ case 14:return ['<span class="mono" style="font-size:23px">'+(s.sleep?'(–. –) zZ':'=^･ω･^=')+'</span>'+gauge('Repas',s.food)+gauge('Joie　',s.fun),['Nourrir','Jouer',s.sleep?'Réveiller':'Dormir']];
+ case 15:return ['<div class="terminal mono">maclock:~ $ '+['sys','net','time'][s.term]+'<br>'+['SIM · Maclock<br>UP 02:14:08<br>AUDIO OFF','IP 192.168.1.42<br>Wi-Fi −52 dBm<br>MQTT '+(data.mqtt?'ON':'OFF'),data.time?'26/12/2026 10:09<br>RTC OK<br>SYNC 42 s':'RTC --'][s.term]+' ▌</div>',['Système','Réseau','Heure']];
+ case 16:return ['<span class="box">!　Parodie n° '+(404+s.joke)+'</span>'+mid(['Lundi introuvable.<br>Réessayez mardi.','Disque plein d’idées.<br>Insérez un café.','La souris dort.<br>Chuchotez.'][s.joke]),['Autre blague']];
+ case 17:return [s.diag===0?mid('Tactile　152 : 112')+sub('Molette 42　·　Disquette 0')+sub('Clock 0　·　Alarm 0　·　Audio 0'):s.diag===6?mid('I²C · Exemple')+sub('0x18　0x38　0x47　0x68'):s.diag===7?mid('Son · Test simulé'):'<div style="width:100%;height:100%;border:1px solid;background:'+['','red','lime','blue','white','black'][s.diag]+'"></div>',['RGB','I²C','Son']];
+ }
+}
+function face(i,live){
+ const key=(label,op)=>live?'<button data-op="'+op+'">'+label+'</button>':'<span class="key">'+label+'</span>';
+ const a=live?active():visible();
+ const nav='<footer>'+key('◀ Préc.','prev')+'<span class="count">'+(a.indexOf(i)+1)+'/'+a.length+'</span>'+key('Suiv. ▶','next')+'</footer>';
+ const close=live?'<button class="close" data-op="home" aria-label="Fermer et revenir au cadran"></button>':'<span class="close"></span>';
+ const [body,actions,title]=content(i);
+ const menu='<span class="menu"><span>Maclock</span><span>'+(data.time?'10:09':'--:--')+'</span></span>';
+ return menu+'<div class="window"><div class="line">'+close+'<strong>'+(title||entries[i][0])+'</strong></div><div class="body">'+body+'</div><div class="controls">'+actions.map((x,j)=>key(x,'action'+j)).join('')+'</div>'+nav+'</div>';
+}
+function gallery(){
+ $('gallery').innerHTML=visible().map((i,n)=>{const [name]=entries[i];return '<article><div class="tag"><b>'+String(n+1).padStart(2,'0')+'</b> '+name+'</div><button data-open="'+i+'" aria-label="Essayer '+name+'"><span class="lcd">'+face(i,false)+'</span></button></article>'}).join('');
+}
+function tab(name){
+ document.querySelectorAll('main>section').forEach(el=>el.hidden=el.id!==name);
+ document.querySelectorAll('nav button').forEach(el=>el.setAttribute('aria-pressed',el.dataset.tab===name));
+ if(name==='demo'){if(!active().includes(id))id=active()[0];render()}else{clearTimeout(gameTimer);s.game='';s.play=false;complete=false}
+ if(name==='settings')order();
+ if(name==='gallery')gallery();
+}
+function render(note=''){
+ $('screen').innerHTML=face(id,true);
+ $('title').textContent=entries[id][0];$('desc').textContent=entries[id][1];$('jump').value=id;
+ $('hint').textContent=note;
+ $('position').textContent=active().length===visible().length?'Tous les écrans disponibles':'Favoris';
+}
+function go(i){
+ if(!usable(i))return;
+ clearTimeout(gameTimer);if(id!==i){s.game='';s.play=false;s.diag=0}
+ id=i;if(!active().includes(id))complete=true;render();
+}
+function act(j){
+ let note='';
+ switch(id){
+ case 1:if(!j)s.timer=(s.timer+1)%3;else s.running[s.timer]=j===1&&!s.running[s.timer];break;
+ case 2:s.focus=!j&&!s.focus;break;
+ case 3:if(j===1)return go(4);s.event^=1;break;
+ case 4:s.month=j===1?0:s.month+j-1;break;
+ case 5:s.pressure=true;return go(6);
+ case 6:if(j===2)s.hours=30-s.hours;else s.pressure=!!j;break;
+ case 7:s.city=(s.city+1)%4;break;
+ case 9:if(j===1)s.read[s.msg]=true;else s.msg^=1;break;
+ case 10:if(j===1)s.tile^=1;else s.on[s.tile]=j===0;break;
+ case 11:if(j===1){s.feed^=1;s.news=0}else s.news^=1;break;
+ case 12:if(j===1)s.play=!s.play;else{s.track=(s.track+j+2)%3;s.play=true}break;
+ case 13:
+  if(s.game==='...'||s.game==='GO !'){clearTimeout(gameTimer);s.game=s.game==='...'?'Trop tôt':Math.round(performance.now()-s.start)+' ms'}
+  else if(s.game.includes('?')){const p=s.game.indexOf('?');s.game='ACB'[p]!=='ABC'[j]?'Perdu':p===2?'Bravo !':s.game.replace('?','+')}
+  else{s.game=j?'A C B':'...';gameTimer=setTimeout(()=>{s.game=j?'???':'GO !';s.start=performance.now();render()},1500)}break;
+ case 14:if(j===2)s.sleep=!s.sleep;else if(!s.sleep){if(j)s.fun=Math.min(10,s.fun+1);else s.food=Math.min(10,s.food+1)}else note='Pixel dort.';break;
+ case 15:s.term=j;break;
+ case 16:s.joke=(s.joke+1)%3;break;
+ case 17:s.diag=j?5+j:s.diag>=5?1:s.diag+1;break;
+ }
+ render(note);
+}
+function op(key){
+ if(key==='home'||key==='clock'){s.game='';s.play=false;s.diag=0;complete=false;id=active()[0];tab('gallery');return}
+ if(key==='start'){complete=false;go(active()[0]);tab('demo');return}
+ if(key==='alarm'){go(1);render('Raccourci de démonstration vers les minuteurs. Sur l’appareil : Alarmes et minuteurs.');return}
+ if(key==='prev'||key==='next'){
+  const a=active(),at=Math.max(0,a.indexOf(id));
+  return go(a[(at+a.length+(key==='next'?1:-1))%a.length]);
+ }
+ if(key.startsWith('action'))act(+key.slice(-1));
+}
+function order(){
+ const apps=visible();
+ $('order').innerHTML=apps.map((v,n)=>'<div class="task"><label><input type="checkbox" data-id="'+v+'" '+(fav.includes(v)?'checked':'')+'> '+entries[v][0]+'</label><button aria-label="Monter '+entries[v][0]+'" data-move="'+ring.indexOf(apps[n-1])+'" '+(!n?'disabled':'')+'>↑</button><button aria-label="Descendre '+entries[v][0]+'" data-move="'+ring.indexOf(apps[n+1])+'" '+(n===apps.length-1?'disabled':'')+'>↓</button></div>').join('');
+ gallery();
+}
+$('order').onchange=e=>{const v=+e.target.dataset.id;fav=ring.filter(x=>x===v?e.target.checked:fav.includes(x));gallery()};
+$('order').onclick=e=>{if(e.target.dataset.move==null)return;const v=+e.target.closest('.task').querySelector('input').dataset.id,n=ring.indexOf(v),m=+e.target.dataset.move;[ring[n],ring[m]]=[ring[m],ring[n]];fav=ring.filter(x=>fav.includes(x));refreshSources()};
+$('short').onclick=()=>{fav=ring.filter(x=>[1,2,3,5,12].includes(x));order()};
+$('all').onclick=()=>{ring.sort((a,b)=>a-b);fav=ring.slice();refreshSources()};
+$('inputs').innerHTML=Object.entries(sources).map(([k,label])=>'<label><input type="checkbox" checked data-source="'+k+'"> '+label+'</label>').join('');
+$('inputs').onchange=e=>{data[e.target.dataset.source]=e.target.checked;refreshSources()};
+function setSources(checked){
+ for(const input of $('inputs').querySelectorAll('input'))data[input.dataset.source]=input.checked=checked;
+ refreshSources();
+}
+$('empty').onclick=()=>setSources(false);
+$('full').onclick=()=>setSources(true);
+$('jump').onchange=e=>go(+e.target.value);
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(b?.dataset.tab)return tab(b.dataset.tab);
+ if(b?.dataset.open!=null){complete=false;go(+b.dataset.open);tab('demo');window.scrollTo(0,0);return}
+ if(b?.dataset.op)return op(b.dataset.op);
+
+});
+document.addEventListener('keydown',e=>{if($('demo').hidden||e.target.tagName==='SELECT')return;const key={ArrowLeft:'prev',ArrowRight:'next',Escape:'home'}[e.key];if(key){e.preventDefault();op(key)}});
+refreshSources();
+tab('gallery');
+</script></html>
