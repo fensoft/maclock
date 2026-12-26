@@ -1,29 +1,24 @@
 <script setup>
 import { computed, nextTick } from "vue";
+import { tapActions } from "../face_editor/tapActions.js";
 import PlusPane from "./PlusPane.vue";
 
 const props = defineProps({ language: Number });
 const l = (...words) => words[props.language] || words[0];
-const names = computed(() => ({
-  timer: l("Timer", "Minuteur", "Temporizador", "Timer", "Timer"),
-  pomodoro: "Pomodoro",
-  agenda: l("Agenda", "Agenda", "Agenda", "Termine", "Agenda"),
-  month: l("Month", "Mois", "Mes", "Monat", "Mese"),
-  forecast: l("Forecast", "Prévisions", "Pronóstico", "Vorhersage", "Previsioni"),
-  history: l("Weather history", "Historique météo", "Historial del tiempo", "Wetterverlauf", "Storico meteo"),
-  world: l("World clock", "Horloge mondiale", "Reloj mundial", "Weltuhr", "Orologio mondiale"),
-  countdown: l("Countdown", "Compte à rebours", "Cuenta atrás", "Countdown", "Conto alla rovescia"),
-  inbox: l("Inbox", "Réception", "Bandeja de entrada", "Posteingang", "Posta in arrivo"),
-  home: l("Home", "Maison", "Casa", "Zuhause", "Casa"),
-  rss: "RSS", jukebox: "Jukebox", arcade: "Arcade", pixel: "Pixel",
-  terminal: l("Terminal", "Terminal", "Terminal", "Terminal", "Terminale"),
-  parody: l("Parody", "Parodie", "Parodia", "Parodie", "Parodia"),
-  diagnostic: l("Diagnostics", "Diagnostic", "Diagnóstico", "Diagnose", "Diagnostica"),
-}));
+const names = computed(() => Object.fromEntries(
+  Object.entries(tapActions).map(([id, labels]) => [id, l(...labels)]),
+));
 
-async function move(order, index, step, event) {
+const visible = data => data.order.filter(key => data.available.includes(key));
+
+async function move(data, index, step, event) {
   const row = event.currentTarget.closest("li");
-  order.splice(index + step, 0, order.splice(index, 1)[0]);
+  // Only swap the two visible slots. Keep every absent app's position.
+  const keys = visible(data);
+  const a = data.order.indexOf(keys[index]);
+  const b = data.order.indexOf(keys[index + step]);
+  if (a < 0 || b < 0) return;
+  [data.order[a], data.order[b]] = [data.order[b], data.order[a]];
   await nextTick();
   row.scrollIntoView({ block: "nearest" });
 }
@@ -31,7 +26,7 @@ async function move(order, index, step, event) {
 
 <template>
   <div class="plus-app navigation-settings">
-    <PlusPane section="navigation" :language="language"
+    <PlusPane section="navigation" :live="['available']" refresh :language="language"
       :title="l('App order and favorites', 'Ordre des apps et favoris', 'Orden de apps y favoritos', 'App-Reihenfolge und Favoriten', 'Ordine app e preferiti')"
       v-slot="{ data, busy }">
       <fieldset :disabled="busy">
@@ -50,19 +45,17 @@ async function move(order, index, step, event) {
         </label>
         <strong>{{ l("Check favorites for Previous and Next", "Cochez les favoris pour Précédent et Suivant", "Marca favoritos para Anterior y Siguiente", "Favoriten für Zurück und Weiter wählen", "Seleziona i preferiti per Indietro e Avanti") }}</strong>
         <ol>
-          <li v-for="(key, index) in data.order" :key="key" :data-page="key">
+          <li v-for="(key, index) in visible(data)" :key="key" :data-page="key">
             <label class="choice">
               <input v-model="data.favorites" type="checkbox" :value="key">
-              <span>{{ names[key] || key }}
-                <small v-if="!data.available.includes(key)">{{ l("Unavailable", "Indisponible", "No disponible", "Nicht verfügbar", "Non disponibile") }}</small>
-              </span>
+              <span>{{ names[key] || key }}</span>
             </label>
             <button type="button" :disabled="!index"
               :aria-label="l('Move up', 'Monter', 'Subir', 'Nach oben', 'Sposta su') + ': ' + names[key]"
-              @click="move(data.order, index, -1, $event)">↑</button>
-            <button type="button" :disabled="index === data.order.length - 1"
+              @click="move(data, index, -1, $event)">↑</button>
+            <button type="button" :disabled="index === visible(data).length - 1"
               :aria-label="l('Move down', 'Descendre', 'Bajar', 'Nach unten', 'Sposta giù') + ': ' + names[key]"
-              @click="move(data.order, index, 1, $event)">↓</button>
+              @click="move(data, index, 1, $event)">↓</button>
           </li>
         </ol>
       </fieldset>
@@ -79,5 +72,4 @@ li { display: flex; align-items: center; padding: 5px 6px; gap: 6px; }
 li:nth-child(even) { background: #eee; }
 li button { min-width: 34px; min-height: 34px; }
 .navigation-settings .choice { display: flex; flex: 1; align-items: center; gap: 8px; cursor: pointer; }
-.choice small { display: block; font-style: italic; color: #555; }
 </style>
