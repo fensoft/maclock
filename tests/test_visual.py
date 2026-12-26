@@ -143,6 +143,20 @@ class Visual(unittest.TestCase):
             return b"".join(data[i:i + width * 3] for i in range(
                 (y * 304 + x) * 3, ((y + height) * 304 + x) * 3, 912))
 
+        # A complete trip through the diagnostic swatches must not repaint
+        # the shared title or navigation (including the next app's title).
+        for i, color in enumerate((red, green, blue, white, b"\0" * 3)):
+            with self.subTest(swatch=i):
+                frame = f"rgb-{i}"
+                self.assertEqual(crop(frame, 26, 66, 12, 12), color * 144)
+                self.assertTrue(crop(frame, 0, 0, 304, 49) == crop("plus-diagnostic", 0, 0, 304, 49))
+                self.assertTrue(crop(frame, 0, 143, 304, 81) == crop("plus-diagnostic", 0, 143, 304, 81))
+        self.assertTrue(frames["timer-after-rgb"] == frames["plus-timer"], "title lost after RGB")
+        self.assertTrue(crop("plus-terminal", 0, 0, 304, 20) == crop("german", 0, 0, 304, 20),
+                        "app menu doesn't match the localized Macintosh menu")
+        self.assertEqual(crop("plus-terminal", 26, 66, 12, 12), b"\0" * (12 * 12 * 3))
+        self.assertEqual(crop("plus-terminal", 120, 182, 64, 5), white * (64 * 5))
+
         faces = {p.parent.name for p in (ROOT / "data/clockface").glob("*/clockface.json")}
         self.assertEqual(len({frames[name] for name in faces}), len(faces))
         self.assertNotEqual(frames["studio-start"], frames["studio-moved"])

@@ -76,7 +76,8 @@ private:
     Page page = Pages;
     bool allApps = true;
     size_t timerIndex = 0;
-    lv_obj_t *desktop = nullptr, *menuTime = nullptr, *counter = nullptr;
+    lv_obj_t *desktop = nullptr, *menuTitles = nullptr, *counter = nullptr;
+    lv_obj_t *content = nullptr;
     lv_obj_t *overlay = nullptr;
     uint32_t overlayStarted = 0;
     void buildScreen(UiContext &ctx);

@@ -14,8 +14,9 @@ séparément avant de changer de carte. L’heure de référence est celle du Ma
 
 Le cadran conserve son thème et ne fait pas partie des 17 applications.
 Les boutons du bas changent d’application en boucle. Ceux du dessus agissent
-sur son contenu. La case de fermeture à gauche du titre ou **Clock** ramène au
-cadran. **Alarm** ouvre les alarmes et minuteurs même sans widget. La molette
+sur son contenu. Pour revenir au cadran, touchez en dehors de la fenêtre
+(barre de menus ou marge), touchez la case à gauche du titre ou appuyez sur
+**Clock**. **Alarm** ouvre les alarmes et minuteurs même sans widget. La molette
 règle la luminosité sur le cadran et parcourt les applications, sauf dans
 Diagnostic où elle est testée. Sans écran tactile : **Configuration → Système
 → Outils → Apps**, tournez la molette puis validez avec le capteur supérieur.

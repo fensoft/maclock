@@ -484,10 +484,20 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     {
         app.tick();
         if (app.localState() != UiState::Plus || !save(std::string("plus-") + desk.currentKey())) return false;
+        if (!strcmp(desk.currentKey(), "diagnostic"))
+        {
+            for (int color = 0; color < 5; ++color)
+            {
+                if (!click(desk.navButton(0))) return false;
+                app.tick();
+                if (!save("rgb-" + std::to_string(color))) return false;
+            }
+        }
         if (!click(desk.navButton(5))) return false;
     }
     app.tick();
-    if (strcmp(desk.currentKey(), "timer") || !click(desk.navButton(3))) return false;
+    if (strcmp(desk.currentKey(), "timer") || !save("timer-after-rgb") ||
+        !click(desk.navButton(3))) return false;
     app.tick();
     if (!strcmp(desk.currentKey(), "timer") || !click(desk.navButton(4))) return false;
     app.tick();
@@ -496,6 +506,26 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     if (!click(desk.shortcut(1))) return false;
     app.tick();
     if (app.localState() != UiState::Normal) return false;
+    const auto tap = [&](lv_point_t point) {
+        lv_obj_update_layout(lv_screen_active());
+        return click(lv_indev_search_obj(lv_screen_active(), &point));
+    };
+    for (lv_point_t outside : {lv_point_t{2, 100}, lv_point_t{301, 100},
+                               lv_point_t{150, 8}, lv_point_t{150, 222}})
+    {
+        desk.clockTap(app.localViews(), 285, 210, millis());
+        if (!click(desk.shortcut(1))) return false;
+        app.tick();
+        if (!tap({43, 64})) return false;
+        app.tick();
+        if (app.localState() != UiState::Plus || !tap(outside)) return false;
+        app.tick();
+        if (app.localState() != UiState::Normal)
+        {
+            std::fprintf(stderr, "Outside click at %d,%d did not close the app\n", outside.x, outside.y);
+            return false;
+        }
+    }
     app.requestState(UiState::BootOptions);
     app.tick();
     return checkPanelWindow(hal, out);

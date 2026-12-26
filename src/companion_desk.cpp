@@ -6,6 +6,13 @@
 
 namespace
 {
+struct Swatch { unsigned color; const char *code; bool dark; };
+constexpr Swatch swatches[] = {
+    {0xff0000, "R", false}, {0x00ff00, "G", false}, {0x0000ff, "B", true},
+    {0xffffff, "W", false}, {0, "K", true}
+};
+constexpr unsigned swatchCount = sizeof(swatches) / sizeof(swatches[0]);
+
 const char *deskText(const char *en, const char *fr, const char *es, const char *de, const char *it)
 {
     const char *labels[] = {en, fr, es, de, it};
@@ -65,12 +72,9 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     if (!redraw && now - painted < (page == Arcade ? 32U : 200U)) return;
     navigate(0);
     if (page == Pages) return;
-    if (app.rtc().valid())
-    {
-        const auto time = app.rtc().now();
-        lv_label_set_text_fmt(menuTime, "%02u:%02u", unsigned(time.hour()), unsigned(time.minute()));
-    }
-    else lv_label_set_text(menuTime, "--:--");
+    const char *menu = deskText("File  Edit  View  Special", "Fichier  Édition  Vue  Spécial",
+        "Archivo  Editar  Ver  Especial", "Ablage  Bearb.  Ansicht  Spezial", "Archivio  Componi  Vista  Speciale");
+    if (strcmp(lv_label_get_text(menuTitles), menu)) lv_label_set_text(menuTitles, menu);
     painted = now;
     redraw = false;
     auto caption = [&](int i, const char *text) {
@@ -79,10 +83,14 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         else lv_obj_add_flag(buttons[i], LV_OBJ_FLAG_HIDDEN);
     };
     if (petSprite && page != Pet) lv_obj_add_flag(petSprite, LV_OBJ_FLAG_HIDDEN);
-    const auto paper = page == Terminal ? lv_color_black() : lv_color_white();
-    const auto ink = page == Terminal ? lv_color_white() : lv_color_black();
-    lv_obj_set_style_bg_color(panel, paper, 0);
-    lv_obj_set_style_text_color(counter, ink, 0);
+    const bool rgb = page == Checkup && testPage == 1;
+    const bool reverse = page == Terminal || (rgb && swatches[testColor].dark);
+    const auto paper = rgb ? lv_color_hex(swatches[testColor].color) :
+        page == Terminal ? lv_color_black() : lv_color_white();
+    const auto ink = reverse ? lv_color_white() : lv_color_black();
+    lv_obj_set_style_bg_color(content, paper, 0);
+    lv_obj_set_style_border_width(content, rgb ? 1 : 0, 0);
+    lv_obj_set_style_border_color(content, lv_color_black(), 0);
     for (auto *label : {value, detail}) lv_obj_set_style_text_color(label, ink, 0);
     if (chart && page != History)
     {
@@ -315,15 +323,10 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         caption(0, ""); caption(1, "");
         lv_label_set_text(title, tr("Diagnostics"));
         caption(0, "RGB"); caption(1, "I2C"); caption(2, tr("Sound"));
-        if (testPage == 1)
+        if (rgb)
         {
-            static const unsigned colors[] = {0xff0000, 0x00ff00, 0x0000ff, 0xffffff, 0};
-            static const char *const labels[] = {"R","G","B","W","K"};
-            lv_obj_set_style_bg_color(panel, lv_color_hex(colors[testColor]), 0);
-            if (testColor >= 2 && testColor != 3)
-                for (auto *label : {title,value,detail}) lv_obj_set_style_text_color(label, lv_color_white(), 0);
-            lv_label_set_text(value, labels[testColor]);
-            lv_label_set_text(detail, "RGB / 5");
+            lv_label_set_text(value, swatches[testColor].code);
+            lv_label_set_text_fmt(detail, "RGB   %u / %u", unsigned(testColor + 1), swatchCount);
         }
         else if (testPage == 2)
         {
@@ -500,7 +503,7 @@ void Companion::press(unsigned key)
     {
         if (key == 0)
         {
-            testColor = testPage == 1 ? (testColor + 1) % 5 : 0;
+            testColor = testPage == 1 ? (testColor + 1) % swatchCount : 0;
             testPage = 1;
         }
         if (key == 1)

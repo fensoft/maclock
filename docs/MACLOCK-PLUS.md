@@ -9,8 +9,9 @@ preferences use a separate namespace and are not part of legacy backup v3.
 
 Tap the face background or its lower-right corner to reveal Previous, All and
 Next. The arrows cycle through usable favorites; All includes every usable app.
-The clock face is never part of that cycle. Close the striped Macintosh window
-with its top-left box or Clock. Alarm still opens the alarm and timer editor.
+The clock face is never part of that cycle. Tap outside the window (menu bar
+or margin), use the top-left close box or press Clock to return to the face.
+Alarm still opens the alarm and timer editor.
 Without touch, use Configuration → System → Tools → Apps with the rotary selector.
 
 In the web panel, Appearance → App order and favorites sets order, wheel browsing,
