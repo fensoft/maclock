@@ -28,10 +28,12 @@ namespace
 {
 #ifdef _WIN32
 using Socket = SOCKET;
+using SocketLength = int;
 bool wouldBlock() { return WSAGetLastError() == WSAEWOULDBLOCK; }
 bool makeAsync(Socket fd) { u_long yes = 1; return ioctlsocket(fd, FIONBIO, &yes) == 0; }
 #else
 using Socket = int;
+using SocketLength = socklen_t;
 bool wouldBlock() { return errno == EAGAIN || errno == EWOULDBLOCK; }
 bool makeAsync(Socket fd)
 {
@@ -149,7 +151,7 @@ uint16_t LiveStream::open(uint32_t now)
     sockaddr_in local{};
     local.sin_family = AF_INET;
     local.sin_addr.s_addr = htonl(maclock_hal().isLocal() ? INADDR_LOOPBACK : INADDR_ANY);
-    socklen_t size = sizeof(local);
+    SocketLength size = sizeof(local);
     if (!makeAsync(fd) || bind(fd, reinterpret_cast<sockaddr *>(&local), size) ||
         getsockname(fd, reinterpret_cast<sockaddr *>(&local), &size) || listen(fd, 1))
     {
