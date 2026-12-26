@@ -34,6 +34,29 @@ unsigned buttonIndex(lv_event_t *event)
     auto *target = static_cast<lv_obj_t *>(lv_event_get_current_target(event));
     return reinterpret_cast<uintptr_t>(lv_obj_get_user_data(target));
 }
+
+void appButtonClicked(lv_event_t *event)
+{
+    auto &owner = event_context(event).app;
+    if (owner.plusVisible()) owner.plus().press(buttonIndex(event));
+}
+
+lv_obj_t *closeButton(UiContext &ctx, lv_obj_t *parent)
+{
+    // Ordinary action buttons deliberately blank their corner pixels.
+    // The title bar needs a continuous square outline and a larger hit area.
+    auto *button = lv_button_create(parent);
+    lv_obj_remove_style_all(button);
+    lv_obj_set_size(button, 11, 11);
+    lv_obj_set_style_bg_opa(button, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(button, lv_color_white(), 0);
+    lv_obj_set_style_bg_color(button, lv_color_black(), LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(button, 1, 0);
+    lv_obj_set_style_border_color(button, lv_color_black(), 0);
+    lv_obj_set_ext_click_area(button, 8);
+    lv_obj_add_event_cb(button, appButtonClicked, LV_EVENT_CLICKED, &ctx);
+    return button;
+}
 }
 
 void Companion::buildScreen(UiContext &ctx)
@@ -57,51 +80,50 @@ void Companion::buildScreen(UiContext &ctx)
     auto *corners = lv_image_create(desktop);
     set_image_src(corners, ctx.shell.corners_buf, "S:/corners.png");
 
-    // Match the Macintosh window frame used by Configuration. The panel
-    // catches taps on unused space so only clicks outside it hit the desktop.
-    panel = surface(desktop, 6, 26, 292, 192, white);
+    // The Macintosh face has a 1 px outline and a separate shadow offset by
+    // one pixel, not the 2 px border of the Configuration dialog.
+    surface(desktop, 7, 27, 291, 191, black);
+    panel = surface(desktop, 6, 26, 291, 191, white);
     lv_obj_add_flag(panel, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_border_width(panel, 2, 0);
+    lv_obj_set_style_border_width(panel, 1, 0);
     lv_obj_set_style_border_color(panel, black, 0);
-    for (int y = 4; y <= 14; y += 2)
-        surface(panel, 1, y, 286, 1, black);
-    surface(panel, 0, 19, 288, 1, black);
-    surface(panel, 12, 4, 13, 11, white);
-    surface(panel, 263, 4, 13, 11, white);
-    surface(panel, 264, 4, 11, 11, black);
-    surface(panel, 265, 5, 9, 9, white);
-    surface(panel, 264, 4, 7, 7, black);
-    surface(panel, 265, 5, 5, 5, white);
+    // Match clock.png's 19 px title bar, including the separator.
+    for (int y = 3; y < 13; y += 2)
+        surface(panel, 1, y, 287, 1, black);
+    surface(panel, 0, 17, 289, 1, black);
     title = label(panel, 0, 0, LV_SIZE_CONTENT, 16);
+    lv_obj_set_style_min_width(title, 66, 0);
     lv_obj_set_style_max_width(title, 228, 0);
     lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
     lv_obj_set_style_pad_hor(title, 5, 0);
-    lv_obj_set_style_pad_top(title, 1, 0);
+    lv_obj_set_style_pad_top(title, -1, 0);
     lv_obj_set_style_bg_opa(title, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(title, white, 0);
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 1);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
+    // The sixth stripe continues under the caption, between both boxes.
+    surface(panel, 1, 13, 287, 1, black);
+    surface(panel, 7, 3, 13, 11, white);
+    surface(panel, 269, 3, 13, 11, white);
+    surface(panel, 270, 3, 11, 11, black);
+    surface(panel, 271, 4, 9, 9, white);
+    surface(panel, 270, 3, 7, 7, black);
+    surface(panel, 271, 4, 5, 5, white);
     // Only the content can change palette. The title, frame and navigation
     // never inherit the terminal or display-test colors.
     content = surface(panel, 5, 25, 278, 89, white);
     value = label(content, 0, 6, 278, 40, &lv_font_chicago_32);
     detail = label(content, 0, 48, 278, 40);
-    surface(panel, 0, 153, 288, 1, black);
+    surface(panel, 0, 153, 289, 1, black);
     counter = label(panel, 101, 165, 86, 20);
     for (uintptr_t i = 0; i < 6; ++i)
     {
-        auto *button = create_action_button(ctx, panel, "", [](lv_event_t *e) {
-            auto &owner = event_context(e).app;
-            if (owner.plusVisible()) owner.plus().press(buttonIndex(e));
-        });
+        auto *button = i == 4 ? closeButton(ctx, panel) :
+            create_action_button(ctx, panel, "", appButtonClicked);
         buttons[i] = button;
         lv_obj_set_user_data(button, reinterpret_cast<void *>(i));
         lv_obj_set_style_pad_all(button, 0, 0);
         if (i == 4)
-        {
-            lv_obj_set_size(button, 11, 11);
-            lv_obj_set_pos(button, 13, 4);
-            lv_obj_set_ext_click_area(button, 8);
-        }
+            lv_obj_set_pos(button, 8, 3);
         else
         {
             lv_obj_set_size(button, 90, 30);
@@ -222,8 +244,9 @@ void Companion::showTimers(uint32_t now)
 {
     auto &timer = app.timer();
     const auto i = timerIndex;
-    lv_label_set_text_fmt(title, "%s %u / %u   %s", tr("Timer"), unsigned(i+1),
-                          unsigned(kTimerCount), timer.label(i));
+    const char *name = timer.label(i);
+    lv_label_set_text_fmt(title, "%s %u / %u%s%s", tr("Timer"), unsigned(i+1),
+                          unsigned(kTimerCount), *name ? "   " : "", name);
     const auto seconds = timer.active(i) ? timer.remainingSeconds(now, i) : timer.selectedMinutes(i) * 60U;
     lv_label_set_text_fmt(value, "%02u:%02u", unsigned(seconds/60), unsigned(seconds%60));
     char row[80] = {};

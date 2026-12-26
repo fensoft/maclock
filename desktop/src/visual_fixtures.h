@@ -470,6 +470,15 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     if (!save("shortcuts") || !click(desk.shortcut(1))) return false;
     app.tick();
     if (app.localState() != UiState::Plus || strcmp(desk.currentKey(), "timer")) return false;
+    lv_obj_update_layout(lv_screen_active());
+    lv_area_t close;
+    lv_obj_get_coords(desk.navButton(4), &close);
+    if (lv_area_get_width(&close) != 11 || lv_area_get_height(&close) != 11) return false;
+    for (int x : {close.x1 - 4, close.x2 + 4})
+    {
+        lv_point_t point{x, close.y1 + 5};
+        if (lv_indev_search_obj(lv_screen_active(), &point) != desk.navButton(4)) return false;
+    }
     const int brightness = app.input().encoderPosition();
     app.input().setEncoderPosition(brightness + 1);
     app.tick();

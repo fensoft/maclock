@@ -154,6 +154,17 @@ class Visual(unittest.TestCase):
         self.assertTrue(frames["timer-after-rgb"] == frames["plus-timer"], "title lost after RGB")
         self.assertTrue(crop("plus-terminal", 0, 0, 304, 20) == crop("german", 0, 0, 304, 20),
                         "app menu doesn't match the localized Macintosh menu")
+        # Match the stock Macintosh window from its top rule to its
+        # separator. Only the center stretches to fit the wider app window.
+        for name in frames:
+            if name.startswith("plus-"):
+                with self.subTest(window=name):
+                    self.assertEqual(crop(name, 116, 40, 72, 1),
+                                     crop("macintosh", 116, 57, 72, 1))
+                    for x, reference in ((6, 21), (268, 253)):
+                        self.assertTrue(crop(name, x, 26, 30, 19) ==
+                                        crop("macintosh", reference, 43, 30, 19),
+                                        f"Incorrect title bar at x={x}")
         self.assertEqual(crop("plus-terminal", 26, 66, 12, 12), b"\0" * (12 * 12 * 3))
         self.assertEqual(crop("plus-terminal", 120, 182, 64, 5), white * (64 * 5))
 
