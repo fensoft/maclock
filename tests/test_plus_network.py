@@ -164,3 +164,17 @@ class NetworkTests(unittest.TestCase):
         self.assertFalse(self.api("webhooks")["insertSet"])
         self.api("webhooks/insert", {}, 400)
         self.api("webhooks", dict(insert="ftp://invalid", remove=""), 400)
+
+    def test_calendar_fetch(self):
+        feed = (b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20990821T080000Z\r\n"
+                b"SUMMARY:Team\\, sync\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+        url, received = self.serve(feed)
+        self.api("calendar", dict(url=url, offset=120))
+        result = self.wait("calendar", "status", 200)
+        self.assertNotIn("private-key", json.dumps(result))
+        self.assertEqual(result["items"], [dict(title="Team, sync", detail="2099-08-21 10:00")])
+        self.assertEqual(received, ["/private-key"])
+        self.api("calendar", dict(url="", offset=900), 400)
+        self.api("calendar", dict(url="", offset=0, clear=True))
+        self.assertFalse(self.api("calendar")["configured"])
+        self.assertFalse(self.api("calendar")["items"])

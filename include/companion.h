@@ -44,7 +44,8 @@ private:
     DashboardTile shownTile;
     uint32_t sentAt = 0;
     bool sent = false;
-    enum Page { Dashboard, Inbox,
+    unsigned agendaIndex = 0;
+    enum Page { Agenda, Dashboard, Inbox,
         Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Pages };
     Page page = Focus;
     bool redraw = true;

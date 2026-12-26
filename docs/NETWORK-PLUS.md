@@ -65,3 +65,21 @@ panel itself is HTTP, so avoid bearer secrets on shared networks. No URLs
 are included in panel responses, logs authored by this integration or backups.
 During an active request emulator launch, OTA and archive transfers wait or
 return busy; normal display, input and alert processing continue.
+
+## Calendar (iCalendar)
+
+Paste a direct HTTPS .ics URL in Calendar and set the signed UTC offset in
+minutes for the clock's local time (e.g. +120 in Paris in summer). Open
+Calendar in Maclock Plus and use −/+ for the next eight events. Dates alone
+mean all day. Times ending in Z use the configured offset. Floating and TZID
+times are interpreted as already local. Adjust the offset for DST; there is
+no timezone database. Use an expanded calendar rather than RRULEs. Cancelled
+and expired events are skipped; explicit DTEND keeps ongoing events visible.
+The calendar requires a valid clock.
+
+The clock fetches a directly served, uncompressed UTF-8 feed up to 48 KiB
+when configured and every 30 minutes while available. No redirects, login
+pages or extra downloads. The same write-only URL rules as webhooks apply.
+Clear the saved URL to stop polling and forget the cached items. Changes
+invalidate in-flight results. A failed refresh retains the last successful
+in-memory list with **!** on the clock; the panel shows fetch status.

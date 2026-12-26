@@ -8,6 +8,29 @@ const status = code => code > 0 ? 'HTTP ' + code : code < 0 ? l('Failed','Échec
 </script>
 
 <template>
+  <PlusPane section="calendar" refresh :language="language" :live="['items','status']"
+    :title="l('Calendar · iCal','Agenda · iCal','Calendario · iCal','Kalender · iCal','Calendario · iCal')" v-slot="{ data }">
+    <small>{{ urlHint() }} · 48 KiB · 30 min</small>
+    <label>URL · .ics
+      <input v-model.trim="data.url" type="password" maxlength="384" autocomplete="off"
+        :placeholder="data.configured ? '••••••' : 'https://'">
+    </label>
+    <label v-if="data.configured"><input type="checkbox" v-model="data.clear">{{ clear() }}</label>
+    <label>{{ l('UTC offset (minutes)','Décalage UTC (minutes)','Desfase UTC (minutos)','UTC-Versatz (Minuten)','Offset UTC (minuti)') }}
+      <input type="number" v-model.number="data.offset" min="-720" max="840" required>
+    </label>
+    <small>{{ l(
+      'Z times use this offset. Other times are local. Use expanded events, not recurrence rules.',
+      'Heures Z : ce décalage. Autres : heure locale. Utilisez des événements sans règles de récurrence.',
+      'Horas Z: usa este desfase. Otras: hora local. Usa eventos sin reglas de repetición.',
+      'Z-Zeiten nutzen den Versatz. Sonst Ortszeit. Einzeltermine statt Serienregeln verwenden.',
+      'Orari Z con questo offset, altri locali. Usa eventi singoli, non regole di ricorrenza.') }}</small>
+    <output>{{ data.status === -3 ? l('Set the clock','Réglez l’heure','Ajusta el reloj','Uhr stellen','Imposta orologio') : status(data.status) }}</output>
+    <article v-for="(row,i) in data.items" :key="i" class="network-message">
+      <strong>{{ row.detail }}</strong>
+      <p>{{ row.title }}</p>
+    </article>
+  </PlusPane>
   <PlusPane section="webhooks" refresh :language="language" :live="['insertStatus','removeStatus']"
     :title="l('Floppy webhooks','Webhooks de disquette','Webhooks de disquete','Disketten-Webhooks','Webhook dischetto')" v-slot="{ data, request, busy }">
     <small>{{ urlHint() }} · POST JSON</small>

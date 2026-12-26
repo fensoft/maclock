@@ -10,6 +10,7 @@ void PlusNetwork::begin(MaclockApp &owner, Preferences *preferences)
     module("variables", &PlusNetwork::variables);
     module("dashboard", &PlusNetwork::tiles);
     module("webhooks", &PlusNetwork::hooks);
+    module("calendar", &PlusNetwork::calendarSettings);
     auto &panel = app->controlPanel();
     for (auto *key : {"insert", "remove"})
     {
@@ -223,14 +224,39 @@ void PlusNetwork::tick(uint32_t now, bool available)
     if (active)
     {
         if (!http.complete()) return;
-        if (current.generation == generation[current.index])
+        if (fetching) finishFeed();
+        else if (current.generation == generation[current.index])
             hookStatus[current.index] = http.status();
         active = false;
     }
-    if (!available || !pendingCount) return;
+    if (available && agenda.items.count && now - lastPrune >= 30000)
+    {
+        lastPrune = now;
+        const auto epoch = app->rtc().now().unixtime();
+        if (app->rtc().valid())
+        {
+            unsigned kept = 0;
+            auto &items = agenda.items;
+            for (unsigned i = 0; i < items.count; ++i)
+                if (items.rows[i].end > epoch) items.rows[kept++] = items.rows[i];
+            items.count = kept;
+        }
+    }
+    if (!available || (!pendingCount && !agenda.due(now))) return;
     if ((!app->isLocal() && !app->wifi().snapshot().canUseServices()) ||
         app->controlPanel().backgroundNetworkActive() || app->updates().networkOperationActive() ||
         ConfigurationArchive::recoveryPending()) return;
+
+    if (!pendingCount)
+    {
+        if (agenda.due(now))
+        {
+            const auto time = app->rtc().now();
+            if (app->rtc().valid()) startFeed(agenda, readCalendar, now, time.unixtime());
+            else { agenda.status = -3; agenda.checked = now - 1770000; }
+        }
+        return;
+    }
 
     current = pending[pendingHead];
     pendingHead = (pendingHead + 1) % 4;
@@ -240,4 +266,80 @@ void PlusNetwork::tick(uint32_t now, bool available)
     active = now - current.time < 15000 &&
         http.start(hookUrl[i], i ? R"({"event":"remove"})" : R"({"event":"insert"})");
     hookStatus[i] = active ? 0 : -1;
+}
+
+bool PlusNetwork::calendarSettings(JsonDocument &data, bool write)
+{
+    return feedSettings("calendar", agenda, data, write);
+}
+
+bool PlusNetwork::feedSettings(const char *name, Feed &feed, JsonDocument &data, bool write)
+{
+    if (!write)
+    {
+        data["url"] = "";
+        data["configured"] = !feed.url.isEmpty();
+        data["offset"] = feed.offset;
+        data["status"] = feed.status;
+        auto items = data["items"].to<JsonArray>();
+        for (unsigned i = 0; i < feed.items.count; ++i)
+        {
+            const auto &row = feed.items.rows[i];
+            auto item = items.add<JsonObject>();
+            item["title"] = row.title;
+            item["detail"] = row.detail;
+        }
+        return true;
+    }
+    const JsonString url = data["url"].as<JsonString>();
+    const bool clear = data["clear"] | false;
+    if (!url.c_str() || url.size() != strlen(url.c_str()) ||
+        (url.size() && (clear || !PlusHttp::validUrl(url.c_str()))) ||
+        !data["offset"].is<int>() || data["offset"].as<int>() < -720 || data["offset"].as<int>() > 840)
+        return false;
+    const String next = clear ? "" : url.size() ? url.c_str() : feed.url.c_str();
+    const int offset = data["offset"];
+    JsonDocument settings;
+    settings["url"] = next;
+    settings["offset"] = offset;
+    if (!save(name, settings)) return false;
+    if (feed.url != next || feed.offset != offset)
+    {
+        feed.url = next;
+        feed.offset = offset;
+        feed.items.count = 0;
+        feed.status = 0;
+        ++feed.version;
+        feed.checked = 0;
+    }
+    return true;
+}
+
+void PlusNetwork::startFeed(Feed &feed, FeedReader reader, uint32_t now, uint32_t epoch)
+{
+    feed.checked = now ? now : 1;
+    current.generation = feed.version;
+    active = http.start(feed.url, nullptr, reader, epoch, feed.offset);
+    if (active) fetching = &feed;
+    else feed.status = -1;
+}
+
+void PlusNetwork::finishFeed()
+{
+    auto &feed = *fetching;
+    fetching = nullptr;
+    if (current.generation != feed.version) return;
+    feed.status = http.status();
+    if (feed.status != 200) return; // keep the last good rows on transient errors
+    feed.items = http.rows();
+    for (unsigned i = 0; i < feed.items.count; ++i)
+    {
+        auto &row = feed.items.rows[i];
+        if (!row.start) continue;
+        const DateTime date(row.start);
+        snprintf(row.detail, sizeof(row.detail), "%04u-%02u-%02u %02u:%02u",
+            unsigned(date.year()), unsigned(date.month()), unsigned(date.day()),
+            unsigned(date.hour()), unsigned(date.minute()));
+        if (row.allDay) row.detail[10] = 0;
+    }
 }

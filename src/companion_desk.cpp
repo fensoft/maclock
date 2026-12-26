@@ -97,7 +97,7 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     const auto ink = page == Terminal ? lv_color_hex(0x75ff99) : lv_color_black();
     lv_obj_set_style_bg_color(panel, paper, 0);
     for (auto *label : {title, value, detail}) lv_obj_set_style_text_color(label, ink, 0);
-    const bool reading = page == Inbox || page == Dashboard;
+    const bool reading = page == Inbox || page == Dashboard || page == Agenda;
     if (reading && !networkText)
     {
         networkText = lv_label_create(panel);
@@ -305,6 +305,21 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         }
         return;
     }
+    if (page == Agenda)
+    {
+        const auto &feed = network.calendar();
+        const unsigned count = feed.items.count;
+        if (agendaIndex >= count) agendaIndex = 0;
+        lv_label_set_text_fmt(title, "%s   %u/%u %s", deskText("Calendar", "Agenda", "Agenda", "Kalender", "Agenda"),
+            count ? agendaIndex + 1 : 0, count, feed.status && feed.status != 200 ? "!" : "");
+        const auto &row = feed.items.rows[agendaIndex];
+        if (count) lv_label_set_text_fmt(networkText, "\n%s\n\n%s", row.detail, row.title);
+        else lv_label_set_text(networkText, feed.url.length() ? "--" : "Maclock Plus / Web");
+        caption(0, count > 1 ? "-" : "");
+        caption(1, "");
+        caption(2, count > 1 ? "+" : "");
+        return;
+    }
     if (page == Dashboard)
     {
         const auto &board = network.dashboard();
@@ -356,6 +371,12 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
 void Companion::press(unsigned key)
 {
     redraw = true;
+    if (page == Agenda && key < 3)
+    {
+        const unsigned count = network.calendar().items.count;
+        if (count) agendaIndex = (agendaIndex + (key == 0 ? count - 1 : 1)) % count;
+        return;
+    }
     if (page == Dashboard && key < 3)
     {
         if (key == 1) { ++tileIndex; sentAt = 0; }

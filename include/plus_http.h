@@ -1,6 +1,7 @@
 #pragma once
 #include <Arduino.h>
 #include <atomic>
+#include "plus_feeds.h"
 
 // Exactly one request at a time. Only the worker touches request fields
 // between start() and the acquire of complete(). Never give it service state.
@@ -32,15 +33,25 @@ public:
         return !*p || *p == '/';
     }
 
-    bool start(const String &url, const char *payload);
+    bool start(const String &url, const char *payload, FeedReader reader = nullptr,
+               uint32_t now = 0, int offset = 0);
     bool complete() const { return done.load(std::memory_order_acquire); }
     int status() const { return result; }
+    const FeedRows &rows() const { return output; }
+    size_t append(const uint8_t *bytes, size_t count);
 
 private:
     String url;
     const char *payload = nullptr; // literal only
     std::atomic<bool> done{true};
     int result = 0;
+    FeedReader reader = nullptr;
+    FeedRows output;
+    uint32_t epoch = 0, started = 0;
+    int offset = 0;
+    static constexpr size_t limit = 48 * 1024;
+    char *buffer = nullptr;
+    size_t length = 0;
     int perform();
     static void run(void *context);
 };

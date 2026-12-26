@@ -10,6 +10,10 @@ async function request(action, payload = {}) {
   busy.value = true; status.value = "";
   try {
     if (action) {
+      if (action === "save" && props.refresh && props.live) {
+        payload = { ...payload };
+        for (const key of props.live) delete payload[key];
+      }
       const result = await postForm(endpoint() + (action === "save" ? "" : "/" + action), { json: JSON.stringify(payload) });
       if (!result.ok) throw new Error(result.message);
       status.value = text("Done","Terminé","Listo","Erledigt","Fatto");

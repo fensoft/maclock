@@ -3,6 +3,7 @@
 #include "mqtt_history.h"
 #include "mqtt_dashboard.h"
 #include "plus_http.h"
+#include "plus_feeds.h"
 #include <cassert>
 #include <cstring>
 
@@ -44,4 +45,18 @@ int main()
     for (auto bad : {"http://", "ftp://host", "https://a:b@host/", "http://host:0",
                      "http://a:100000", "http://a\nHost:b", "https:///empty"})
         assert(!PlusHttp::validUrl(bad));
+    FeedRows calendar;
+    char events[] = "BEGIN:VCALENDAR\r\n"
+        "BEGIN:VEVENT\r\nSUMMARY:Late\r\nDTSTART:20240229T220000Z\r\nEND:VEVENT\r\n"
+        "BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20240229\r\nSUMMARY:Team\\, re\r\n view\r\nEND:VEVENT\r\n"
+        "BEGIN:VEVENT\nSUMMARY:Invalid\nDTSTART:20240230T120000\nEND:VEVENT\n"
+        "BEGIN:VEVENT\nSUMMARY:Old\nDTSTART:20230101T120000\nEND:VEVENT\n"
+        "BEGIN:VEVENT\nSUMMARY:Cancelled\nSTATUS:CANCELLED\nDTSTART:20250301T120000\nEND:VEVENT\n"
+        "END:VCALENDAR\r\n";
+    assert(readCalendar(events, 1709208000, 120, calendar));
+    assert(calendar.count == 2 && calendar.rows[0].allDay);
+    assert(!strcmp(calendar.rows[0].title, "Team, review"));
+    assert(calendar.rows[1].start == 1709251200);
+    char broken[] = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:no";
+    assert(!readCalendar(broken, 0, 0, calendar));
 }
