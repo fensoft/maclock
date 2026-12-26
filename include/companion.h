@@ -39,7 +39,11 @@ private:
     unsigned inboxIndex = 0;
     uint32_t displayedMessage = 0;
     lv_obj_t *networkText = nullptr;
-    enum Page { Inbox,
+    unsigned tileIndex = 0;
+    DashboardTile shownTile;
+    uint32_t sentAt = 0;
+    bool sent = false;
+    enum Page { Dashboard, Inbox,
         Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Pages };
     Page page = Focus;
     bool redraw = true;

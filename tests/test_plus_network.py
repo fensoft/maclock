@@ -101,3 +101,22 @@ class NetworkTests(unittest.TestCase):
         self.api("notifications/read", {"serial": 9999}, 400)
         self.publish("maclock/simulator/notification/dismiss", b"1")
         self.wait("notifications", "unread", 0)
+
+    def test_dashboard_commands(self):
+        slots = ["home/kitchen/state"] + [""] * 5
+        self.api("variables", dict(topics=slots))
+        light = dict(name="Kitchen", slot=1, command="home/kitchen/set")
+        sensor = dict(name="Monitor", slot=1, command="")
+        self.api("dashboard", dict(tiles=[light, sensor]))
+        for changes in (dict(slot=0), dict(name=""), dict(command="a/+"), dict(command="maclock/x")):
+            self.api("dashboard", dict(tiles=[{**light, **changes}]), 400)
+        self.api("dashboard", dict(tiles=[light] * 5), 400)
+        self.api("dashboard/switch", dict(**light, on=True), 400)
+        self.connect()
+        self.publish(slots[0], b"OFF")
+        self.wait("dashboard", "values", ["OFF"] + ["--"] * 5)
+        self.api("dashboard/switch", dict(**sensor, on=True), 400)
+        self.api("dashboard/switch", dict(**light, on=1), 400)
+        self.api("dashboard/switch", dict(**light, on=True, extra="ignored"), 400)
+        self.api("dashboard/switch", dict(**light, on=True))
+        self.receive_until(b"home/kitchen/setON")

@@ -125,6 +125,8 @@ public:
     const MqttVariables &variables() const;
     const char *variable(unsigned slot) const;
     MqttHistory &history();
+    bool brokerOnline() const;
+    bool sendSwitch(const char *topic, bool on);
 
 private:
     State *state_ = nullptr;

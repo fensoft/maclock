@@ -1,6 +1,7 @@
 #include "face_render.h"
 #include "mqtt_variables.h"
 #include "mqtt_history.h"
+#include "mqtt_dashboard.h"
 #include <cassert>
 #include <cstring>
 
@@ -30,4 +31,11 @@ int main()
     assert(log.mark(log.at(0)->serial) && log.unread() == 7);
     log.clear();
     assert(!log.size() && !log.unread());
+
+    DashboardTile tile;
+    assert(tile.assign("Lamp", 2, "lamp/set"));
+    assert(tile.matches("Lamp", 2, "lamp/set") && !tile.matches("Old", 2, "lamp/set"));
+    assert(!tile.assign("", 1, "lamp/set"));
+    assert(!tile.assign("Lamp", 7, "lamp/set"));
+    assert(!tile.assign("Lamp", 2, "maclock/simulator/reboot"));
 }

@@ -97,7 +97,7 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     const auto ink = page == Terminal ? lv_color_hex(0x75ff99) : lv_color_black();
     lv_obj_set_style_bg_color(panel, paper, 0);
     for (auto *label : {title, value, detail}) lv_obj_set_style_text_color(label, ink, 0);
-    const bool reading = page == Inbox;
+    const bool reading = page == Inbox || page == Dashboard;
     if (reading && !networkText)
     {
         networkText = lv_label_create(panel);
@@ -305,6 +305,24 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         }
         return;
     }
+    if (page == Dashboard)
+    {
+        const auto &board = network.dashboard();
+        if (tileIndex >= board.count) tileIndex = 0;
+        shownTile = board.count ? board.tiles[tileIndex] : DashboardTile{};
+        lv_label_set_text_fmt(title, "Home Assistant   %u/%u", board.count ? tileIndex + 1 : 0, board.count);
+        const bool online = app.mqtt().brokerOnline();
+        const bool control = online && shownTile.command[0];
+        const char *feedback = !online ? "MQTT --" : sentAt && now - sentAt < 2000 ?
+            (sent ? "OK" : "!") : "";
+        lv_label_set_text_fmt(networkText, "\n%s\n\n%s\n\n%s",
+            board.count ? shownTile.name : "Maclock Plus / Web",
+            board.count ? app.mqtt().variable(shownTile.slot - 1) : "--", feedback);
+        caption(0, control ? "ON" : "");
+        caption(1, board.count > 1 ? tr("Next") : "");
+        caption(2, control ? "OFF" : "");
+        return;
+    }
     if (page == Inbox)
     {
         const auto &history = app.mqtt().history();
@@ -338,6 +356,12 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
 void Companion::press(unsigned key)
 {
     redraw = true;
+    if (page == Dashboard && key < 3)
+    {
+        if (key == 1) { ++tileIndex; sentAt = 0; }
+        else { sent = network.send(shownTile, key == 0); sentAt = millis(); }
+        return;
+    }
     if (page == Inbox && key < 3)
     {
         auto &history = app.mqtt().history();

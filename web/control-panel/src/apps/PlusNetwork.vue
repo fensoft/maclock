@@ -5,6 +5,39 @@ const l = (...words) => words[props.language] || words[0];
 </script>
 
 <template>
+  <PlusPane section="dashboard" :language="language" :live="['values', 'online', 'saved']"
+    title="Home Assistant · MQTT" v-slot="{ data, request, busy }">
+    <small>{{ l(
+      'Use MQTT face slots for state. Save before switching. Leave the command topic blank for read-only access.',
+      'Utilisez les variables MQTT du cadran pour l’état. Enregistrez avant de commander. Sujet vide = lecture seule.',
+      'Usa variables MQTT de la esfera para el estado. Guarda antes de enviar. Tema vacío = solo lectura.',
+      'MQTT-Zifferblattvariablen zeigen den Zustand. Vor dem Schalten speichern. Leeres Befehls-Topic = nur lesen.',
+      'Usa le variabili MQTT del quadrante per lo stato. Salva prima di inviare. Topic vuoto = sola lettura.') }}</small>
+    <article v-for="(tile, i) of data.tiles" :key="i" class="network-message">
+      <label>{{ l("Name","Nom","Nombre","Name","Nome") }}
+        <input v-model.trim="tile.name" required maxlength="24">
+      </label>
+      <label>{{ l("State","État","Estado","Zustand","Stato") }} · {{ data.values[tile.slot-1] }}
+        <select v-model.number="tile.slot">
+          <option v-for="slot in 6" :key="slot" :value="slot">{{ '{mqtt.' + slot + '}' }}</option>
+        </select>
+      </label>
+      <label>{{ l("Command topic","Sujet de commande","Tema de mando","Befehls-Topic","Topic comando") }}
+        <input v-model.trim="tile.command" maxlength="79" placeholder="home/office/lamp/set">
+      </label>
+      <footer>
+        <button type="button" @click="data.tiles.splice(i, 1)">−</button>
+        <template v-if="tile.command">
+          <button v-for="on in [true, false]" :key="String(on)" type="button"
+            :disabled="busy || !data.online || JSON.stringify(data.tiles) !== JSON.stringify(data.saved)"
+            @click="request('switch', { ...tile, on })">{{ on ? 'ON' : 'OFF' }}</button>
+        </template>
+        <small v-if="!data.online">MQTT —</small>
+      </footer>
+    </article>
+    <button type="button" :disabled="data.tiles.length >= 4"
+      @click="data.tiles.push({ name: '', slot: 1, command: '' })">+ {{ l('Tile','Tuile','Tarjeta','Kachel','Riquadro') }}</button>
+  </PlusPane>
   <PlusPane section="notifications" readonly :language="language" :live="['items','unread']"
     :title="l('Notification center','Centre de notifications','Centro de notificaciones','Mitteilungen','Centro notifiche')" v-slot="{ data, request, busy }">
     <strong>{{ l("Unread","Non lus","Sin leer","Ungelesen","Non letti") }}: {{ data.unread }}</strong>
@@ -33,4 +66,5 @@ const l = (...words) => words[props.language] || words[0];
 <style scoped>
 .network-message { overflow-wrap: anywhere; border-top: 1px dotted; padding-top: 8px; }
 .network-message p { white-space: pre-wrap; margin: 6px 0; }
+.network-message label { margin-bottom: 8px; }
 </style>

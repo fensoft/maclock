@@ -326,6 +326,14 @@ MqttHistory &MqttService::history()
     return state_->history;
 }
 
+bool MqttService::brokerOnline() const { return state_ && state_->connected; }
+
+bool MqttService::sendSwitch(const char *topic, bool on)
+{
+    return brokerOnline() && MqttVariables::validTopic(topic) && *topic &&
+        state_->client.publish(topic, on ? "ON" : "OFF", false, 0);
+}
+
 void MqttService::setVariables(const MqttVariables &next)
 {
     if (!state_ || !memcmp(state_->variables.topics, next.topics, sizeof(next.topics))) return;

@@ -8,7 +8,19 @@ void PlusNetwork::begin(MaclockApp &owner, Preferences *preferences)
     app = &owner;
     store = preferences;
     module("variables", &PlusNetwork::variables);
+    module("dashboard", &PlusNetwork::tiles);
     auto &panel = app->controlPanel();
+    maintenance_route(panel, "/api/plus/dashboard/switch", HTTP_POST, [this, &panel] {
+        JsonDocument data;
+        const String raw = panel.state().server.arg("json");
+        DashboardTile requested;
+        if (raw.length() > 512 || deserializeJson(data, raw) || data.size() != 4 ||
+            !data["on"].is<bool>() || !data["slot"].is<unsigned>() ||
+            !requested.assign(data["name"] | "", data["slot"].as<unsigned>(), data["command"] | "") ||
+            !send(requested, data["on"].as<bool>()))
+            return send_result(panel, false, "Offline or unknown tile", 400);
+        send_result(panel, true, "OK");
+    });
     maintenance_route(panel, "/api/plus/notifications", HTTP_GET, [this, &panel] {
         const auto &history = app->mqtt().history();
         JsonDocument data;
@@ -66,6 +78,56 @@ bool PlusNetwork::save(const char *name, const JsonDocument &data)
     if (!store || data.overflowed() || !serializeJson(data, raw) || raw.length() != measureJson(data))
         return false;
     return store->getString(name, "") == raw || store->putString(name, raw) == raw.length();
+}
+
+bool PlusNetwork::send(const DashboardTile &requested, bool on)
+{
+    // Never use a caller-supplied publish topic. The whole card must still
+    // match a saved tile, even if a different browser edited the dashboard.
+    for (unsigned i = 0; i < board.count; ++i)
+    {
+        const auto &tile = board.tiles[i];
+        if (tile.matches(requested.name, requested.slot, requested.command))
+            return app->mqtt().sendSwitch(tile.command, on);
+    }
+    return false;
+}
+
+bool PlusNetwork::tiles(JsonDocument &data, bool write)
+{
+    if (!write)
+    {
+        auto list = data["tiles"].to<JsonArray>();
+        for (unsigned i = 0; i < board.count; ++i)
+        {
+            const auto &tile = board.tiles[i];
+            auto item = list.add<JsonObject>();
+            item["name"] = tile.name;
+            item["slot"] = tile.slot;
+            item["command"] = tile.command;
+        }
+        data["saved"] = list;
+        data["online"] = app->mqtt().brokerOnline();
+        auto values = data["values"].to<JsonArray>();
+        for (unsigned i = 0; i < MqttVariables::count; ++i)
+            values.add(app->mqtt().variable(i));
+        return true;
+    }
+    JsonArrayConst list = data["tiles"];
+    if (list.isNull() || list.size() > MqttDashboard::capacity) return false;
+    MqttDashboard next;
+    for (JsonObjectConst item : list)
+    {
+        if (item.size() != 3 || !item["slot"].is<unsigned>() || !item["command"].is<const char *>() ||
+            !next.tiles[next.count].assign(item["name"] | "", item["slot"].as<unsigned>(), item["command"] | ""))
+            return false;
+        ++next.count;
+    }
+    JsonDocument settings;
+    settings["tiles"] = list;
+    if (!save("dashboard", settings)) return false;
+    board = next;
+    return true;
 }
 
 bool PlusNetwork::variables(JsonDocument &data, bool write)

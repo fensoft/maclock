@@ -31,3 +31,17 @@ entries. Marking one read on the clock or in the panel does not dismiss a
 live alert. OK and remote dismissal also mark it read; expired beacons stay
 unread until reviewed. A restart, disabling MQTT or switching brokers
 clears history. The panel requires Web access, including for history reads.
+
+## Home Assistant dashboard
+
+Use a Home Assistant MQTT switch or automation with **plain state** and
+**ON/OFF commands**. For example, assign slot 1 to `kitchen/lamp/state`,
+then add a dashboard tile named Kitchen using slot 1 and command topic
+`kitchen/lamp/set`. Leave the command topic empty for a read-only sensor.
+The clock and panel show actual received state, never an optimistic update.
+
+Save up to four tiles. On the clock, use the middle button to cycle through
+them. The left/right buttons on the first row send ON/OFF. These commands
+are QoS 0, non-retained, never queued for later delivery. A successful send
+does not confirm the appliance changed state. The Web access window must
+be open to send from the panel. Keep commands limited to noncritical devices.
