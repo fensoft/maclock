@@ -1,7 +1,7 @@
 <script setup>
 defineProps({
   appId: { type: String, required: true },
-  icon: { type: Number, required: true },
+  icon: Number,
   title: { type: String, required: true },
   openLabel: { type: String, required: true },
   selected: Boolean,

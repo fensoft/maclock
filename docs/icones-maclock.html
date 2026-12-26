@@ -6,7 +6,7 @@
 header,nav,.bar,.title,.tools,.aux{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header{padding:14px 4%;background:#1b2031;color:white;font: bold 15px monospace;letter-spacing:1px}header span{color:#a7ead8;font-size:12px;margin-left:auto}
 main{max-width:1410px;margin:auto;padding:26px 4% 40px}h1{font-size:clamp(28px,4vw,48px);letter-spacing:-.05em;line-height:1;margin:0}p{margin:10px 0 20px}button,select{cursor:pointer;border:1.5px solid #1b2031;border-radius:4px;padding:8px 12px;color:inherit;background:white;font:inherit}button:hover,select:hover{background:#e4f6ed}button:focus-visible,select:focus-visible{outline:3px solid #ee6f43;outline-offset:2px}
-nav{margin-bottom:20px;gap:6px}.push{margin-left:auto}button[aria-pressed=true],#save{background:#1b2031;color:white}#save:hover{background:#344563}
+nav{margin-bottom:20px;gap:6px}.push{margin-left:auto}nav button[aria-pressed=true],#save{background:#1b2031;color:white}#save:hover{background:#344563}
 .layout{display:grid;grid-template-columns:1.08fr 1fr;gap:24px;align-items:start}.window,.panel{border:2px solid #1b2031;background:white;box-shadow:4px 4px #1b2031;min-width:0}
 .bar{background:white;border-bottom:2px solid;padding:5px 10px;gap:15px;font:bold 14px Arial}.bar button{padding:0;border:none;display:flex}.bar time{margin-left:auto;font: bold 14px monospace}
 .desktop{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 8px;gap:8px 1px;background:repeating-conic-gradient(#aaa 0 25%,#c8c8c8 0 50%) 0 0/4px 4px}
@@ -17,20 +17,20 @@ svg{display:block;flex-shrink:0;image-rendering:pixelated}.title{padding:12px 14
 @media(max-width:960px){.layout{grid-template-columns:1fr}main{max-width:820px}.desktop{gap:4px}.app{font-size:13px}.panel{scroll-margin:10px}}
 @media(max-width:580px){main{padding:18px 10px}.push{margin:0}header span{font-size:10px}.bar{font-size:12px;gap:8px}.app{font-size:12px}.app svg{width:48px;height:48px}.choices{grid-template-columns:repeat(3,1fr);padding:8px}.title{gap:3px;padding:8px}.title select{max-width:74%;font-size:14px}.aux button{flex-direction:column}.detail svg{max-width:96px;height:auto}nav select,nav button{font-size:13px;padding:7px}.layout{gap:15px}th{min-width:98px;font-size:12px}.desktop{grid-template-columns:repeat(2,1fr)}}
 </style>
-<header><svg width="26" height="26" viewBox="0 0 13 13" fill="#a7ead8"><path d="M1 1h11v10H1zM2 12h9v1H2z"/><path fill="#1b2031" d="M2 2h9v6H2zM7 9h4v1H7z"/><path d="M6 3h1v2h2v1H6z"/></svg>MACLOCK <span>18 ICÔNES × 10 VARIANTES</span></header>
+<header><svg width="26" height="26" viewBox="0 0 13 13" fill="#a7ead8"><path d="M1 1h11v10H1zM2 12h9v1H2z"/><path fill="#1b2031" d="M2 2h9v6H2zM7 9h4v1H7z"/><path d="M6 3h1v2h2v1H6z"/></svg>MACLOCK <span>19 ICÔNES × 10 VARIANTES</span></header>
 <main><h1>Atelier des icônes</h1>
 <p>Choisis une fonction, puis un dessin. Le bureau affiche ta sélection à mesure que tu la composes.</p>
-<nav><button id="desk">Bureau</button><button id="all">Les 180 dessins</button>
+<nav><button id="desk">Bureau</button><button id="all">Les 190 dessins</button>
 <select class="push" id="palette" aria-label="Palette"><option>Couleur classique</option><option>Macintosh 1 bit</option><option>LCD vert</option><option>Ambre</option></select>
 <select id="kit" aria-label="Présélection"><option>Ma sélection</option><option selected>Choix de l’atelier</option><option>Objets rétro</option><option>Symboles</option><option>Mini-écrans</option></select>
 <button id="save">Exporter mes choix</button></nav>
 <section id="studio" class="layout"><div class="window"><div class="bar"><button id="home" aria-label="Accueil"></button>Fichier <span>Édition</span> Présentation <span>Spécial</span><time>10:09</time></div><div class="desktop" id="apps"></div><div class="aux" id="extras"></div></div>
 <div class="panel" id="panel"><div class="title"><button id="prev" aria-label="Précédent">←</button><select id="category" aria-label="Fonction"></select><button id="next" aria-label="Suivant">→</button></div><div class="choices" id="options"></div><div class="detail" id="zoom"></div><div class="tools"><small id="caption"></small><button id="svg">Télécharger le SVG</button></div></div></section>
 <div class="sheet" id="sheet" hidden></div>
-<details style="margin-top:22px"><summary style="cursor:pointer">Voir et copier ma sélection</summary><textarea readonly aria-label="Ma sélection" id="list" rows="19" style="width:100%;margin-top:10px;font:14px/1.5 monospace" onclick="this.select()"></textarea></details><footer>MACLOCK / ÉTUDE GRAPHIQUE 01 · Grille de 32 × 32 pixels · Maquette locale, sans connexion à l’appareil.</footer></main>
+<details style="margin-top:22px"><summary style="cursor:pointer">Voir et copier ma sélection</summary><textarea readonly aria-label="Ma sélection" id="list" rows="20" style="width:100%;margin-top:10px;font:14px/1.5 monospace" onclick="this.select()"></textarea></details><footer>MACLOCK / ÉTUDE GRAPHIQUE 01 · Grille de 32 × 32 pixels · Maquette locale, sans connexion à l’appareil.</footer></main>
 <script>
 const $=id=>document.getElementById(id);
-const labels=['Apparence','Localisation','MQTT','Économiseur d’écran','Minuteur','Réveil','Mode nuit','Carillon horaire','Gestionnaire de sons','Mise à jour','Sauvegarde de configuration','Fichiers Mini vMac','Éditeur de cadran','Éditeur d’écran de chargement','Accueil','Fichier son','Dépôt audio','Attente'];
+const labels=['Apparence','Localisation','MQTT','Économiseur d’écran','Minuteur','Réveil','Mode nuit','Carillon horaire','Gestionnaire de sons','Mise à jour','Sauvegarde de configuration','Fichiers Mini vMac','Éditeur de cadran','Éditeur d’écran de chargement','Accueil','Fichier son','Dépôt audio','Attente','Miroir de l’écran'];
 const names=[
 'Palette|Nuancier|Pinceau|Réglages|Soleil|Tube de peinture|Contraste|Écran RVB|Pipette|Rouleau',
 'Repère|Globe|Boussole|Plan plié|Cible|Drapeau|Satellite|Carte à l’écran|Rose des vents|Planète',
@@ -49,7 +49,8 @@ const names=[
 'Maison|Maclock|Fenêtre|Bureau|Toit et horloge|Cabane|Menu|Écran d’accueil|Petite tour|Clé',
 'Partition|Cassette audio|Note|Disque|Onde audio|Feuille stéréo|Piste|Écran musical|Dossier son|Micro',
 'Bac|Dossier entrant|Note et flèche|Boîte|Nuage audio|Disquette audio|Cible sonore|Écran de dépôt|Piste ajoutée|Prise jack',
-'Montre de poche|Sablier fin|Points|Roue|Aiguilles|Sable écoulé|Spirale|Écran occupé|Balancier|Café'
+'Montre de poche|Sablier fin|Points|Roue|Aiguilles|Sable écoulé|Spirale|Écran occupé|Balancier|Café',
+'Écrans jumeaux|Mac en direct|Fenêtres liées|Diffusion|Reflet|Télécommande|Écran dans l’écran|Moniteur double|Liaison filaire|Aperçu en direct'
 ].map(x=>x.split('|'));
 const palettes=[
 ['','1b2031','fffdf3','b2b4c5','747893','ff7664','ffd568','60d5b1','68adfa','ad90ee','ffffff'],
@@ -115,6 +116,14 @@ function art(i,v){
  function boot(){screen();rect(12,10,7,1,Y);rect(15,7,1,7,Y);box(7,15,18,4,W);rect(8,16,10,2,T);pencil()}
  function tree(x,y){rect(x-1,y-6,3,7);for(let j=0;j<12;j++){let w=Math.floor(j/2);rect(x-w,y-15+j,2*w+1,1);if(w>0)rect(x-w+1,y-15+j,2*w-1,1,T)}}
  function brush(){line(10,20,26,4,K,5);line(11,21,27,5,Y,3);line(10,18,14,22,G,2);ring(8,23,6,B);path([3,24,1,29,8,29]);rect(4,26,5,2,T)}
+ function twin(x,y){
+   box(x,y,20,16,G);rect(x+1,y+1,18,1,H);rect(x+1,y+1,1,14,H);
+   box(x+3,y+3,14,10,T,0);path([x+9,y+5,x+9,y+8,x+12,y+8]);
+ }
+ function mini(x,y,c){
+   bevel(x,y,14,12);box(x+2,y+2,10,7,c,0);
+   path([x+6,y+3,x+6,y+5,x+8,y+5]);rect(x+5,y+12,4,2);rect(x+2,y+14,10,1);
+ }
  function monitor(kind){screen();switch(kind){
  case 0:for(let j=0;j<3;j++)rect(7+6*j,8,5,10,[R,T,B][j]);break;
  case 1:path([6,14,11,9,20,17,25,11],T);pin(16,10,4);break;
@@ -134,6 +143,7 @@ function art(i,v){
  case 15:disc(13,15,3,Y,2);rect(15,8,2,8,Y);rect(16,8,5,2,Y);rect(20,9,2,3,Y);break;
  case 16:digits(7,10,'+',T);disc(17,15,3,Y,2);rect(19,8,2,8,Y);rect(20,8,4,2,Y);break;
  case 17:for(let j=0;j<3;j++)disc(9+6*j,13,2,[R,Y,T][j]);break;
+ case 18:box(8,8,11,7,B,0);box(13,11,11,7,T,0);break;
  }}
  function draw(...f){f[v]()}
  if(v===7)monitor(i);
@@ -155,6 +165,18 @@ function art(i,v){
  case 14:draw(house,()=>{mac();clock(15,12,6)},()=>{bevel(2,3,28,25);rect(3,9,26,1);box(5,5,3,3,W);box(6,12,7,12,W);box(15,12,11,6,B);rect(15,20,10,2)},()=>{screen(B);box(6,8,10,8,W);box(16,10,9,7,Y);rect(5,7,22,1,W)},()=>{house();clock(15,15,8)},()=>{house();tree(25,29)},()=>{for(let x of [3,17])for(let y of [3,17])bevel(x,y,12,12,x===y?B:Y)},null,()=>{house();rect(2,14,28,17,0);mac();clock(15,12,6);path([1,13,15,1,30,13],K,2)},()=>{line(6,24,20,10,K,5);line(7,25,20,12,Y,3);ring(21,10,8,Y);ring(23,8,3,W);line(5,26,10,30,K,2);line(9,22,14,26,K,2)});break;
  case 15:draw(()=>{paper();note(13,23)},()=>{cassette();note(22,27,B)},()=>note(11,23),()=>{vinyl();note(14,22,W)},()=>{paper();for(let x=8;x<24;x++){let h=1+Math.round(6*Math.sin(x*1.6)**2);rect(x,17-h,1,2*h,B)}},()=>{paper();disc(11,23,3);disc(19,21,3);path([13,23,13,12,21,10,21,21],K,2)},()=>{box(2,6,28,20,G);rect(4,9,24,13);for(let x=5;x<27;x+=2){let h=1+x%5;rect(x,15-h,1,2*h,T)}},null,()=>{folder();note(13,23)},()=>{bevel(10,2,12,18,G);for(let y of [6,9,12])rect(12,y,8,1);path([6,13,6,19,10,23,21,23,25,19,25,13],K,2);rect(15,23,2,6);rect(9,28,14,2)});break;
  case 16:draw(()=>{tray();disc(9,14,4);rect(11,2,2,13);rect(13,2,5,3);arrow(21,5,15,T)},()=>{folder();arrow(16,2,20,T)},()=>{note(8,22);arrow(23,9,18,R)},()=>{bevel(3,13,26,16,Y);rect(5,15,22,3);arrow(15,1,15);digits(14,21,'+',K)},()=>{cloud();note(12,21);arrow(22,15,14,T)},()=>{disk(3,3,T);note(14,23)},()=>{ring(15,15,14,B);ring(15,15,11);note(12,21)},null,()=>{wave();ring(23,23,7,T);digits(22,21,'+',K)},()=>{path([2,28,10,28,10,22],K,3);bevel(6,12,10,12,D);box(8,2,6,12,Y);rect(9,6,4,2);arrow(24,6,17)});break;
+ case 18:draw(
+   ()=>{twin(1,3);twin(11,13)},
+   ()=>{mac();digits(10,9,'7:15',T);ring(25,6,5,R);disc(24,5,1,H)},
+   ()=>{for(let n of [0,9]){box(1+n,3+n,21,17,W);rect(2+n,4+n,19,4,G);rect(2+n,8+n,19,1);box(4+n,4+n,4,4,H,0);digits(6+n,11+n,'7:15',K)}},
+   ()=>{screen(B);rect(0,13,17,18,0);for(let r of [12,7])for(let n=0;n<=12;n++)rect(...polar(2,27,r,n,48),2,2);disc(3,28,2)},
+   ()=>{rect(15,2,2,28,D);for(let x of [1,18]){bevel(x,6,13,20);box(x+2,9,9,13,T);line(x+4,15,x+8,15);line(x+6,11,x+6,15)}},
+   ()=>{screen();digits(8,10,'7:15',T);for(let j=0;j<13;j++){rect(18,14+j,j+1,1);if(j>2)rect(19,14+j,j-2,1,W)}line(22,23,26,29,K,3);line(23,24,27,30,W)},
+   ()=>{screen(B);mini(14,14,T)},
+   null,
+   ()=>{path([7,17,7,25,24,25,24,17],K,2);mini(1,4,T);mini(17,4,T)},
+   ()=>{screen();for(let x=6;x<26;x++){let h=Math.round(5*Math.sin((x-6)*Math.PI/19));rect(x,13-h,1,2*h+1,W)}ring(16,13,4,B);disc(16,13,2);dot(15,12,H)}
+ );break;
  case 17:draw(()=>{ring(15,5,4);rect(13,6,5,4);ring(15,18,12,Y);clock(15,18,10)},()=>sand(5),()=>{for(let j=0;j<3;j++)ring(6+j*10,15,4,[R,Y,T][j])},()=>{for(let j=0;j<12;j++)line(...polar(14,14,7,j),...polar(14,14,12,j),j<4?D:K,3)},()=>{clock(15,15,13,W,3,0);line(15,15,8,23,R)},()=>sand(9),()=>path([15,15,19,15,19,10,11,10,11,20,24,20,24,6,6,6,6,25,28,25],K,2),null,()=>{bevel(4,3,24,6);line(15,8,21,23,K,2);ring(22,24,5,Y);path([3,18,5,23,10,27])},()=>{ring(24,17,6);ring(24,17,4,0);bevel(3,11,21,15,W);rect(5,13,17,3,D);rect(2,27,26,2);for(let x of [7,13,19])path([x,8,x+2,6,x,3],D)});break;
  }
  return a;
@@ -172,8 +194,8 @@ function icon(i,v,size=64){
  x=u}
  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">'+Object.entries(paths).map(([c,d])=>'<path fill="#'+c+'" d="'+d+'"/>').join('')+'</svg>'
 }
-const presets=[[],[0,3,0,5,0,0,0,1,1,1,0,5,0,1,1,0,0,0], [9,1,5,2,2,1,3,2,5,2,1,3,1,6,5,1,9,9],[6,0,4,4,4,3,0,0,4,0,4,4,3,3,0,2,2,3],Array(18).fill(7)];
-let selected=presets[1].slice(),current=0,overview=false;
+const presets=[[],[0,3,0,5,0,0,0,1,1,1,0,5,0,1,1,0,0,0,1], [9,1,5,2,2,1,3,2,5,2,1,3,1,6,5,1,9,9,1],[6,0,4,4,4,3,0,0,4,0,4,4,3,3,0,2,2,3,3],[...Array(18).fill(7),9]];
+let selected=presets[1].slice(),current=location.hash==='#mirror'?18:0,overview=false;
 const num=n=>String(n+1).padStart(2,'0');
 $('category').innerHTML=labels.map((s,i)=>'<option>'+num(i)+' · '+s+'</option>').join('');
 function summary(){return 'Maclock — '+$('palette').value+'\n'+labels.map((s,i)=>num(i)+' '+s+' : '+num(selected[i])+' — '+names[i][selected[i]]).join('\n')}
@@ -184,15 +206,15 @@ function render(){
  if(overview){
  $('sheet').innerHTML='<table><thead><tr><th>Fonction</th>'+names[0].map((_,v)=>'<th>'+num(v)+'</th>').join('')+'</tr></thead><tbody>'+labels.map((s,i)=>'<tr><th>'+s+'</th>'+names[i].map((n,v)=>'<td><button class="cell '+(selected[i]===v?'active':'')+'" data-row="'+i+'" data-v="'+v+'" aria-pressed="'+(selected[i]===v)+'">'+icon(i,v,64)+n+'</button></td>').join('')+'</tr>').join('')+'</tbody></table>';return}
  $('home').innerHTML=icon(14,selected[14],24);$('home').className=current===14?'on':'';
- $('apps').innerHTML=labels.slice(0,14).map((s,i)=>'<button data-i="'+i+'" class="app '+(current===i?'on':'')+'">'+icon(i,selected[i])+'<span>'+s+'</span></button>').join('');
- $('extras').innerHTML=labels.slice(15).map((s,j)=>'<button data-i="'+(j+15)+'" class="'+(current===j+15?'on':'')+'">'+icon(j+15,selected[j+15],32)+s+'</button>').join('');
+ $('apps').innerHTML=[...labels.keys()].filter(i=>i<14||i===18).map(i=>'<button data-i="'+i+'" class="app '+(current===i?'on':'')+'">'+icon(i,selected[i])+'<span>'+labels[i]+'</span></button>').join('');
+ $('extras').innerHTML=labels.slice(15,18).map((s,j)=>'<button data-i="'+(j+15)+'" class="'+(current===j+15?'on':'')+'">'+icon(j+15,selected[j+15],32)+s+'</button>').join('');
  $('category').selectedIndex=current;
  let v=selected[current];
  $('options').innerHTML=names[current].map((s,j)=>'<button class="choice '+(j===v?'active':'')+'" data-v="'+j+'" aria-pressed="'+(j===v)+'"><span class="no">'+num(j)+'</span>'+icon(current,j,64)+s+'</button>').join('');
  $('zoom').innerHTML=[32,64,128].map(size=>'<div>'+icon(current,v,size)+'<small>'+size+' px</small></div>').join('');
  $('caption').textContent=num(current)+' / '+num(v)+' · '+names[current][v];
 }
-function choose(i){current=(i+18)%18;render();if(innerWidth<=960)$('panel').scrollIntoView({block:'nearest'})}
+function choose(i){current=(i+labels.length)%labels.length;render();if(innerWidth<=960)$('panel').scrollIntoView({block:'nearest'})}
 $('category').onchange=e=>choose(e.target.selectedIndex);
 $('prev').onclick=()=>choose(current-1);$('next').onclick=()=>choose(current+1);
 $('home').onclick=()=>choose(14);

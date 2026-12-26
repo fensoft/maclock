@@ -88,7 +88,7 @@ reçues ne sont pas inclus dans les sauvegardes.
 | Calendrier iCal | Utiliser un flux ICS direct, avec récurrences déjà développées. Les dates UTC utilisent le décalage configuré. Les autres sont lues en heure locale. |
 | Flux RSS | Deux sources RSS ou Atom. Afficher les huit premiers titres de chacune. Comme l’agenda : flux UTF-8 direct, non compressé, 48 Kio maximum, actualisé toutes les 30 minutes. |
 | API WebSocket | Ouvrir État en direct pour suivre horloge, minuteur, disquette et Wi-Fi chaque seconde. Un client à la fois, lecture seule. |
-| Miroir de l’écran | Après déverrouillage physique, quitter la page Wi-Fi et ouvrir le miroir. Cocher « Envoyer les clics » pour piloter l’écran logique. Pas de contrôle de Mini vMac ni de l’étalonnage. |
+| Miroir de l’écran | Après déverrouillage physique, quitter la page Wi-Fi et ouvrir **Miroir de l’écran** directement sur le bureau web (`#mirror`). Cocher « Envoyer les clics » pour piloter l’écran logique. Pas de contrôle de Mini vMac ni de l’étalonnage. |
 
 Détails techniques : [Maclock Plus](MACLOCK-PLUS.md), [intégrations](NETWORK-PLUS.md)
 et [autorisations](local-access.md).

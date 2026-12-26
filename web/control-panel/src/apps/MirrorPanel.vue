@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onBeforeUnmount } from "vue";
+import { ref, onMounted, onBeforeUnmount } from "vue";
 const props = defineProps({ language: Number });
 const l = (...words) => words[props.language] || words[0];
 const canvas = ref(null), enabled = ref(false), error = ref(""), ready = ref(false);
@@ -55,16 +55,34 @@ async function tap(event) {
   } catch(e) { if (e.name !== "AbortError") error.value=e.message; }
   finally { tapped=false; }
 }
+onMounted(connect);
 onBeforeUnmount(stop);
 </script>
 <template>
-  <details data-section="mirror" @toggle="$event.target.open ? connect() : stop()">
-    <summary>{{ l("Screen mirror","Miroir de l’écran","Pantalla remota","Bildschirmspiegel","Schermo remoto") }}</summary>
-    <div class="stack">
-      <canvas ref="canvas" width="304" height="224" style="width:100%;max-width:608px;background:black;image-rendering:pixelated" :style="{cursor:enabled?'crosshair':'default'}" @click="tap"></canvas>
-      <label style="display:flex"><input type="checkbox" v-model="enabled" :disabled="!ready">{{l("Send taps","Envoyer les clics","Enviar toques","Klicks senden","Invia tocchi")}}</label>
-      <output>{{error}}</output>
-      <button v-if="error" @click="connect">{{l("Retry","Réessayer","Reintentar","Erneut","Riprova")}}</button>
-    </div>
-  </details>
+  <div class="mirror" data-section="mirror">
+    <canvas ref="canvas" width="304" height="224" :class="{ interactive: enabled }" @click="tap"></canvas>
+    <label class="switch-label">
+      <input type="checkbox" v-model="enabled" :disabled="!ready">
+      {{ l("Send taps","Envoyer les clics","Enviar toques","Klicks senden","Invia tocchi") }}
+    </label>
+    <output v-if="error">{{ error }}</output>
+    <button v-if="error" class="mac-button" type="button" @click="connect">{{ l("Retry","Réessayer","Reintentar","Erneut","Riprova") }}</button>
+  </div>
 </template>
+
+<style scoped>
+.mirror {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+canvas {
+  width: min(100%, 608px);
+  height: auto;
+  background: black;
+  image-rendering: pixelated;
+}
+.interactive { cursor: crosshair; }
+</style>

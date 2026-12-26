@@ -38,6 +38,7 @@ import ControlPanelNotice from "./components/ControlPanelNotice.vue";
 import RestoreConfirmationDialog from "./components/RestoreConfirmationDialog.vue";
 import DeleteSoundConfirmationDialog from "./components/DeleteSoundConfirmationDialog.vue";
 import PlusApp from "./apps/PlusApp.vue";
+import MirrorPanel from "./apps/MirrorPanel.vue";
 import AppearanceApp from "./apps/AppearanceApp.vue";
 import LocationApp from "./apps/LocationApp.vue";
 import MqttApp from "./apps/MqttApp.vue";
@@ -95,7 +96,8 @@ const launcherApps = [
   { id: "minivmac", titleKey: "miniVmacFiles", icon: 11 },
   { id: "faceEditor", titleKey: "faceEditor", icon: 12 },
   { id: "loadingEditor", titleKey: "loadingEditor", icon: 13 },
-  { id: "plus", titleKey: "maclockPlus", icon: 3 },
+  { id: "mirror", titleKey: "screenMirror", icon: 18 },
+  { id: "plus", titleKey: "maclockPlus" },
 ];
 
 const panelState = ref(null);
@@ -900,6 +902,7 @@ onBeforeUnmount(() => {
             :close-label="t('closeWindow', { title: activeAppTitle })"
             @close="closeActiveApp()"
           >
+            <MirrorPanel v-if="activeApp === 'mirror'" :language="currentLanguage" />
             <PlusApp v-if="activeApp === 'plus'" :language="currentLanguage" :faces="faceOptions" :sounds="sounds" />
             <AppearanceApp
               v-if="activeApp === 'appearance'"

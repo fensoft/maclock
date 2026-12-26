@@ -5,7 +5,6 @@ import PlusPane from "./PlusPane.vue";
 const props = defineProps({ language: Number, faces: Array, sounds: Array });
 const l = (...values) => values[props.language] || values[0];
 import LivePanel from "./LivePanel.vue";
-import MirrorPanel from "./MirrorPanel.vue";
 </script>
 <template>
   <div class="plus-app">
@@ -85,7 +84,6 @@ import MirrorPanel from "./MirrorPanel.vue";
     </PlusPane>
     <h3>{{ l("Local control","Contrôle local","Control local","Lokale Steuerung","Controllo locale") }}</h3>
     <LivePanel :language="language" />
-    <MirrorPanel :language="language" />
     <h3>{{ l("Connected services","Services connectés","Servicios conectados","Netzwerkdienste","Servizi connessi") }}</h3>
     <PlusNetwork :language="language" />
   </div>

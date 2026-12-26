@@ -174,7 +174,7 @@ main {
   outline-offset: 1px;
 }
 
-/* 18 columns of 32 px sprites. Preview labels override the desktop row. */
+/* 19 columns of 32 px sprites. Preview labels override the desktop row. */
 [data-icon-set="classic"] { --icon-row: 0%; }
 [data-icon-set="mini"] { --icon-row: 100%; }
 
@@ -184,8 +184,8 @@ main {
   width: var(--icon-size, 32px);
   height: var(--icon-size, 32px);
   background: url("./assets/icons/maclock.png") no-repeat;
-  background-size: 1800% 200%;
-  background-position: calc(var(--icon-column) * 100% / 17) var(--icon-row, 0%);
+  background-size: 1900% 200%;
+  background-position: calc(var(--icon-column) * 100% / 18) var(--icon-row, 0%);
   image-rendering: pixelated;
 }
 

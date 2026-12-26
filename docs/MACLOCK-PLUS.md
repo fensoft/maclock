@@ -93,7 +93,8 @@ notifications are sent. The ordinary HTTP status loop remains the fallback.
 
 ## Screen mirror
 
-Enable **Web access** on the device before opening the mirror. It requests a
+Enable **Web access** on the device, then open **Screen mirror** directly from
+the web desktop (`#mirror`). It requests a
 304×224 RGB565 image twice per second. Turn on **Send taps** to control the
 logical screen. Local touch wins. The preview is unavailable in Mini vMac,
 the Wi-Fi access page, setup, transfers and calibration. The PSRAM buffer is

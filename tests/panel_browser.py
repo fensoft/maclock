@@ -1,6 +1,7 @@
 """Opt-in browser checks against a disposable headless Maclock, not a live clock."""
 import io
 import os
+from pathlib import Path
 import random
 import unittest
 from urllib.parse import urlsplit
@@ -61,7 +62,7 @@ class PanelBrowser(unittest.TestCase):
                 page = self.panel(language, width)
                 expect(page.locator("html")).to_have_attribute("lang", code)
                 apps = page.locator(".desktop-app").evaluate_all("items => items.map(el => el.dataset.app)")
-                self.assertEqual(len(apps), 15)
+                self.assertEqual(len(apps), 16)
                 for name in ["launcher", *apps]:
                     if name != "launcher":
                         page.locator(f'[data-app="{name}"]').press("Enter")
@@ -166,6 +167,57 @@ class PanelBrowser(unittest.TestCase):
         self.assertTrue(launched.value.ok)
         self.assertEqual(errors, [])
 
+    def test_mirror_icon_themes(self):
+        page = self.panel(0, 1000)
+        workshop = self.browser.new_page()
+        workshop.goto((Path(__file__).resolve().parents[1] / "docs/icones-maclock.html").as_uri() + "#mirror")
+
+        # Grid positions can be fractional. Align both icons before capturing
+        # so Chrome doesn't include a different extra row or column.
+        def capture(icon):
+            icon.evaluate("el => el.setAttribute('data-capture', '')")
+            try:
+                return icon.screenshot(style="""
+                    [data-capture] {
+                        position: fixed; top: 0; left: 0; z-index: 9999;
+                        background-color: white !important;
+                    }
+                """)
+            finally:
+                icon.evaluate("el => el.removeAttribute('data-capture')")
+
+        for theme, choice in (("classic", "Mac en direct"), ("mini", "Aperçu en direct")):
+            page.locator('[data-app="appearance"]').press("Enter")
+            page.locator(f'input[name="iconSet"][value="{theme}"]').check()
+            page.keyboard.press("Escape")
+            actual = page.locator('[data-app="mirror"] > :first-child')
+            expected = workshop.locator(".choice").filter(has_text=choice).locator("svg")
+            self.assertEqual(capture(actual), capture(expected), theme)
+
+    def test_mirror_from_desktop(self):
+        page = self.panel(1, 320)
+        icon = page.locator('[data-app="mirror"]')
+        expect(icon).to_contain_text("Miroir de l’écran")
+        icon.press("Enter")
+        expect(page).to_have_url(self.base + "/#mirror")
+        pane = page.locator('[data-section="mirror"]')
+        allow = pane.get_by_role("checkbox")
+        expect(allow).to_be_enabled()
+        expect(allow).not_to_be_checked()
+        allow.check()
+        with page.expect_response(lambda r: r.url.endswith("/api/plus/tap")) as response:
+            pane.locator("canvas").click(position={"x": 20, "y": 20})
+        self.assertTrue(response.value.ok)
+        page.keyboard.press("Escape")
+        expect(icon).to_be_focused()
+        page.goto(self.base + "/#mirror")
+        expect(allow).to_be_enabled()
+        expect(allow).not_to_be_checked()
+        page.keyboard.press("Escape")
+        page.locator('[data-app="plus"]').press("Enter")
+        expect(page.locator(".plus-app")).to_be_visible()
+        expect(pane).to_have_count(0)
+
     def test_plus_workflows(self):
         page = self.panel(1, 320)
         errors = []
@@ -173,20 +225,13 @@ class PanelBrowser(unittest.TestCase):
         page.locator('[data-app="plus"]').press("Enter")
         expect(page.locator(".plus-app")).to_be_visible()
         for name in ("floppy", "rotation", "pomodoro", "history", "world", "countdown", "theme", "jukebox",
-                     "live", "mirror", "variables", "dashboard", "webhooks", "notifications",
+                     "live", "variables", "dashboard", "webhooks", "notifications",
                      "calendar", "rss", "rss2"):
             with self.subTest(section=name):
                 pane = page.locator(f'details[data-section="{name}"]')
                 pane.locator("summary").click()
                 if name == "live":
                     expect(pane.locator("strong")).to_contain_text("LIVE")
-                elif name == "mirror":
-                    allow = pane.get_by_role("checkbox")
-                    expect(allow).to_be_enabled()
-                    allow.check()
-                    with page.expect_response(lambda r: r.url.endswith("/api/plus/tap")) as response:
-                        pane.locator("canvas").click(position={"x": 20, "y": 20})
-                    self.assertTrue(response.value.ok)
                 else:
                     expect(pane.locator("footer button").last).to_be_enabled()
                     if name == "floppy":

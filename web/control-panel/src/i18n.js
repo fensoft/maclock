@@ -22,6 +22,7 @@ const translations = [
     welcome:
       "Adjust your clock from any computer or phone on the same network. Changes are saved directly to Maclock.",
     connected: "Connected locally",
+    screenMirror: "Screen mirror",
     maclockPlus: "Maclock Plus",
     launcherTitle: "Control Panels",
     launcherMouseHint:
@@ -266,6 +267,7 @@ const translations = [
     welcome:
       "Réglez votre horloge depuis un ordinateur ou un téléphone connecté au même réseau. Les modifications sont enregistrées directement dans Maclock.",
     connected: "Connecté localement",
+    screenMirror: "Miroir de l’écran",
     maclockPlus: "Maclock Plus",
     launcherTitle: "Panneaux de contrôle",
     launcherMouseHint:
@@ -503,6 +505,7 @@ const translations = [
     welcome:
       "Ajusta el reloj desde cualquier ordenador o teléfono conectado a la misma red. Los cambios se guardan directamente en Maclock.",
     connected: "Conectado localmente",
+    screenMirror: "Pantalla remota",
     maclockPlus: "Maclock Plus",
     launcherTitle: "Paneles de control",
     launcherMouseHint:
@@ -740,6 +743,7 @@ const translations = [
     welcome:
       "Stelle deine Uhr von jedem Computer oder Telefon im selben Netzwerk ein. Änderungen werden direkt in Maclock gespeichert.",
     connected: "Lokal verbunden",
+    screenMirror: "Bildschirmspiegel",
     maclockPlus: "Maclock Plus",
     launcherTitle: "Kontrollfelder",
     launcherMouseHint:
@@ -977,6 +981,7 @@ const translations = [
     welcome:
       "Regola l’orologio da qualsiasi computer o telefono connesso alla stessa rete. Le modifiche vengono salvate direttamente in Maclock.",
     connected: "Connesso localmente",
+    screenMirror: "Schermo remoto",
     maclockPlus: "Maclock Plus",
     launcherTitle: "Pannelli di controllo",
     launcherMouseHint:
