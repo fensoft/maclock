@@ -140,6 +140,7 @@ static void append_timers(JsonDocument &document, const ControlPanelSnapshot &sn
     {
         JsonObject timer = timers.add<JsonObject>();
         timer["active"] = slot.active;
+        timer["paused"] = slot.paused;
         timer["remaining"] = slot.remaining_seconds;
         if (!compact)
         {

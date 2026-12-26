@@ -37,6 +37,7 @@ export function useStatusPolling(panelState) {
         const slot = panelState.value.timers[index];
         if (!slot || !timer) return;
         slot.active = timer.active;
+        slot.paused = !!timer.paused;
         slot.remaining = timer.remaining || 0;
       });
       panelState.value.screensaver.active =

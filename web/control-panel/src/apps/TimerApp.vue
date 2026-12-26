@@ -32,7 +32,7 @@ function countdown(seconds) {
         :class="{ active: timer.active }"
         aria-live="polite"
       >
-        {{ timer.active ? countdown(timer.remaining) : t("ready") }}
+        {{ timer.paused ? "Ⅱ " : "" }}{{ timer.active ? countdown(timer.remaining) : t("ready") }}
       </div>
 
       <label class="field">

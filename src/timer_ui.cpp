@@ -700,7 +700,7 @@ void TimerView::enter(uint32_t now_ms, bool resume)
         lv_obj_set_flag(control, LV_OBJ_FLAG_HIDDEN, model.showing_active);
     lv_obj_set_flag(model.ui.stop_button, LV_OBJ_FLAG_HIDDEN, !model.showing_active);
     lv_obj_set_flag(model.ui.status, LV_OBJ_FLAG_HIDDEN, !model.showing_active);
-    lv_label_set_text(model.ui.status, tr("Running in background"));
+    lv_label_set_text(model.ui.status, tr(service_.paused(index) ? "Pause" : "Running in background"));
 }
 
 void TimerView::show(uint32_t now_ms)
@@ -748,5 +748,5 @@ void TimerView::refreshLanguage()
     lv_label_set_text(
         model.ui.finished_help,
         tr("Press Clock or Alarm to dismiss"));
-    lv_label_set_text(model.ui.status, tr("Running in background"));
+    lv_label_set_text(model.ui.status, tr(service_.paused(model.selected) ? "Pause" : "Running in background"));
 }

@@ -44,6 +44,7 @@ struct ControlPanelUpcomingAlarm
 struct ControlPanelTimer
 {
     bool active = false;
+    bool paused = false;
     char label[kTimerLabelMaxLength + 1] = "";
     uint16_t minutes = 25;
     uint32_t remaining_seconds = 0;

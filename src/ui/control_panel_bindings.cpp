@@ -85,6 +85,7 @@ ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
     {
         auto &slot = snapshot.timers[i];
         slot.active = timer_service_.active(i);
+        slot.paused = timer_service_.paused(i);
         slot.minutes = timer_service_.selectedMinutes(i);
         slot.remaining_seconds = timer_service_.remainingSeconds(now, i);
         slot.volume = timer_service_.volumeIndex(i);
@@ -151,6 +152,7 @@ MaclockApp::controlPanelConfiguration()
         slot = snapshot.timers[i];
         strlcpy(slot.sound, timer().soundPreference(i), sizeof(slot.sound));
         slot.active = false;
+        slot.paused = false;
         slot.remaining_seconds = 0;
     }
     configuration.mqtt.present = true;

@@ -228,6 +228,12 @@ class CompanionTests(unittest.TestCase):
             timers = json.load(response)["timers"]
         self.assertGreater(timers[0]["remaining"], 0)
         self.assertEqual(timers[1]["remaining"], 0)
+        req = Request(root + "plus/tap", b"x=150&y=160", {"X-Maclock-Remote": "1"})
+        with urlopen(req, timeout=5) as response:
+            self.assertEqual(response.status, 200)
+        time.sleep(.25)
+        with urlopen(root + "state", timeout=5) as response:
+            self.assertTrue(json.load(response)["timers"][0]["paused"])
 
     def test_mirror_access(self):
         import time
