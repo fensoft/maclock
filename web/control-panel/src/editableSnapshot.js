@@ -31,8 +31,10 @@ export function editableSnapshot(appId, panelState) {
       ]);
     case "location":
       return copyFields(panelState.value.location, ["city", "country"]);
-    case "screensaver":
-      return copyFields(panelState.value.screensaver, ["mode", "delay"]);
+    case "screensaver": {
+      const { mode, delay, scene } = panelState.value.screensaver;
+      return { mode, delay, ...(scene ? { scene: JSON.stringify(scene) } : {}) };
+    }
     case "timer":
       return panelState.value.timers.map(timer =>
         copyFields(timer, ["minutes", "sound", "volume", "label"]),

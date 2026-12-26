@@ -41,6 +41,11 @@ revient à l’heure, sauf si le jukebox joue ou qu’une notification est activ
 | Jukebox | Ajouter jusqu’à 12 MP3 installés dans l’ordre souhaité. Liste vide : tous les sons. Sur l’appareil, avancer, reculer ou arrêter. Les barres indiquent les pics des échantillons décodés. |
 | Diagnostic interactif | Vérifier les coordonnées, le codeur et les boutons. RGB fait défiler cinq couleurs. I²C interroge les adresses connues. Son joue un effet de test. |
 
+## Économiseurs
+
+Le [studio d’économiseurs](SAVER-STUDIO.md) permet de composer une scène
+animée depuis le panneau web puis de la lire sur l’horloge sans navigateur.
+
 ## Création de cadrans
 
 Ouvrir **Éditeur de cadrans**, et non la rubrique Maclock Plus. Les contrôles

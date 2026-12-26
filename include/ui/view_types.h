@@ -482,6 +482,8 @@ public:
     bool render_paused = false;
     uint32_t custom_last_refresh_ms = 0;
     lv_obj_t *screensaver;
+    lv_obj_t *studio_root = nullptr;
+    uint32_t studio_started_ms = 0;
     lv_obj_t *screensaver_star_layer;
     lv_obj_t *screensaver_stars[kScreensaverStarCount];
     int16_t screensaver_star_x[kScreensaverStarCount];

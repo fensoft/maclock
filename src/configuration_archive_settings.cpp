@@ -1,3 +1,4 @@
+#include "saver_scene_json.h"
 #include "configuration_archive_internal.h"
 #include <ArduinoJson.h>
 #include <cmath>
@@ -86,6 +87,7 @@ void serialize_configuration(
         configuration.settings.time_format.hour_format);
     settings["showSeconds"] =
         configuration.settings.time_format.show_seconds;
+    saver_scene::write(settings["saverScene"].to<JsonObject>(), configuration.settings.saver_scene);
     settings["screensaverMode"] = static_cast<uint8_t>(
         configuration.settings.screensaver_mode);
     settings["screensaverDelay"] =
@@ -335,6 +337,9 @@ bool deserialize_configuration(
                 ScreensaverMode::Count) -
                 1,
             value))
+        goto invalid_settings;
+    if (!settings["saverScene"].isNull() &&
+        !saver_scene::read(settings["saverScene"], configuration.settings.saver_scene))
         goto invalid_settings;
     configuration.settings.screensaver_mode =
         static_cast<ScreensaverMode>(value);

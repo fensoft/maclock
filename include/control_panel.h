@@ -121,7 +121,7 @@ public:
         const char *loading_screen) = 0;
     virtual bool applyControlScreensaver(
         ScreensaverMode mode, uint8_t delay_index,
-        bool launch_now) = 0;
+        bool launch_now, const SaverScene *scene = nullptr) = 0;
     virtual bool applyControlAlarm(
         size_t index, const ControlPanelAlarm &alarm) = 0;
     virtual bool applyControlTimer(

@@ -386,6 +386,13 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     night.enabled = false;
     if (!app.applyControlNightMode(night))
         return false;
+    if (!app.applyControlScreensaver(ScreensaverMode::Studio, 0, true)) return false;
+    app.tick();
+    if (!clock.studio_root || !save("studio-start")) return false;
+    clock.studio_started_ms -= 2600;
+    clock.screensaver_last_move_ms = 0;
+    clock.updateScreensaver(snapshot);
+    if (!save("studio-moved")) return false;
     for (auto mode : {ScreensaverMode::BouncingMac, ScreensaverMode::Starfield})
     {
         if (!app.applyControlScreensaver(mode, 0, true))

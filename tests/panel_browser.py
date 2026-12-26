@@ -124,6 +124,48 @@ class PanelBrowser(unittest.TestCase):
         expect(selected).to_have_count(1)
         self.assertEqual(errors, [])
 
+    def test_saver_studio_and_time_slots(self):
+        page = self.panel(0, 360)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.locator('[data-app="alarms"]').press("Enter")
+        expect(page.locator(".alarm-card")).to_have_count(8)
+        with page.expect_response(lambda r: r.url.endswith("/api/alarm")) as saved:
+            page.locator('.alarm-card input[type=text]').last.fill("Weekend")
+        self.assertTrue(saved.value.ok)
+        page.keyboard.press("Escape")
+        page.locator('[data-app="timer"]').press("Enter")
+        timers = page.locator(".timer-grid .alarm-card")
+        expect(timers).to_have_count(3)
+        for index in (0, 2):
+            timers.nth(index).get_by_role("button", name="Start", exact=True).click()
+            expect(timers.nth(index).locator(".timer-display")).to_have_class("timer-display active")
+        expect(timers.nth(1).locator(".timer-display")).to_have_class("timer-display")
+        timers.first.get_by_role("button", name="Cancel", exact=True).click()
+        expect(timers.first.locator(".timer-display")).to_have_class("timer-display")
+        expect(timers.last.locator(".timer-display")).to_have_class("timer-display active")
+        page.keyboard.press("Escape")
+        page.locator('[data-app="screensaver"]').press("Enter")
+        page.get_by_role("button", name="Screensaver editor", exact=False).first.click()
+        studio = page.locator("fieldset.studio")
+        expect(studio.locator("canvas")).to_be_visible()
+        expect(studio.locator(".layer")).to_have_count(3)
+        studio.get_by_role("button", name="Add", exact=False).first.click()
+        expect(studio.locator(".layer")).to_have_count(4)
+        studio.locator(".settings select").first.select_option("1")
+        with page.expect_response(lambda r: r.url.endswith("/api/screensaver") and
+                                  "Maclock" in (r.request.post_data or "")) as saved:
+            studio.locator('input[type=text]').fill("Maclock")
+        self.assertTrue(saved.value.ok)
+        studio.get_by_role("button", name="Animate", exact=True).click()
+        expect(studio.get_by_role("button", name="Start positions")).to_be_visible()
+        self.assertLessEqual(studio.evaluate("el => el.scrollWidth - el.clientWidth"), 1)
+        with page.expect_response(lambda r: r.url.endswith("/api/screensaver") and
+                                  "launch" in (r.request.post_data or "")) as launched:
+            studio.get_by_role("button", name="Launch now", exact=True).click()
+        self.assertTrue(launched.value.ok)
+        self.assertEqual(errors, [])
+
     def test_plus_workflows(self):
         page = self.panel(1, 320)
         errors = []

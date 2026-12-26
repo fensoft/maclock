@@ -1,3 +1,4 @@
+#include "saver_scene_json.h"
 #include "checked_preferences.h"
 #include "settings_store.h"
 
@@ -117,6 +118,9 @@ AppSettings SettingsStore::load()
         HourFormat::Hour24, HourFormat::Count);
     settings.time_format.show_seconds =
         preferences_.getBool("show_seconds", false);
+    const String scene = preferences_.getString("saver_scene", "");
+    if (scene.length())
+        saver_scene::parse(scene.c_str(), settings.saver_scene);
     settings.screensaver_mode = load_enum(
         preferences_, "screen_mode",
         ScreensaverMode::Off, ScreensaverMode::Count);
@@ -218,6 +222,18 @@ bool SettingsStore::saveTimeFormat(
     return ChangedPreferences(preferences_).putUChar(
                "hour_format", static_cast<uint8_t>(value.hour_format)) == 1 &&
            ChangedPreferences(preferences_).putBool("show_seconds", value.show_seconds) == 1;
+}
+
+bool SettingsStore::saveSaverScene(const SaverScene &scene)
+{
+    JsonDocument document;
+    saver_scene::write(document.to<JsonObject>(), scene);
+    String json;
+    if (document.overflowed())
+        return false;
+    serializeJson(document, json);
+    return json.length() == measureJson(document) &&
+        savePreferenceText(preferences_, "saver_scene", json.c_str());
 }
 
 bool SettingsStore::saveScreensaverMode(ScreensaverMode value)

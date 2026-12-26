@@ -86,7 +86,7 @@ public:
         const char *loading_screen) override;
     bool applyControlScreensaver(
         ScreensaverMode mode, uint8_t delay_index,
-        bool launch_now) override;
+        bool launch_now, const SaverScene *scene = nullptr) override;
     bool applyControlAlarm(
         size_t index, const ControlPanelAlarm &alarm) override;
     bool applyControlTimer(

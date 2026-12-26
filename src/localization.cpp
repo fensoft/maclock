@@ -149,6 +149,7 @@ static const Translation g_translations[] = {
     {"Rainy Window", "Fenêtre pluvieuse", "Ventana lluviosa", "Regenfenster", "Finestra piovosa"},
     {"Fireworks", "Feux d’artifice", "Fuegos artificiales", "Feuerwerk", "Fuochi d’artificio"},
     {"Photo Slideshow", "Diaporama photo", "Presentación de fotos", "Foto-Diashow", "Presentazione foto"},
+    {"Saver Studio", "Création perso", "Diseño propio", "Eigener Entwurf", "Personalizzato"},
     {"Stars", "Étoiles", "Estrellas", "Sterne", "Stelle"},
     {"Mac Logo", "Logo Mac", "Logo Mac", "Mac-Logo", "Logo Mac"},
     {"Matrix", "Matrix", "Matrix", "Matrix", "Matrix"},

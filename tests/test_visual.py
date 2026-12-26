@@ -144,7 +144,8 @@ class Visual(unittest.TestCase):
 
         faces = {p.parent.name for p in (ROOT / "data/clockface").glob("*/clockface.json")}
         self.assertEqual(len({frames[name] for name in faces}), len(faces))
-        for name in faces | {"bounce", "stars"}:
+        self.assertNotEqual(frames["studio-start"], frames["studio-moved"])
+        for name in faces | {"bounce", "stars", "studio-start", "studio-moved"}:
             with self.subTest(name=name):
                 region = crop(name, 30, 32, 244, 160)
                 self.assertNotEqual(region, region[:3] * (244 * 160))

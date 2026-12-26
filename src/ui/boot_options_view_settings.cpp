@@ -435,7 +435,7 @@ const char *screensaver_mode_text(ScreensaverMode mode)
         "Clocks", "Random", "Flying Toasters", "Marquee Message",
         "Digital Rain Clock", "Mystify", "Aquarium", "Game of Life",
         "Maze", "Error Parade", "Rainy Window", "Fireworks",
-        "Photo Slideshow"};
+        "Photo Slideshow", "Saver Studio"};
     const uint8_t index = static_cast<uint8_t>(mode);
     return tr(index < SCREENSAVER_MODE_COUNT ? names[index] : names[0]);
 }

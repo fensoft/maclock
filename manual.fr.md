@@ -112,6 +112,10 @@ une alarme est active. L’aperçu de l’éditeur ne change pas le cadran de la
 
 ## 6. Économiseurs d’écran
 
+Dans le panneau web, ouvrez **Économiseur d’écran → Éditeur d’économiseurs**
+pour créer votre propre animation. [Guide détaillé du studio](docs/SAVER-STUDIO.md).
+
+
 Ouvrez **Affichage > Économiseur**. Le bouton **Lecture** prévisualise un choix
 sans modifier celui qui est enregistré. **Aléatoire** alterne les modes et
 **Désactivé** coupe le lancement automatique.
@@ -209,7 +213,7 @@ météo, recherche les mises à jour et propose son panneau web.
 
 ## 12. Panneau de contrôle web
 
-**[Maclock Plus : les 28 fonctionnalités](docs/MACLOCK-PLUS.fr.md)** · Sur l’appareil,
+**[Maclock Plus : bureau et applications](docs/MACLOCK-PLUS.fr.md)** · Sur l’appareil,
 ouvrir **Configuration → Système → Outils → Maclock Plus**. Dans le navigateur,
 choisir **Maclock Plus** ou **Éditeur de cadrans** pour les outils de création.
 

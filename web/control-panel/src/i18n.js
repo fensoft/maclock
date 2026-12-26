@@ -1763,8 +1763,32 @@ const loadingTranslations = [
   { loadingScreen: "Schermata di caricamento", firstAvailable: "Prima disponibile", previewLoadingScreen: "Anteprima schermata di caricamento", loadingPreviewStarted: "Anteprima schermata di caricamento avviata", rename: "Rinomina", delete: "Elimina" },
 ];
 
-// Face Editor strings are kept together because the editor is a self-contained tool.
+// The screensaver and face editors share layer names and controls.
 export const faceEditorTranslations = {
+  saverStudio: ["Saver Studio", "Création perso", "Diseño propio", "Eigener Entwurf", "Personalizzato"],
+  studioEditor: ["Screensaver editor", "Éditeur d’économiseurs", "Editor de salvapantallas", "Bildschirmschoner-Editor", "Editor salvaschermo"],
+  studioTime: ["Time", "Heure", "Hora", "Uhrzeit", "Ora"],
+  studioSquare: ["Square", "Carré", "Cuadrado", "Quadrat", "Quadrato"],
+  studioStill: ["Still", "Fixe", "Fijo", "Unbewegt", "Fermo"],
+  studioBounce: ["Bounce", "Rebond", "Rebote", "Abprallen", "Rimbalzo"],
+  studioHorizontal: ["Horizontal", "Horizontal", "Horizontal", "Waagerecht", "Orizzontale"],
+  studioVertical: ["Vertical", "Vertical", "Vertical", "Senkrecht", "Verticale"],
+  studioStart: ["Start positions", "Positions de départ", "Posiciones iniciales", "Startpositionen", "Posizioni iniziali"],
+  studioPlay: ["Animate", "Animer", "Animar", "Animieren", "Anima"],
+  studioLayers: ["Layers", "Calques", "Capas", "Ebenen", "Livelli"],
+  studioBack: ["Move back", "Reculer", "Enviar atrás", "Nach hinten", "Indietro"],
+  studioFront: ["Move forward", "Avancer", "Traer adelante", "Nach vorne", "Avanti"],
+  studioMotion: ["Motion", "Mouvement", "Movimiento", "Bewegung", "Movimento"],
+  studioColor: ["Color", "Couleur", "Color", "Farbe", "Colore"],
+  studioSize: ["Size", "Taille", "Tamaño", "Größe", "Dimensione"],
+  studioSpeed: ["Speed", "Vitesse", "Velocidad", "Geschwindigkeit", "Velocità"],
+  studioHelp: [
+    "Changes save automatically to Maclock. The preview uses your browser’s time and fonts.",
+    "Maclock enregistre automatiquement vos modifications. L’aperçu utilise l’heure et les polices du navigateur.",
+    "Maclock guarda los cambios automáticamente. La vista previa usa la hora y las fuentes del navegador.",
+    "Maclock speichert Änderungen automatisch. Die Vorschau verwendet Uhrzeit und Schriften des Browsers.",
+    "Maclock salva automaticamente le modifiche. L’anteprima usa l’ora e i caratteri del browser.",
+  ],
   editorGifImport: ["Import image / GIF…","Importer une image / GIF…","Importar imagen / GIF…","Bild / GIF importieren…","Importa immagine / GIF…"],
   editorGifReading: ["Preparing animation…","Préparation de l’animation…","Preparando animación…","Animation wird vorbereitet…","Preparazione animazione…"],
   editorGifError: ["Choose an animated GIF (up to 4 MB, 256 frames).","Choisissez un GIF animé (4 Mo, 256 images max.).","Elige un GIF animado (máx. 4 MB y 256 fotogramas).","Animiertes GIF wählen (max. 4 MB, 256 Bilder).","Scegli una GIF animata (max 4 MB, 256 fotogrammi)."],

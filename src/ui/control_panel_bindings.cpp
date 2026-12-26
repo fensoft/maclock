@@ -198,7 +198,7 @@ bool MaclockApp::applyControlConfiguration(
         !applyControlScreensaver(
             configuration.settings.screensaver_mode,
             configuration.settings.screensaver_delay_index,
-            false) ||
+            false, &configuration.settings.saver_scene) ||
         !applyControlNightMode(
             configuration.settings.night_mode) ||
         !applyControlChime(
@@ -344,7 +344,7 @@ bool MaclockApp::applyControlAppearance(
 
 bool MaclockApp::applyControlScreensaver(
     ScreensaverMode mode, uint8_t delay_index,
-    bool launch_now)
+    bool launch_now, const SaverScene *scene)
 {
     if (static_cast<uint8_t>(mode) >=
             static_cast<uint8_t>(
@@ -357,6 +357,16 @@ bool MaclockApp::applyControlScreensaver(
           current_state_ == UiState::Emulator)))
     {
         return false;
+    }
+
+    if (scene)
+    {
+        if (!settingsStore().saveSaverScene(*scene))
+            return false;
+        settings_.saver_scene = *scene;
+        if (ui_.clock.screensaver_active &&
+            ui_.clock.screensaver_active_mode == ScreensaverMode::Studio)
+            ui_.clock.activateScreensaverMode(ScreensaverMode::Studio, true);
     }
 
     if (launch_now)

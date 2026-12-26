@@ -1,3 +1,4 @@
+import { defaultScene } from "./saverStudio.js";
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
 const demoState = {
@@ -41,6 +42,7 @@ const demoState = {
   },
   screensaver: {
     mode: 1,
+    scene: defaultScene(),
     delay: 1,
     active: false,
   },
@@ -340,6 +342,7 @@ function applyDemo(path, values) {
         : "Disabled";
   } else if (path === "/api/screensaver") {
     Object.assign(demoState.screensaver, {
+      ...(values.scene ? { scene: JSON.parse(values.scene) } : {}),
       mode: number("mode"),
       delay: number("delay"),
       active: values.action === "launch",

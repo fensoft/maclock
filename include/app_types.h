@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include "audio_volume.h"
+#include "saver_scene.h"
 #include "localization.h"
 #include "regional_settings.h"
 
@@ -95,6 +96,7 @@ enum class ScreensaverMode : uint8_t
     RainyWindow,
     Fireworks,
     PhotoSlideshow,
+    Studio,
     Count
 };
 
@@ -146,6 +148,7 @@ struct AppSettings
     FaceCustomizationSettings face_customization;
     TimeFormatSettings time_format;
     ScreensaverMode screensaver_mode = ScreensaverMode::Off;
+    SaverScene saver_scene;
     uint8_t screensaver_delay_index = 1;
     BootBrightness boot_brightness = BootBrightness::Latest;
     bool boot_floppy_emulator = false;

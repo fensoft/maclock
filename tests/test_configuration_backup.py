@@ -389,6 +389,46 @@ class BackupTests(unittest.TestCase):
     def test_loading_revision_write_failures(self):
         self.check_revision_failures("loading", "custom")
 
+    def test_saver_studio_validates_persists_launches_and_restores(self):
+        def saver(action="save", status=200, **fields):
+            request = urlencode(dict(action=action, mode=19, delay=1, **fields)).encode()
+            try:
+                response = urlopen(self.base.split("configuration/")[0] + "screensaver", request, timeout=5)
+            except HTTPError as exc:
+                response = exc
+            with response:
+                self.assertEqual(response.status, status, response.read())
+
+        def state():
+            with urlopen(self.base.split("configuration/")[0] + "state", timeout=5) as response:
+                return json.load(response)["screensaver"]
+
+        initial = self.archive["configuration.json"]
+        scene = state()["scene"]
+        scene["layers"].append(dict(kind=1, motion=3, x=100, y=0, size=1, speed=40,
+                                    color="#ffff00", text="À demain"))
+        saver(scene=json.dumps(scene))
+        for invalid in [dict(layers=[]), dict(layers=scene["layers"] * 2),
+                        dict(background="#zzzzzz"), dict(layers=[dict(scene["layers"][0], x=101)]),
+                        dict(layers=[dict(scene["layers"][0], text="é" * 25)])]:
+            saver(status=400, scene=json.dumps({**scene, **invalid}))
+        self.stop()
+        self.start()
+        self.assertEqual(state()["mode"], 19)
+        self.assertEqual(state()["scene"], scene)
+        self.assertEqual(json.loads(self.archive["configuration.json"])["settings"]["saverScene"], scene)
+        saver("launch")
+        for _ in range(40):
+            if state()["active"]:
+                break
+            time.sleep(0.05)
+        self.assertTrue(state()["active"])
+        self.restore({"configuration.json": initial})
+        self.stop()
+        self.start()
+        self.assertEqual(state()["scene"], json.loads(initial)["settings"]["saverScene"])
+        self.assertEqual(state()["mode"], 0)
+
     def test_project_revision_and_selection_survive_restart(self):
         def post(path, status=200, **fields):
             url = self.base.split("configuration/")[0] + path

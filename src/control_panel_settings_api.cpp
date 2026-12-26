@@ -1,3 +1,4 @@
+#include "saver_scene_json.h"
 #include "project_file.h"
 #include "control_panel.h"
 
@@ -192,6 +193,7 @@ static void send_state(ControlPanelService &panel)
             snapshot.settings.screensaver_mode);
     screensaver["delay"] =
         snapshot.settings.screensaver_delay_index;
+    saver_scene::write(screensaver["scene"].to<JsonObject>(), snapshot.settings.saver_scene);
     screensaver["active"] =
         snapshot.screensaver_active;
 
@@ -450,6 +452,13 @@ static void apply_screensaver(ControlPanelService &panel)
     uint32_t delay = 0;
     const String action = panel.state().server.arg("action");
     const bool launch_now = action == "launch";
+    SaverScene scene;
+    const bool has_scene = panel.state().server.hasArg("scene");
+    if (has_scene && !saver_scene::parse(panel.state().server.arg("scene").c_str(), scene))
+    {
+        send_result(panel, false, "Invalid saver scene", 400);
+        return;
+    }
     if ((!launch_now && action != "save") ||
         !read_uint(panel,
             "mode", 0,
@@ -471,7 +480,7 @@ static void apply_screensaver(ControlPanelService &panel)
         panel.state().events->applyControlScreensaver(
             static_cast<ScreensaverMode>(mode),
             static_cast<uint8_t>(delay),
-            launch_now);
+            launch_now, has_scene ? &scene : nullptr);
     send_result(panel,
         applied,
         applied

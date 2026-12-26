@@ -20,6 +20,7 @@ public:
     bool saveFaceCustomization(
         const FaceCustomizationSettings &value);
     bool saveTimeFormat(const TimeFormatSettings &value);
+    bool saveSaverScene(const SaverScene &scene);
     bool saveScreensaverMode(ScreensaverMode value);
     bool saveScreensaverDelay(uint8_t value);
     bool saveBootBrightness(BootBrightness value);

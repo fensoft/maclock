@@ -44,6 +44,9 @@ export function useAutosave({ activeApp, panelState, editableSnapshot, busy, onS
         }
         if (indexed) values.index = index;
         if (section === "location") values.country = String(values.country || "").trim().toUpperCase();
+        // A mode/delay change must not overwrite a scene edited on another device.
+        if (section === "screensaver" && before.scene === item.scene && !pending.get(key)?.values.scene)
+          delete values.scene;
         if (section === "screensaver" || section === "timer") values.action = "save";
         pending.set(key, { key, section, values });
         changed = true;

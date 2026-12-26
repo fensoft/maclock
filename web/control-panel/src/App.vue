@@ -42,6 +42,7 @@ import AppearanceApp from "./apps/AppearanceApp.vue";
 import LocationApp from "./apps/LocationApp.vue";
 import MqttApp from "./apps/MqttApp.vue";
 import ScreensaverApp from "./apps/ScreensaverApp.vue";
+import { studioMode } from "./saverStudio.js";
 import TimerApp from "./apps/TimerApp.vue";
 import AlarmsApp from "./apps/AlarmsApp.vue";
 import NightModeApp from "./apps/NightModeApp.vue";
@@ -177,6 +178,7 @@ const screensaverOptions = computed(() =>
     "rainyWindow",
     "fireworks",
     "photoSlideshow",
+    "saverStudio",
   ].map((key) => t(key)),
 );
 const screensaverDelayOptions = computed(() =>
@@ -488,6 +490,8 @@ function screensaverAction(action, mode = null) {
     {
       action,
       mode: mode ?? screensaver.mode,
+      ...((mode ?? screensaver.mode) === studioMode && screensaver.mode === studioMode && screensaver.scene
+        ? { scene: JSON.stringify(screensaver.scene) } : {}),
       delay: screensaver.delay,
     },
     action === "launch"

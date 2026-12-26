@@ -1,8 +1,10 @@
 <script setup>
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 import MacButton from "../components/MacButton.vue";
+import SaverStudio from "../components/SaverStudio.vue";
+import { studioMode } from "../saverStudio.js";
 
-defineProps({
+const props = defineProps({
   t: Function,
   panelState: Object,
   screensaverOptions: Array,
@@ -15,6 +17,13 @@ defineProps({
   removeScreensaverPhoto: Function,
 });
 const screensaverPhotoInput = ref(null);
+const studio = ref(null);
+
+async function openStudio() {
+  props.panelState.screensaver.mode = studioMode;
+  await nextTick();
+  studio.value?.$el.scrollIntoView({ block: "start" });
+}
 </script>
 
 <template>
@@ -34,6 +43,10 @@ const screensaverPhotoInput = ref(null);
           : t("screensaverReady")
       }}
     </div>
+
+    <MacButton v-if="panelState.screensaver.scene" @click="openStudio">
+      {{ t("studioEditor") }} · {{ t("saverStudio") }}
+    </MacButton>
 
     <fieldset class="radio-box screensaver-modes">
       <legend>{{ t("screensaverMode") }}</legend>
@@ -61,6 +74,16 @@ const screensaverPhotoInput = ref(null);
         </MacButton>
       </div>
     </fieldset>
+
+    <SaverStudio
+      ref="studio"
+      v-if="panelState.screensaver.mode === studioMode && panelState.screensaver.scene"
+      :scene="panelState.screensaver.scene"
+      :hour-format="panelState.appearance.hourFormat"
+      :t="t"
+      :busy="busy"
+      @launch="screensaverAction('launch', studioMode)"
+    />
 
     <label class="field">
       <span>{{ t("startAfter") }}</span>

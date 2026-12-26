@@ -69,7 +69,7 @@ static ScreensaverMode random_screensaver_mode(
         photo_directory.close();
     }
     const uint8_t mode_count =
-        static_cast<uint8_t>(ScreensaverMode::Count) - 2;
+        static_cast<uint8_t>(ScreensaverMode::Studio) - 2;  // Built-ins only.
     ScreensaverMode selected = ScreensaverMode::AfterDark;
     for (uint8_t attempt = 0; attempt < 32; ++attempt)
     {
@@ -114,6 +114,7 @@ unsigned long screensaver_frame_interval(
 #include "screensavers/matrix_rain.cpp"
 #include "screensavers/pipes.cpp"
 #include "screensavers/flying_clocks.cpp"
+#include "screensavers/studio.cpp"
 
 void ClockView::initScreensavers(lv_obj_t *screen)
 {
@@ -381,6 +382,7 @@ void ClockView::activateScreensaverMode(
     }
     screensaver_active_mode = mode;
 
+    activate_studio(*this, mode == ScreensaverMode::Studio);
     const bool extended = activateExtendedScreensaver(mode, reset);
 
     set_screensaver_layer_visible(
@@ -492,6 +494,12 @@ void ClockView::updateScreensaver(
         return;
     }
     screensaver_last_move_ms = now_ms;
+
+    if (screensaver_active_mode == ScreensaverMode::Studio)
+    {
+        update_studio(*this, now_ms, current);
+        return;
+    }
 
     if (update_after_dark_starfield(*this, screensaver_active_mode) ||
         update_bouncing_mac(*this) || update_matrix_rain(*this) ||

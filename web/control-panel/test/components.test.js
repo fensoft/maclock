@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { unzipEntries } from "../src/face_editor/archive.js";
+import { defaultScene } from "../src/saverStudio.js";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
@@ -154,6 +155,30 @@ test("timer drafts and actions target their own slots without saving live ticks"
   await flush();
   assert.equal(posts[2].index, "2");
   assert.equal(posts[2].action, "cancel");
+});
+
+test("Studio saves the latest layer revision, launches it immediately and leaves unrelated mode edits alone", async t => {
+  const posts = [];
+  const app = await mount(t, App, (path, options) => {
+    if (path === "/api/state")
+      return json({ ...state, screensaver: { mode: 19, delay: 1, scene: defaultScene() } });
+    if (path === "/api/screensaver") posts.push(Object.fromEntries(options.body));
+  });
+  app.openApp("screensaver");
+  const saver = app.panelState.screensaver;
+  saver.scene.layers[0].color = "#111111";
+  saver.scene.layers[0].color = "#223344";
+  saver.delay = 2;
+  app.screensaverAction("launch", 19);
+  await advance(t);
+  assert.deepEqual(posts.map(post => post.action), ["launch", "save"]);
+  for (const post of posts) {
+    assert.equal(post.delay, "2");
+    assert.equal(JSON.parse(post.scene).layers[0].color, "#223344");
+  }
+  saver.mode = 18;
+  await advance(t);
+  assert.deepEqual(posts[2], { action: "save", delay: "2", mode: "18" });
 });
 
 test("the icon set is stored in this browser without saving device settings", async (t) => {

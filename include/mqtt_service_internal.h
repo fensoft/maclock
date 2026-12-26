@@ -53,7 +53,7 @@ inline constexpr const char *kScreensaverNames[] = {
     "Matrix Rain", "Pipes", "Flying Clocks", "Random",
     "Flying Toasters", "Marquee Message", "Digital Rain Clock",
     "Mystify", "Aquarium", "Game of Life", "Maze", "Error Parade",
-    "Rainy Window", "Fireworks", "Photo Slideshow"};
+    "Rainy Window", "Fireworks", "Photo Slideshow", "Saver Studio"};
 
 template <size_t Size>
 void copy_text(char (&destination)[Size], const char *source)
