@@ -11,6 +11,8 @@ void PlusNetwork::begin(MaclockApp &owner, Preferences *preferences)
     module("dashboard", &PlusNetwork::tiles);
     module("webhooks", &PlusNetwork::hooks);
     module("calendar", &PlusNetwork::calendarSettings);
+    module("rss", &PlusNetwork::rssSettings);
+    module("rss2", &PlusNetwork::secondRssSettings);
     auto &panel = app->controlPanel();
     for (auto *key : {"insert", "remove"})
     {
@@ -242,7 +244,8 @@ void PlusNetwork::tick(uint32_t now, bool available)
             items.count = kept;
         }
     }
-    if (!available || (!pendingCount && !agenda.due(now))) return;
+    if (!available || (!pendingCount && !agenda.due(now) &&
+        !headlines[0].due(now) && !headlines[1].due(now))) return;
     if ((!app->isLocal() && !app->wifi().snapshot().canUseServices()) ||
         app->controlPanel().backgroundNetworkActive() || app->updates().networkOperationActive() ||
         ConfigurationArchive::recoveryPending()) return;
@@ -254,6 +257,11 @@ void PlusNetwork::tick(uint32_t now, bool available)
             const auto time = app->rtc().now();
             if (app->rtc().valid()) startFeed(agenda, readCalendar, now, time.unixtime());
             else { agenda.status = -3; agenda.checked = now - 1770000; }
+        }
+        else
+        {
+            auto &feed = headlines[headlines[0].due(now) ? 0 : 1];
+            startFeed(feed, readHeadlines, now, 0);
         }
         return;
     }
@@ -273,13 +281,23 @@ bool PlusNetwork::calendarSettings(JsonDocument &data, bool write)
     return feedSettings("calendar", agenda, data, write);
 }
 
+bool PlusNetwork::rssSettings(JsonDocument &data, bool write)
+{
+    return feedSettings("rss", headlines[0], data, write);
+}
+
+bool PlusNetwork::secondRssSettings(JsonDocument &data, bool write)
+{
+    return feedSettings("rss2", headlines[1], data, write);
+}
+
 bool PlusNetwork::feedSettings(const char *name, Feed &feed, JsonDocument &data, bool write)
 {
     if (!write)
     {
         data["url"] = "";
         data["configured"] = !feed.url.isEmpty();
-        data["offset"] = feed.offset;
+        if (&feed == &agenda) data["offset"] = feed.offset;
         data["status"] = feed.status;
         auto items = data["items"].to<JsonArray>();
         for (unsigned i = 0; i < feed.items.count; ++i)
@@ -295,13 +313,13 @@ bool PlusNetwork::feedSettings(const char *name, Feed &feed, JsonDocument &data,
     const bool clear = data["clear"] | false;
     if (!url.c_str() || url.size() != strlen(url.c_str()) ||
         (url.size() && (clear || !PlusHttp::validUrl(url.c_str()))) ||
-        !data["offset"].is<int>() || data["offset"].as<int>() < -720 || data["offset"].as<int>() > 840)
+        (&feed == &agenda && (!data["offset"].is<int>() || data["offset"].as<int>() < -720 || data["offset"].as<int>() > 840)))
         return false;
     const String next = clear ? "" : url.size() ? url.c_str() : feed.url.c_str();
-    const int offset = data["offset"];
+    const int offset = &feed == &agenda ? data["offset"].as<int>() : 0;
     JsonDocument settings;
     settings["url"] = next;
-    settings["offset"] = offset;
+    if (&feed == &agenda) settings["offset"] = offset;
     if (!save(name, settings)) return false;
     if (feed.url != next || feed.offset != offset)
     {

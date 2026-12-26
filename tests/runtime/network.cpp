@@ -59,4 +59,25 @@ int main()
     assert(calendar.rows[1].start == 1709251200);
     char broken[] = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:no";
     assert(!readCalendar(broken, 0, 0, calendar));
+    FeedRows headlines;
+    char rss[] = "<?xml version='1.0'?><rss><channel><title>Hidden</title>"
+        "<!--<item><title>Ignore</title></item>--><item><title>One &amp; two &#x21;</title>"
+        "<pubDate>Sat, 30 May</pubDate></item><item><title><![CDATA[Five > 3]]></title></item>"
+        "</channel></rss>";
+    assert(readHeadlines(rss, 0, 0, headlines) && headlines.count == 2);
+    assert(!strcmp(headlines.rows[0].title, "One & two !"));
+    assert(!strcmp(headlines.rows[0].detail, "Sat, 30 May"));
+    assert(!strcmp(headlines.rows[1].title, "Five > 3"));
+    char atom[] = "<atom:feed><atom:entry><atom:title type='text'>Caf&#233;</atom:title>"
+        "<updated>2027</updated></atom:entry></atom:feed>";
+    assert(readHeadlines(atom, 0, 0, headlines) && headlines.count == 1);
+    assert(!strcmp(headlines.rows[0].title, "Café"));
+    char dtd[] = "<!DOCTYPE rss><rss/>";
+    char incomplete[] = "<rss><item><title>Broken</title></item>";
+    assert(!readHeadlines(dtd, 0, 0, headlines));
+    assert(!readHeadlines(incomplete, 0, 0, headlines));
+    char invalid[] = "<rss><item><title>A\xc0\x80</title></item></rss>";
+    assert(!readHeadlines(invalid, 0, 0, headlines));
+    char partial[] = "BEGIN:VCALENDAR\nSUMMARY:\xf0\x9f\nEND:VCALENDAR";
+    assert(!readCalendar(partial, 0, 0, calendar));
 }

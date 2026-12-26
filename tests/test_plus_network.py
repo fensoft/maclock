@@ -178,3 +178,18 @@ class NetworkTests(unittest.TestCase):
         self.api("calendar", dict(url="", offset=0, clear=True))
         self.assertFalse(self.api("calendar")["configured"])
         self.assertFalse(self.api("calendar")["items"])
+
+    def test_rss_and_atom(self):
+        rss = b"<rss><channel><title>Channel</title><item><title>A &amp; B</title></item></channel></rss>"
+        atom = b"<feed><entry><title><![CDATA[Update]]></title><updated>2026-03-01</updated></entry></feed>"
+        for name, body, title in (("rss", rss, "A & B"), ("rss2", atom, "Update")):
+            url, hits = self.serve(body)
+            self.api(name, dict(url=url))
+            state = self.wait(name, "status", 200)
+            self.assertNotIn("private-key", json.dumps(state))
+            self.assertEqual([row["title"] for row in state["items"]], [title])
+            self.assertEqual(hits, ["/private-key"])
+        self.assertEqual(self.api("rss")["items"][0]["title"], "A & B")
+        url, _ = self.serve(b"x" * 50000)
+        self.api("rss", dict(url=url))
+        self.assertFalse(self.wait("rss", "status", -1)["items"])

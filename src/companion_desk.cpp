@@ -97,7 +97,7 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     const auto ink = page == Terminal ? lv_color_hex(0x75ff99) : lv_color_black();
     lv_obj_set_style_bg_color(panel, paper, 0);
     for (auto *label : {title, value, detail}) lv_obj_set_style_text_color(label, ink, 0);
-    const bool reading = page == Inbox || page == Dashboard || page == Agenda;
+    const bool reading = page == Inbox || page == Dashboard || page == Agenda || page == News;
     if (reading && !networkText)
     {
         networkText = lv_label_create(panel);
@@ -305,18 +305,21 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         }
         return;
     }
-    if (page == Agenda)
+    if (page == Agenda || page == News)
     {
-        const auto &feed = network.calendar();
+        const auto &feed = page == Agenda ? network.calendar() : network.news(secondFeed);
+        auto &index = page == Agenda ? agendaIndex : newsIndex;
         const unsigned count = feed.items.count;
-        if (agendaIndex >= count) agendaIndex = 0;
-        lv_label_set_text_fmt(title, "%s   %u/%u %s", deskText("Calendar", "Agenda", "Agenda", "Kalender", "Agenda"),
-            count ? agendaIndex + 1 : 0, count, feed.status && feed.status != 200 ? "!" : "");
-        const auto &row = feed.items.rows[agendaIndex];
+        if (index >= count) index = 0;
+        const char *name = page == Agenda ? deskText("Calendar", "Agenda", "Agenda", "Kalender", "Agenda")
+                                          : (secondFeed ? "RSS 2" : "RSS 1");
+        lv_label_set_text_fmt(title, "%s   %u/%u %s", name,
+            count ? index + 1 : 0, count, feed.status && feed.status != 200 ? "!" : "");
+        const auto &row = feed.items.rows[index];
         if (count) lv_label_set_text_fmt(networkText, "\n%s\n\n%s", row.detail, row.title);
         else lv_label_set_text(networkText, feed.url.length() ? "--" : "Maclock Plus / Web");
         caption(0, count > 1 ? "-" : "");
-        caption(1, "");
+        caption(1, page == Agenda ? "" : (secondFeed ? "RSS 1" : "RSS 2"));
         caption(2, count > 1 ? "+" : "");
         return;
     }
@@ -371,10 +374,13 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
 void Companion::press(unsigned key)
 {
     redraw = true;
-    if (page == Agenda && key < 3)
+    if ((page == Agenda || page == News) && key < 3)
     {
-        const unsigned count = network.calendar().items.count;
-        if (count) agendaIndex = (agendaIndex + (key == 0 ? count - 1 : 1)) % count;
+        if (page == News && key == 1) { secondFeed = !secondFeed; newsIndex = 0; return; }
+        const auto &feed = page == Agenda ? network.calendar() : network.news(secondFeed);
+        auto &index = page == Agenda ? agendaIndex : newsIndex;
+        const unsigned count = feed.items.count;
+        if (count) index = (index + (key == 0 ? count - 1 : 1)) % count;
         return;
     }
     if (page == Dashboard && key < 3)

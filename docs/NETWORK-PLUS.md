@@ -83,3 +83,16 @@ pages or extra downloads. The same write-only URL rules as webhooks apply.
 Clear the saved URL to stop polling and forget the cached items. Changes
 invalidate in-flight results. A failed refresh retains the last successful
 in-memory list with **!** on the clock; the panel shows fetch status.
+
+## RSS and Atom headlines
+
+Save up to two direct RSS or Atom URLs in the two Headlines panes. Open
+the RSS page on the clock; −/+ browse the first eight titled entries
+in publisher order, and the middle button switches feeds. Publication
+dates are shown as supplied. The panel lists each feed independently.
+
+Use small UTF-8 feeds (48 KiB maximum). Fetch cadence and private URL
+handling are the same as Calendar. Titles are plain text, capped at 128
+bytes. CDATA, common XML escapes and numeric character references are
+supported. No DTDs, external entities, linked pages, pictures or media
+are fetched. This is a headline reader, not an HTML renderer.

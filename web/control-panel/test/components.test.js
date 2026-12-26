@@ -823,3 +823,26 @@ test("widget presets create editable, undoable layers with valid firmware tokens
   assert.equal(editor.project.objects.length, 4);
   assert.equal(editor.object.template, "{internal_temp}{temperature_unit}");
 });
+
+test("restricted Maclock Plus panes discard private data on close and when access expires", async (t) => {
+  const { default: Pane } = await import("../src/apps/PlusPane.vue");
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async () => json({ items: ["private appointment"] });
+  const app = renderer.createApp({ ...Pane, render: () => null }, {
+    restricted: true, section: "calendar", language: 0,
+  });
+  const pane = app.mount({}).$.setupState;
+  t.after(() => app.unmount());
+  pane.toggle({ target: { open: true } });
+  await flush();
+  assert.equal(pane.data.items[0], "private appointment");
+  pane.toggle({ target: { open: false } });
+  assert.equal(pane.data, null);
+  pane.toggle({ target: { open: true } });
+  await flush();
+  globalThis.fetch = async () => new Response(null, { status: 403 });
+  await pane.request();
+  assert.equal(pane.data, null);
+  assert.match(pane.status, /Unlock/);
+});

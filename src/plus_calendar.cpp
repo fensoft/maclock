@@ -56,6 +56,7 @@ void summary(FeedRow &event, const char *text)
 bool readCalendar(char *body, uint32_t now, int offsetMinutes, FeedRows &out)
 {
     out.count = 0;
+    if (!validFeedText(body)) return false;
     // Unfold in place before splitting properties. No heap-backed lines and no
     // processing of embedded alarm actions, attachments or external resources.
     char *dest = body;

@@ -19,6 +19,7 @@ public:
         bool due(uint32_t now) const { return url.length() && (!checked || now - checked >= 1800000); }
     };
     const Feed &calendar() const { return agenda; }
+    const Feed &news(bool second) const { return headlines[second ? 1 : 0]; }
     void begin(MaclockApp &owner, Preferences *preferences);
     const MqttDashboard &dashboard() const { return board; }
     bool send(const DashboardTile &tile, bool on);
@@ -37,6 +38,9 @@ private:
     bool tiles(JsonDocument &data, bool write);
     bool hooks(JsonDocument &data, bool write);
     Feed agenda;
+    Feed headlines[2];
+    bool rssSettings(JsonDocument &data, bool write);
+    bool secondRssSettings(JsonDocument &data, bool write);
     uint32_t lastPrune = 0;
     bool calendarSettings(JsonDocument &data, bool write);
     bool feedSettings(const char *name, Feed &feed, JsonDocument &data, bool write);

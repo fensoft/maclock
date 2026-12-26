@@ -1,10 +1,17 @@
 <script setup>
 import { ref, watch } from "vue";
 import { postForm } from "../api";
-const props = defineProps({ section: String, language: Number, title: String, readonly: Boolean, live: Array, refresh: Boolean });
+const props = defineProps({ section: String, language: Number, title: String, readonly: Boolean, live: Array, refresh: Boolean, restricted: Boolean });
 const data = ref(null), busy = ref(false), status = ref(""), open = ref(false);
 const text = (...words) => words[props.language] || words[0];
 const endpoint = () => "/api/plus/" + props.section;
+function locked(response) {
+  if (!props.restricted || response.status !== 403) return false;
+  data.value = null;
+  status.value = text("Unlock Web access on Maclock", "Déverrouillez l’accès Web sur Maclock",
+    "Desbloquea el acceso web en Maclock", "Webzugriff auf Maclock freigeben", "Sblocca l’accesso Web su Maclock");
+  return true;
+}
 async function request(action, payload = {}) {
   if (busy.value) return;
   busy.value = true; status.value = "";
@@ -20,8 +27,10 @@ async function request(action, payload = {}) {
     }
     if (action !== "save" || props.refresh) {
       const response = await fetch(endpoint(), { cache: "no-store" });
+      if (locked(response)) return;
       if (!response.ok) throw new Error(response.statusText);
-      data.value = await response.json();
+      const snapshot = await response.json();
+      if (open.value || !props.restricted) data.value = snapshot;
     }
   } catch (error) {
     status.value = text("Error","Erreur","Error","Fehler","Errore") + ": " + error.message;
@@ -36,7 +45,7 @@ watch(open, (visible, _, cleanup) => {
     pending = true;
     try {
       const response = await fetch(endpoint(), { cache: "no-store", signal: controller.signal });
-      if (!response.ok) return;
+      if (controller.signal.aborted || locked(response) || !response.ok) return;
       const snapshot = await response.json();
       if (!busy.value && !controller.signal.aborted)
         for (const key of props.live) data.value[key] = snapshot[key];
@@ -47,6 +56,7 @@ watch(open, (visible, _, cleanup) => {
 });
 function toggle(event) {
   open.value = event.target.open;
+  if (!open.value && props.restricted) data.value = null;
   if (open.value && !data.value) request();
 }
 </script>

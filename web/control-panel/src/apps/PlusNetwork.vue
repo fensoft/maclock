@@ -8,7 +8,22 @@ const status = code => code > 0 ? 'HTTP ' + code : code < 0 ? l('Failed','Échec
 </script>
 
 <template>
-  <PlusPane section="calendar" refresh :language="language" :live="['items','status']"
+  <PlusPane restricted v-for="(section,i) of ['rss','rss2']" :key="section" :section="section" refresh
+    :language="language" :live="['items','status']"
+    :title="l('Headlines','Titres','Titulares','Schlagzeilen','Titoli') + ' · RSS ' + (i+1)" v-slot="{ data }">
+    <small>{{ urlHint() }} · 48 KiB · 30 min</small>
+    <label>URL · RSS / Atom
+      <input v-model.trim="data.url" type="password" maxlength="384" autocomplete="off"
+        :placeholder="data.configured ? '••••••' : 'https://'">
+    </label>
+    <label v-if="data.configured"><input type="checkbox" v-model="data.clear">{{ clear() }}</label>
+    <output>{{ status(data.status) }}</output>
+    <article v-for="(row,j) in data.items" :key="j" class="network-message">
+      <strong>{{ row.title }}</strong>
+      <p v-if="row.detail">{{ row.detail }}</p>
+    </article>
+  </PlusPane>
+  <PlusPane restricted section="calendar" refresh :language="language" :live="['items','status']"
     :title="l('Calendar · iCal','Agenda · iCal','Calendario · iCal','Kalender · iCal','Calendario · iCal')" v-slot="{ data }">
     <small>{{ urlHint() }} · 48 KiB · 30 min</small>
     <label>URL · .ics
@@ -31,7 +46,7 @@ const status = code => code > 0 ? 'HTTP ' + code : code < 0 ? l('Failed','Échec
       <p>{{ row.title }}</p>
     </article>
   </PlusPane>
-  <PlusPane section="webhooks" refresh :language="language" :live="['insertStatus','removeStatus']"
+  <PlusPane restricted section="webhooks" refresh :language="language" :live="['insertStatus','removeStatus']"
     :title="l('Floppy webhooks','Webhooks de disquette','Webhooks de disquete','Disketten-Webhooks','Webhook dischetto')" v-slot="{ data, request, busy }">
     <small>{{ urlHint() }} · POST JSON</small>
     <article v-for="(key,i) in ['insert','remove']" :key="key" class="network-message">
@@ -48,7 +63,7 @@ const status = code => code > 0 ? 'HTTP ' + code : code < 0 ? l('Failed','Échec
       </footer>
     </article>
   </PlusPane>
-  <PlusPane section="dashboard" :language="language" :live="['values', 'online', 'saved']"
+  <PlusPane restricted section="dashboard" :language="language" :live="['values', 'online', 'saved']"
     title="Home Assistant · MQTT" v-slot="{ data, request, busy }">
     <small>{{ l(
       'Use MQTT face slots for state. Save before switching. Leave the command topic blank for read-only access.',
@@ -81,7 +96,7 @@ const status = code => code > 0 ? 'HTTP ' + code : code < 0 ? l('Failed','Échec
     <button type="button" :disabled="data.tiles.length >= 4"
       @click="data.tiles.push({ name: '', slot: 1, command: '' })">+ {{ l('Tile','Tuile','Tarjeta','Kachel','Riquadro') }}</button>
   </PlusPane>
-  <PlusPane section="notifications" readonly :language="language" :live="['items','unread']"
+  <PlusPane restricted section="notifications" readonly :language="language" :live="['items','unread']"
     :title="l('Notification center','Centre de notifications','Centro de notificaciones','Mitteilungen','Centro notifiche')" v-slot="{ data, request, busy }">
     <strong>{{ l("Unread","Non lus","Sin leer","Ungelesen","Non letti") }}: {{ data.unread }}</strong>
     <article v-for="item in data.items" :key="item.serial" class="network-message">
@@ -92,7 +107,7 @@ const status = code => code > 0 ? 'HTTP ' + code : code < 0 ? l('Failed','Échec
       </button>
     </article>
   </PlusPane>
-  <PlusPane section="variables" :language="language" :live="['values']"
+  <PlusPane restricted section="variables" :language="language" :live="['values']"
     :title="l('MQTT face variables','Variables MQTT des cadrans','Variables MQTT de esferas','MQTT-Zifferblattvariablen','Variabili MQTT dei quadranti')" v-slot="{ data }">
     <small>{{ l(
       'Enable MQTT first. Enter exact topics; insert the matching code in face text. Blank disables a slot. Values: 48 printable ASCII characters.',

@@ -21,6 +21,7 @@ bool PlusHttp::start(const String &target, const char *body, FeedReader parser,
     done.store(false, std::memory_order_release);
     if (xTaskCreatePinnedToCore(run, "PlusHTTP", 12288, this, 1, nullptr, 0) == pdPASS)
         return true;
+    url.clear();
     done.store(true, std::memory_order_release);
     return false;
 }
