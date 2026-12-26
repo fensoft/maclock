@@ -280,7 +280,10 @@ bool Companion::configure(const String &key, JsonDocument &data, bool write)
     {
         if (!write) return data.set(countdown);
         const char *label = data["title"] | "";
-        if (!*label || strlen(label) > 48 || !deadline(data["target"] | "")) return false;
+        const char *target = data["target"] | "";
+        const bool clear = data["target"].is<const char *>() && data["title"].is<const char *>() &&
+                           !*label && !*target;
+        if (!clear && (!*label || strlen(label) > 48 || !deadline(target))) return false;
         if (!save("countdown", data)) return false;
         redraw = true;
         return countdown.set(data);

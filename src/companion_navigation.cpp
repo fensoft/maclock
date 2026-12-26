@@ -44,7 +44,8 @@ bool Companion::available(Page id) const
     case World: return app.rtc().valid() && world["cities"].as<JsonArrayConst>().size();
     case Countdown: return app.rtc().valid() && deadline(countdown["target"] | "");
     case Jukebox: return trackCount() != 0;
-    case Timers: case Focus: case Month: case Arcade: case Pet:
+    case Month: return app.rtc().valid();
+    case Timers: case Focus: case Arcade: case Pet:
     case Terminal: case Pranks: case Checkup: return true;
     default: return false;
     }

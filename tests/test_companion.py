@@ -133,6 +133,8 @@ class CompanionTests(unittest.TestCase):
         for bad in ["2027-02-29T10:00", "2080-13-01T10:00", "2028-12-01T24:00", "2030-07-14"]:
             self.api("countdown", dict(plan, target=bad), 400)
         self.assertEqual(self.api("countdown"), plan)
+        self.api("countdown", dict(title="", target=""))
+        self.assertNotIn("countdown", self.api("navigation")["available"])
 
     def test_theme_persistence(self):
         for mode in ("classic", "dark", "amber", "green", "paper"):
