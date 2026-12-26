@@ -69,6 +69,7 @@ void Companion::begin()
         server.on(path.c_str(), HTTP_POST, [serve] { serve(true); });
     };
     module("floppy");
+    app.display().registerMirror(app);
     module("jukebox");
     server.on("/api/plus/live", HTTP_GET, [this] {
         JsonDocument response;
@@ -299,6 +300,8 @@ void Companion::tick(uint32_t now, bool floppy, bool available)
         }
     }
     live.tick(app, now);
+    app.display().expireMirror(now, app.controlPanel().running() &&
+        app.controlPanel().maintenanceAllowed() && app.mirrorAllowed());
     if (sensor.changedTo(now, floppy, available))
         action(rules[floppy ? "insert" : "remove"] | "none");
 }

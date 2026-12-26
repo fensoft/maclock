@@ -126,3 +126,33 @@ class CompanionTests(unittest.TestCase):
         self.assertIn("uptime", json.loads(payload))
         peer.sendall(bytes([137, 129, 1, 2, 3, 4, ord("a") ^ 1]))
         self.assertEqual(read(), (138, b"a"))
+
+    def test_mirror_access(self):
+        import time
+        from urllib.request import Request
+        root = self.device.base.split("configuration/")[0] + "plus/"
+        for _ in range(25):
+            with urlopen(root + "mirror", timeout=5) as response:
+                if response.status == 200:
+                    self.assertEqual(len(response.read()), 304 * 224 * 2)
+                    self.assertEqual(response.headers["Cache-Control"], "no-store")
+                    break
+            time.sleep(.1)
+        else:
+            self.fail("no frame")
+        with self.assertRaises(HTTPError) as error:
+            urlopen(root + "tap", b"x=1&y=1", timeout=5)
+        self.assertEqual(error.exception.code, 403)
+        for x, y, status in [(304, 0, 400), (-1, 0, 400), (0, 224, 400), (303, 223, 200)]:
+            req = Request(root + "tap", urlencode(dict(x=x, y=y)).encode(), {"X-Maclock-Remote": "1"})
+            try:
+                result = urlopen(req, timeout=5)
+            except HTTPError as exc:
+                result = exc
+            with result:
+                self.assertEqual(result.status, status)
+        self.device.stop()
+        self.device.start({"MACLOCK_TEST_LOCK_PANEL": "1"})
+        with self.assertRaises(HTTPError) as error:
+            urlopen(self.device.base.split("configuration/")[0] + "plus/mirror", timeout=5)
+        self.assertEqual(error.exception.code, 403)

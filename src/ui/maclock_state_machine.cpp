@@ -186,8 +186,8 @@ void MaclockApp::tick()
     }
     unsigned long now = millis();
     InputSnapshot inputs = this->input().read();
-    const bool screen_touch_pressed =
-        touch_consume_press_edge();
+    const bool remote_press = display().takeRemotePress();
+    const bool screen_touch_pressed = touch_consume_press_edge() || remote_press;
     const int observed_encoder = this->input().encoderPosition();
     const bool rotary_activity =
         screensaver_last_encoder_ != INT32_MIN &&
@@ -369,7 +369,7 @@ void MaclockApp::tick()
     const bool pause_render = face_render::pauseClock(last_backlight_pwm_,
         current_state_ == UI_STATE_NORMAL && current_state_ == last_state_,
         inputs.clock || inputs.alarm || inputs.touch || screen_touch_pressed ||
-        rotary_activity || screensaver_launch_pending_ ||
+        display().mirroring() || rotary_activity || screensaver_launch_pending_ ||
         static_cast<int32_t>(full_brightness_until_ms_ - now) > 0);
     if (face_render::changed(ui_.clock.render_paused, pause_render))
     {

@@ -152,6 +152,8 @@ void DisplayService::flush(
             words[i] = palettePixel(self->palette_, words[i]);
     }
 
+    if (self->mirror_) self->copyFrame(*area, reinterpret_cast<const uint16_t *>(pixels));
+
     if (!self->display_cleared_)
     {
         self->tft_.setAddrWindow(0, 0, LCD_W, LCD_H);
@@ -271,20 +273,27 @@ void DisplayService::beginLvgl()
 void DisplayService::readTouch(
     lv_indev_t *input, lv_indev_data_t *data)
 {
-    (void)input;
-    static bool pressed = false;
-    const bool was_pressed = pressed;
-    pressed = touch_touched();
-    if (pressed)
+    auto &self = *static_cast<DisplayService *>(lv_indev_get_user_data(input));
+    const bool was_pressed = self.physical_down_;
+    self.physical_down_ = touch_touched();
+    if (self.physical_down_)
     {
+        self.remote_phase_ = 0;
         if (!was_pressed)
             runtime_metrics::input(micros());
         data->state = LV_INDEV_STATE_PRESSED;
         data->point.x = touch_last_x;
         data->point.y = touch_last_y;
     }
+    else if (!was_pressed && self.remote_phase_ && millis() - self.remote_time_ < 500)
+    {
+        data->point = self.remote_point_;
+        data->state = self.remote_phase_ == 1 ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+        self.remote_phase_ = self.remote_phase_ == 1 ? 2 : 0;
+    }
     else
     {
+        self.remote_phase_ = 0;
         data->state = LV_INDEV_STATE_RELEASED;
     }
 }
@@ -293,6 +302,7 @@ void DisplayService::beginLvglInput()
 {
     input_ = lv_indev_create();
     lv_indev_set_type(input_, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_user_data(input_, this);
     lv_indev_set_read_cb(input_, readTouch);
 }
 

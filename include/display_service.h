@@ -13,6 +13,8 @@
 #define MACLOCK_DISPLAY_DMA 1
 #endif
 
+class MaclockApp;
+
 class DisplayService
 {
 public:
@@ -24,6 +26,15 @@ public:
         palette_ = mode;
         if (display_) lv_obj_invalidate(lv_screen_active());
     }
+    bool mirroring() const { return mirror_ != nullptr; }
+    bool takeRemotePress()
+    {
+        const bool pressed = remote_press_;
+        remote_press_ = false;
+        return pressed;
+    }
+    void registerMirror(MaclockApp &owner);
+    void expireMirror(uint32_t now, bool allowed);
     void beginPanel();
     void beginLvgl();
     void beginLvglInput();
@@ -57,6 +68,13 @@ private:
     uint8_t *display_buffer_ = nullptr;
     es8311_handle_t codec_ = nullptr;
     AudioOutputI2S *audio_output_ = nullptr;
+    void copyFrame(const lv_area_t &area, const uint16_t *pixels);
+    uint16_t *mirror_ = nullptr;
+    uint32_t mirror_time_ = 0, remote_time_ = 0;
+    bool frame_ready_ = false, physical_down_ = false;
+    bool remote_press_ = false;
+    uint8_t remote_phase_ = 0;
+    lv_point_t remote_point_{};
     int palette_ = 0;
     bool display_cleared_ = false;
 #ifdef MACLOCK_DISPLAY_DMA

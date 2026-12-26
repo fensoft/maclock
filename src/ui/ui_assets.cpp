@@ -150,6 +150,7 @@ bool MaclockApp::run_emulator()
         return false;
     }
 
+    display().expireMirror(millis(), false);
     companion_.stopLive();
     this->controlPanel().stop();
     this->mqtt().stop(false);

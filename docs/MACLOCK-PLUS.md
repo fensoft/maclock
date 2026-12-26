@@ -88,3 +88,12 @@ path `/live`, using the web panel origin. One read-only client receives JSON
 every second: uptime in ms, local time and validity, timer seconds, floppy and
 RSSI. The simulator binds to loopback. No control commands, credentials or
 notifications are sent. The ordinary HTTP status loop remains the fallback.
+
+## Screen mirror
+
+Enable **Web access** on the device before opening the mirror. It requests a
+304×224 RGB565 image twice per second. Turn on **Send taps** to control the
+logical screen. Local touch wins. The preview is unavailable in Mini vMac,
+the Wi-Fi access page, setup, transfers and calibration. The PSRAM buffer is
+released after five seconds without requests. Only use on a trusted LAN;
+the five-minute maintenance grant covers all connected clients.

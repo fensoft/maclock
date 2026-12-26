@@ -193,6 +193,7 @@ set(MACLOCK_APPLICATION_SOURCES
     src/rtc_service.cpp
     src/rotary_navigator.cpp
     src/live_stream.cpp
+    src/display_mirror.cpp
     src/selector_list_style.cpp
     src/settings_store.cpp
     src/sound_selector.cpp

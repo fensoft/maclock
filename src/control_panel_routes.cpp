@@ -35,8 +35,8 @@ void register_control_panel_routes(ControlPanelService &panel)
 {
     auto &state = panel.state();
     if (state.routes_ready) return;
-    const char *headers[] = {"If-None-Match"};
-    state.server.collectHeaders(headers, 1);
+    const char *headers[] = {"If-None-Match", "X-Maclock-Remote"};
+    state.server.collectHeaders(headers, 2);
     state.server.on("/", HTTP_GET, panel_handler<send_control_page>(panel));
     state.server.on("/api/diagnostics/runtime", HTTP_GET, panel_handler<send_runtime_metrics>(panel));
     register_control_panel_settings_routes(panel);

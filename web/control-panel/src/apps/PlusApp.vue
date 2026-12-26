@@ -3,6 +3,7 @@ import PlusPane from "./PlusPane.vue";
 const props = defineProps({ language: Number, faces: Array, sounds: Array });
 const l = (...values) => values[props.language] || values[0];
 import LivePanel from "./LivePanel.vue";
+import MirrorPanel from "./MirrorPanel.vue";
 </script>
 <template>
   <div class="plus-app">
@@ -76,6 +77,7 @@ import LivePanel from "./LivePanel.vue";
       <button type="button" :disabled="!sounds.length || data.tracks.length >= 12" @click="data.tracks.push(sounds[0].path)">+ MP3</button>
     </PlusPane>
     <LivePanel :language="language" />
+    <MirrorPanel :language="language" />
   </div>
 </template>
 <style>

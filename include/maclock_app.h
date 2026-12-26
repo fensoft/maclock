@@ -45,6 +45,13 @@ public:
     const char *displayFace() const { return companion_.face()[0] ? companion_.face() : settings_.custom_clock_face; }
     bool screenSaverVisible() const { return ui_.clock.screensaver_active; }
     void refreshRotatedFace();
+    bool mirrorAllowed() const
+    {
+        return !boot_recovery_ && !network_transfer_depth_ &&
+               current_state_ != UiState::Emulator && current_state_ != UiState::Calibration &&
+               current_state_ != UiState::WifiSetup &&
+               !(current_state_ == UiState::BootOptions && ui_.boot.page == BOOT_OPTIONS_WIFI);
+    }
     bool plusVisible() const { return current_state_ == UiState::Plus; }
     Companion &plus() { return companion_; }
     void begin();
