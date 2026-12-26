@@ -242,6 +242,7 @@ void Companion::tick(uint32_t now, bool floppy, bool available)
     if (available && !app.screenSaverVisible()) rotate(now);
     if (focus.advance(now) && (available || app.plusVisible()) && !app.audio().running())
         app.audio().play("/quack.mp3", 40);
+    pet.update(now);
     if (sensor.changedTo(now, floppy, available))
         action(rules[floppy ? "insert" : "remove"] | "none");
 }

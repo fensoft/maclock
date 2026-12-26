@@ -4,6 +4,7 @@
 #include "floppy_edge.h"
 #include "focus_cycle.h"
 #include "pocket_arcade.h"
+#include "pixel_pet.h"
 #include <lvgl.h>
 struct UiContext;
 
@@ -32,7 +33,7 @@ public:
     const char *face() const { return activeFace.c_str(); }
 private:
     FocusCycle focus;
-    enum Page { Focus, World, Countdown, Arcade, Pages };
+    enum Page { Focus, World, Countdown, Arcade, Pet, Pages };
     Page page = Focus;
     bool redraw = true;
     uint32_t painted = 0;
@@ -53,6 +54,9 @@ private:
 
     JsonDocument theme;
     PocketArcade arcade;
+    PixelPet pet;
+    lv_obj_t *petSprite = nullptr;
+    static void drawPet(lv_event_t *event);
     bool configure(const String &key, JsonDocument &data, bool write);
     bool save(const char *key, const JsonDocument &data);
     void action(const char *name);

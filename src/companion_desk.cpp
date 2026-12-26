@@ -10,6 +10,33 @@ void deskEvent(lv_event_t *event)
 }
 }
 
+void Companion::drawPet(lv_event_t *event)
+{
+    auto &pet = static_cast<Companion *>(lv_event_get_user_data(event))->pet;
+    auto *layer = lv_event_get_layer(event);
+    lv_area_t box;
+    lv_obj_get_coords(static_cast<lv_obj_t *>(lv_event_get_current_target(event)), &box);
+    lv_draw_rect_dsc_t ink;
+    lv_draw_rect_dsc_init(&ink);
+    ink.bg_color = lv_color_black();
+    auto block = [&](int x, int y, int w, int h) {
+        const int left = box.x1 + 4*x, top = box.y1 + 4*y;
+        lv_area_t area = {left, top, left+4*w-1, top+4*h-1};
+        lv_draw_rect(layer, &ink, &area);
+    };
+    const int beat = pet.asleep ? 0 : (lv_tick_get()/240)%2;
+    block(2,4,13,8); block(3,2,2,2); block(12,2,2,2);
+    block(5,12,10,2); block(14,9,4,3);
+    block(17,7+beat,2,4); block(18,6+beat,2,2);
+    block(4+beat,14,3,1); block(12-beat,14,3,1);
+    ink.bg_color = lv_color_white();
+    block(4,6,2,pet.asleep ? 1 : 2);
+    block(11,6,2,pet.asleep ? 1 : 2);
+    block(7,pet.food && pet.fun ? 10 : 9,3,1);
+    block(6,pet.food && pet.fun ? 9 : 10,1,1);
+    block(10,pet.food && pet.fun ? 9 : 10,1,1);
+}
+
 void Companion::show(UiContext &ctx, uint32_t now, bool entering)
 {
     if (!panel)
@@ -56,6 +83,7 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         if (text[0]) lv_obj_clear_flag(buttons[i], LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(buttons[i], LV_OBJ_FLAG_HIDDEN);
     };
+    if (petSprite && page != Pet) lv_obj_add_flag(petSprite, LV_OBJ_FLAG_HIDDEN);
     caption(3, "<");
     caption(4, tr("Back"));
     caption(5, ">");
@@ -135,6 +163,28 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         }
         return;
     }
+    if (page == Pet)
+    {
+        caption(0, ""); caption(1, "");
+        lv_label_set_text(title, "Pixel   /   Pocket Pet");
+        lv_label_set_text(value, "");
+        if (!petSprite)
+        {
+            petSprite = lv_obj_create(panel);
+            lv_obj_remove_style_all(petSprite);
+            lv_obj_remove_flag(petSprite, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_remove_flag(petSprite, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_size(petSprite, 88, 65);
+            lv_obj_add_event_cb(petSprite, drawPet, LV_EVENT_DRAW_MAIN, this);
+        }
+        lv_obj_clear_flag(petSprite, LV_OBJ_FLAG_HIDDEN);
+        const int step = (now / 120) % 66;
+        lv_obj_set_pos(petSprite, pet.asleep ? 108 : 12 + (step > 33 ? 66-step : step)*6, 28);
+        lv_obj_invalidate(petSprite);
+        lv_label_set_text_fmt(detail, "%s: %d / 10      %s: %d / 10", tr("Food"), pet.food, tr("Fun"), pet.fun);
+        caption(0, tr("Feed")); caption(1, tr("Play")); caption(2, pet.asleep ? tr("Wake") : tr("Sleep"));
+        return;
+    }
     if (page == Focus)
     {
         lv_label_set_text(title, "Maclock Plus   /   Pomodoro");
@@ -165,6 +215,11 @@ void Companion::press(unsigned key)
     if (page == Arcade)
     {
         arcade.press(key, millis(), random(30000));
+        return;
+    }
+    if (page == Pet)
+    {
+        pet.care(key);
         return;
     }
     if (page == Focus)

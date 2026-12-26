@@ -48,3 +48,9 @@ images, calibration or the emulator's own display path.
 Use the arrows on Maclock Plus to find two native games. In Reflex, hit Stop
 after GO; an early press loses the round. In Memory, repeat the A/B/C sequence
 after it disappears. Each round adds one symbol up to nine. No ROM or Wi-Fi required.
+
+## Pixel
+
+A native pixel cat walks while awake. Feed it, play at the cost of one food
+point, or let it sleep. Food and fun decline every ten minutes. Sleep protects
+fun; restarting resets the pet. The animation uses no image files.
