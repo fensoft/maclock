@@ -154,13 +154,22 @@ class Visual(unittest.TestCase):
         self.assertTrue(frames["timer-after-rgb"] == frames["plus-timer"], "title lost after RGB")
         self.assertTrue(crop("plus-terminal", 0, 0, 304, 20) == crop("german", 0, 0, 304, 20),
                         "app menu doesn't match the localized Macintosh menu")
+        # Both captions use the same Chicago baseline. Their white backing
+        # covers all six stripes, including the one below the letters.
+        for name, center, top in (("macintosh", 141, 43), ("plus-pomodoro", 151, 26)):
+            with self.subTest(caption=name):
+                ink = [y for y in range(1, 18)
+                       if crop(name, center - 30, top + y, 60, 1) != white * 60]
+                self.assertEqual(ink, list(range(4, 13)))
+
         # Match the stock Macintosh window from its top rule to its
         # separator. Only the center stretches to fit the wider app window.
         for name in frames:
             if name.startswith("plus-"):
                 with self.subTest(window=name):
-                    self.assertEqual(crop(name, 116, 40, 72, 1),
-                                     crop("macintosh", 116, 57, 72, 1))
+                    # Descenders may reach the last stripe, but it must not
+                    # run uninterrupted through the title.
+                    self.assertIn(white, crop(name, 121, 40, 60, 1))
                     for x, reference in ((6, 21), (268, 253)):
                         self.assertTrue(crop(name, x, 26, 30, 19) ==
                                         crop("macintosh", reference, 43, 30, 19),

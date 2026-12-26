@@ -88,7 +88,7 @@ void Companion::buildScreen(UiContext &ctx)
     lv_obj_set_style_border_width(panel, 1, 0);
     lv_obj_set_style_border_color(panel, black, 0);
     // Match clock.png's 19 px title bar, including the separator.
-    for (int y = 3; y < 13; y += 2)
+    for (int y = 3; y <= 13; y += 2)
         surface(panel, 1, y, 287, 1, black);
     surface(panel, 0, 17, 289, 1, black);
     title = label(panel, 0, 0, LV_SIZE_CONTENT, 16);
@@ -96,12 +96,9 @@ void Companion::buildScreen(UiContext &ctx)
     lv_obj_set_style_max_width(title, 228, 0);
     lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
     lv_obj_set_style_pad_hor(title, 5, 0);
-    lv_obj_set_style_pad_top(title, -1, 0);
     lv_obj_set_style_bg_opa(title, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(title, white, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
-    // The sixth stripe continues under the caption, between both boxes.
-    surface(panel, 1, 13, 287, 1, black);
     surface(panel, 7, 3, 13, 11, white);
     surface(panel, 269, 3, 13, 11, white);
     surface(panel, 270, 3, 11, 11, black);
