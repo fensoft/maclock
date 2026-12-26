@@ -92,7 +92,17 @@ jobs:
         run: cmake --preset windows-ucrt64-debug
 
       - name: Build simulator
-        run: cmake --build --preset windows-ucrt64-debug
+        run: |
+          set -o pipefail
+          cmake --build --preset windows-ucrt64-debug 2>&1 | awk '
+            { print }
+            /^(FAILED:|ninja: error:)|: (fatal )?error:|undefined reference to|multiple definition of|cannot find -l/ {
+              if (++errors <= 10) {
+                sub(/\r$/, "")
+                gsub(/%/, "%25")
+                print "::error title=Windows UCRT64::" substr($0, 1, 1000)
+              }
+            }'
 
       - name: Verify the embedded panel and record desktop dependencies
         shell: pwsh
