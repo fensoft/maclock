@@ -1,7 +1,7 @@
 <script setup>
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { postForm } from "../api";
-const props = defineProps({ section: String, language: Number, title: String, readonly: Boolean });
+const props = defineProps({ section: String, language: Number, title: String, readonly: Boolean, live: Array });
 const data = ref(null), busy = ref(false), status = ref(""), open = ref(false);
 const text = (...words) => words[props.language] || words[0];
 const endpoint = () => "/api/plus/" + props.section;
@@ -23,6 +23,24 @@ async function request(action, payload = {}) {
     status.value = text("Error","Erreur","Error","Fehler","Errore") + ": " + error.message;
   } finally { busy.value = false; }
 }
+watch(open, (visible, _, cleanup) => {
+  if (!visible || !props.live) return;
+  const controller = new AbortController();
+  let pending = false;
+  const timer = setInterval(async () => {
+    if (busy.value || !data.value || pending) return;
+    pending = true;
+    try {
+      const response = await fetch(endpoint(), { cache: "no-store", signal: controller.signal });
+      if (!response.ok) return;
+      const snapshot = await response.json();
+      if (!busy.value && !controller.signal.aborted)
+        for (const key of props.live) data.value[key] = snapshot[key];
+    } catch { /* Keep the editable draft during temporary disconnects. */ }
+    finally { pending = false; }
+  }, 1000);
+  cleanup(() => { controller.abort(); clearInterval(timer); });
+});
 function toggle(event) {
   open.value = event.target.open;
   if (open.value && !data.value) request();

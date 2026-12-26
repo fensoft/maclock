@@ -47,3 +47,16 @@ class CompanionTests(unittest.TestCase):
         self.device.start()
         self.assertEqual(self.api("rotation"), plan)
         self.api("rotation", dict(mode="off", minutes=10, faces=[]))
+
+    def test_pomodoro_session(self):
+        prefs = {"focus": 25, "rest": 5, "goal": 4}
+        self.api("pomodoro", {**prefs, "focus": 0}, 400)
+        self.api("pomodoro", prefs)
+        self.api("pomodoro/start", {})
+        state = self.api("pomodoro")
+        self.assertTrue(state["running"])
+        self.assertIn(state["remaining"], range(1495, 1501))
+        self.api("pomodoro/pause", {})
+        self.assertFalse(self.api("pomodoro")["running"])
+        self.api("pomodoro/reset", {})
+        self.assertEqual(self.api("pomodoro")["completed"], 0)

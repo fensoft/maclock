@@ -32,7 +32,7 @@ constexpr AlertPolicy alerts(UiState current, UiState last, UiState pending,
     const bool resume = (last == UiState::AlarmRinging || last == UiState::TimerFinished) &&
                         current == returnTo;
     const bool editor = current == UiState::SetDateTime || current == UiState::AlarmEditor ||
-                        current == UiState::TimerEditor;
+                        current == UiState::TimerEditor || current == UiState::Plus;
     const bool ready = pending == UiState::None && !transferring &&
                        current != UiState::AlarmRinging && current != UiState::TimerFinished &&
                        current != UiState::Emulator && (!editor || current == last || resume);

@@ -27,7 +27,8 @@ enum class UiState : uint8_t
     AlarmRinging = 15,
     TimerEditor = 16,
     TimerFinished = 17,
-    WifiSetup = 18
+    WifiSetup = 18,
+    Plus = 19
 };
 
 enum class BootBrightness : uint8_t

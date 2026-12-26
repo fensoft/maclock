@@ -1,0 +1,95 @@
+#include "ui/view_actions.h"
+
+namespace
+{
+void deskEvent(lv_event_t *event)
+{
+    auto &ctx = event_context(event);
+    auto *button = static_cast<lv_obj_t *>(lv_event_get_current_target(event));
+    ctx.app.plus().press(reinterpret_cast<uintptr_t>(lv_obj_get_user_data(button)));
+}
+}
+
+void Companion::show(UiContext &ctx, uint32_t now, bool entering)
+{
+    if (!panel)
+    {
+        panel = lv_obj_create(lv_screen_active());
+        lv_obj_remove_style_all(panel);
+        lv_obj_remove_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_size(panel, 304, 224);
+        lv_obj_set_style_bg_color(panel, lv_color_white(), 0);
+        lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+        auto label = [&](int y, int height, const lv_font_t *font) {
+            auto *item = lv_label_create(panel);
+            lv_obj_set_size(item, 296, height);
+            lv_obj_set_pos(item, 4, y);
+            lv_obj_set_style_text_font(item, font, 0);
+            lv_obj_set_style_text_color(item, lv_color_black(), 0);
+            lv_obj_set_style_text_align(item, LV_TEXT_ALIGN_CENTER, 0);
+            return item;
+        };
+        title = label(9, 18, &lv_font_chicago_8);
+        value = label(55, 42, &lv_font_chicago_32);
+        detail = label(100, 43, &lv_font_chicago_8);
+        for (uintptr_t i = 0; i < 6; ++i)
+        {
+            auto *item = create_action_button(ctx, panel, "", deskEvent);
+            lv_obj_set_user_data(item, reinterpret_cast<void *>(i));
+            lv_obj_set_size(item, 94, 33);
+            lv_obj_set_pos(item, 5 + (i % 3) * 100, i < 3 ? 146 : 185);
+            buttons[i] = item;
+        }
+    }
+    if (entering)
+    {
+        ctx.shell.hideAll();
+        lv_obj_clear_flag(panel, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(panel);
+        redraw = true;
+    }
+    if (!redraw && now - painted < 200) return;
+    painted = now;
+    redraw = false;
+    auto caption = [&](int i, const char *text) {
+        lv_label_set_text(lv_obj_get_child(buttons[i], 0), text);
+        if (text[0]) lv_obj_clear_flag(buttons[i], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(buttons[i], LV_OBJ_FLAG_HIDDEN);
+    };
+    caption(3, "<");
+    caption(4, tr("Back"));
+    caption(5, ">");
+    caption(2, "");
+    if (page == Focus)
+    {
+        lv_label_set_text(title, "Maclock Plus   /   Pomodoro");
+        const auto seconds = static_cast<unsigned>((focus.remaining + 999) / 1000);
+        lv_label_set_text_fmt(value, "%02u:%02u", seconds / 60, seconds % 60);
+        lv_label_set_text_fmt(detail, "%s   %u / %u", focus.completed == focus.goal ? "OK" :
+            (focus.onBreak ? tr("Break") : tr("Focus")), unsigned(focus.completed), unsigned(focus.goal));
+        caption(0, focus.running ? tr("Pause") : tr("Start"));
+        caption(1, tr("Reset"));
+    }
+}
+
+void Companion::press(unsigned key)
+{
+    redraw = true;
+    if (key == 4) { app.requestState(UiState::BootOptions); return; }
+    if (key == 3 || key == 5)
+    {
+        page = static_cast<Page>((page + (key == 3 ? Pages - 1 : 1)) % Pages);
+        return;
+    }
+    if (page == Focus)
+    {
+        if (key == 1) focus.reset();
+        else if (focus.running) { focus.advance(millis()); focus.running = false; }
+        else focus.start(millis());
+    }
+}
+
+void Companion::hide()
+{
+    if (panel) lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+}

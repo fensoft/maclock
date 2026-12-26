@@ -33,6 +33,17 @@ const l = (...values) => values[props.language] || values[0];
       </div>
       <button type="button" :disabled="!faces.length || data.faces.length >= 16" @click="data.faces.push(faces[0].id)">+ {{ l('Face','Cadran','Esfera','Zifferblatt','Quadrante') }}</button>
     </PlusPane>
+    <PlusPane section="pomodoro" :live="['remaining','completed','onBreak','running']" :language="language" title="Pomodoro" v-slot="{ data, request }">
+      <strong>{{ data.onBreak ? l('Break','Pause','Pausa','Pause','Pausa') : 'Pomodoro' }} · {{ data.remaining }} s · {{ data.completed }}/{{ data.goal }}</strong>
+      <footer>
+        <button type="button" @click="request(data.running ? 'pause' : 'start')">{{ data.running ? 'Ⅱ' : '▶' }}</button>
+        <button type="button" @click="request('reset')">{{ l('Reset','Réinitialiser','Reiniciar','Zurücksetzen','Ripristina') }}</button>
+      </footer>
+      <label v-for="(label,key) in { focus: l('Focus (min)','Travail (min)','Trabajo (min)','Arbeit (min)','Lavoro (min)'), rest: l('Break (min)','Pause (min)','Pausa (min)','Pause (min)','Pausa (min)'), goal: l('Sessions','Sessions','Sesiones','Runden','Sessioni') }" :key="key">
+        {{ label }}<input type="number" v-model.number="data[key]" min="1" max="120" required>
+      </label>
+      <small>{{ l("Saving resets the cycle.","Enregistrer réinitialise le cycle.","Guardar reinicia el ciclo.","Speichern setzt zurück.","Salvare riavvia il ciclo.") }}</small>
+    </PlusPane>
   </div>
 </template>
 <style>

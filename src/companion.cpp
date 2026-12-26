@@ -29,6 +29,15 @@ void Companion::begin()
 
     if (!writable || deserializeJson(rotation, store.getString("rotation", "").c_str()))
         deserializeJson(rotation, R"({"mode":"off","minutes":30,"faces":[]})");
+    JsonDocument cycle;
+    if (writable && !deserializeJson(cycle, store.getString("pomodoro", "").c_str()))
+    {
+        focus.focus = cycle["focus"] | 25;
+        focus.rest = cycle["rest"] | 5;
+        focus.goal = cycle["goal"] | 4;
+        if (!focus.focus || !focus.rest || !focus.goal) focus = {};
+        focus.reset();
+    }
     auto &server = app.controlPanel().state().server;
     auto module = [this, &server](const char *key) {
         const String path = String("/api/plus/") + key;
@@ -50,6 +59,17 @@ void Companion::begin()
         server.on(path.c_str(), HTTP_POST, [serve] { serve(true); });
     };
     module("floppy");
+    module("pomodoro");
+    for (auto *command : {"start", "pause", "reset"})
+    {
+        const String path = String("/api/plus/pomodoro/") + command;
+        server.on(path.c_str(), HTTP_POST, [this, command] {
+            if (!strcmp(command, "reset")) focus.reset();
+            else if (!strcmp(command, "pause")) { focus.advance(millis()); focus.running = false; }
+            else focus.start(millis());
+            send_result(app.controlPanel(), true, "OK");
+        });
+    }
     module("rotation");
 }
 
@@ -91,6 +111,32 @@ bool Companion::configure(const String &key, JsonDocument &data, bool write)
         if (!save("rotation", data)) return false;
         rotation.set(data);
         checkedFace = 0;
+        return true;
+    }
+    if (key == "pomodoro")
+    {
+        if (!write)
+        {
+            data["focus"] = focus.focus;
+            data["rest"] = focus.rest;
+            data["goal"] = focus.goal;
+            data["remaining"] = (focus.remaining + 999) / 1000;
+            data["running"] = focus.running;
+            data["completed"] = focus.completed;
+            data["onBreak"] = focus.onBreak;
+            return true;
+        }
+        JsonDocument params;
+        for (auto *field : {"focus","rest","goal"})
+        {
+            if (!data[field].is<unsigned>() || data[field] < 1 || data[field] > 120) return false;
+            params[field] = data[field];
+        }
+        if (!save("pomodoro", params)) return false;
+        focus.focus = params["focus"];
+        focus.rest = params["rest"];
+        focus.goal = params["goal"];
+        focus.reset();
         return true;
     }
     return false;
@@ -137,6 +183,8 @@ void Companion::rotate(uint32_t now)
 void Companion::tick(uint32_t now, bool floppy, bool available)
 {
     if (available && !app.screenSaverVisible()) rotate(now);
+    if (focus.advance(now) && (available || app.plusVisible()) && !app.audio().running())
+        app.audio().play("/quack.mp3", 40);
     if (sensor.changedTo(now, floppy, available))
         action(rules[floppy ? "insert" : "remove"] | "none");
 }

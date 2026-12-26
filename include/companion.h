@@ -2,6 +2,9 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include "floppy_edge.h"
+#include "focus_cycle.h"
+#include <lvgl.h>
+struct UiContext;
 
 class MaclockApp;
 
@@ -26,6 +29,18 @@ private:
     void rotate(uint32_t now);
 public:
     const char *face() const { return activeFace.c_str(); }
+private:
+    FocusCycle focus;
+    enum Page { Focus, Pages };
+    Page page = Focus;
+    bool redraw = true;
+    uint32_t painted = 0;
+    lv_obj_t *panel = nullptr, *title = nullptr, *value = nullptr, *detail = nullptr;
+    lv_obj_t *buttons[6] = {};
+public:
+    void show(UiContext &ctx, uint32_t now, bool entering);
+    void press(unsigned key);
+    void hide();
 private:
     bool configure(const String &key, JsonDocument &data, bool write);
     bool save(const char *key, const JsonDocument &data);

@@ -17,3 +17,10 @@ Choose up to 16 projects, in order. Intervals align to local clock time. Weekday
 start with Monday; weather uses sunny, cloudy, rainy (first slot when offline).
 Short lists repeat. Turning rotation off restores the manually selected face;
 rotation never writes the changing face to flash.
+
+## Pomodoro
+
+Open **Configuration → System → Tools → Maclock Plus**. Start, pause and
+reset a focus cycle on the clock, or configure work, rest and target count
+in the web panel. Saving resets the session. Stages advance by elapsed time,
+including while alerts take priority. Sessions do not survive restart.
