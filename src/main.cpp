@@ -8,15 +8,23 @@
 SET_LOOP_TASK_STACK_SIZE(16384);
 
 static Esp32MaclockHal hal;
-static MaclockApp app(hal);
+static MaclockApp &application()
+{
+    // Arduino has initialized PSRAM by setup(). Keep the service graph in
+    // internal RAM, but allocate its large, loop-only view state in PSRAM.
+    static MaclockApp app(hal);
+    return app;
+}
 
 void setup()
 {
-    app.begin();
+    heap_caps_malloc_extmem_enable(0);
+    application().begin();
 }
 
 void loop()
 {
+    auto &app = application();
     app.tick();
     delay(app.idleDelayMs());
 }

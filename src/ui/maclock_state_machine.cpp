@@ -23,7 +23,6 @@ void MaclockApp::begin()
         ui_.chime_sound_path, saved_chime_path.c_str(),
         sizeof(ui_.chime_sound_path));
 
-    heap_caps_malloc_extmem_enable(0);
     const bool mounted = LittleFS.begin();
     EmulatorHardwareBridge::bind(this->display());
     this->display().beginPanel();

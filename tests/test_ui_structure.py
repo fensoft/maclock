@@ -29,7 +29,11 @@ class UiSources(unittest.TestCase):
         private = ROOT / "src/ui"
         context = (ROOT / "include/ui/view_context.h").read_text()
         self.assertNotIn("#define ", context)
-        self.assertIn("UiContext ui_", (ROOT / "include/maclock_app.h").read_text())
+        # The 29 KiB view graph must not consume internal static RAM on the
+        # ESP32, but the application must still own its full lifetime.
+        owner = (ROOT / "include/maclock_app.h").read_text()
+        self.assertIn("std::unique_ptr<UiContext>", owner)
+        self.assertNotIn("UiContext ui_;", owner)
         for unit in private.glob("*.cpp"):
             self.assertNotIn("active_app", unit.read_text(), unit.name)
 

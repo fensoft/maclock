@@ -17,7 +17,8 @@ MaclockApp::MaclockApp(MaclockHal &hal)
       weather_service_(i2c_bus_),
       audio_service_(display_service_),
       timer_view_(timer_service_),
-      ui_(*this, settings_)
+      owned_ui_(std::make_unique<UiContext>(*this, settings_)),
+      ui_(*owned_ui_)
 {
     maclock_install_hal(hal_);
 }

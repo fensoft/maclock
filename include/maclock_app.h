@@ -2,6 +2,7 @@
 #include "companion.h"
 
 #include <limits.h>
+#include <memory>
 #include <stdint.h>
 
 #include <lvgl.h>
@@ -198,7 +199,8 @@ private:
     AlarmView alarm_view_{alarm_service_};
     TimerService timer_service_;
     TimerView timer_view_;
-    UiContext ui_;
+    std::unique_ptr<UiContext> owned_ui_;
+    UiContext &ui_;
     DateTimeEditor datetime_editor_;
     RotaryNavigator rotary_navigator_;
 
