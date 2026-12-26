@@ -31,7 +31,7 @@ public:
     const char *face() const { return activeFace.c_str(); }
 private:
     FocusCycle focus;
-    enum Page { Focus, World, Pages };
+    enum Page { Focus, World, Countdown, Pages };
     Page page = Focus;
     bool redraw = true;
     uint32_t painted = 0;
@@ -44,6 +44,8 @@ public:
 private:
     size_t cityIndex = 0;
     JsonDocument world;
+    static uint32_t deadline(const char *text);
+    JsonDocument countdown;
     bool configure(const String &key, JsonDocument &data, bool write);
     bool save(const char *key, const JsonDocument &data);
     void action(const char *name);

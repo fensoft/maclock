@@ -67,3 +67,10 @@ class CompanionTests(unittest.TestCase):
         self.api("world", {"cities": [{"name": "Asia", "offset": 2000}]}, 400)
         self.api("world", {"cities": []}, 400)
         self.assertEqual(self.api("world"), plan)
+
+    def test_countdown_date(self):
+        plan = dict(title="Rome", target="2028-02-29T04:05")
+        self.api("countdown", plan)
+        for bad in ["2027-02-29T10:00", "2080-13-01T10:00", "2028-12-01T24:00", "2030-07-14"]:
+            self.api("countdown", dict(plan, target=bad), 400)
+        self.assertEqual(self.api("countdown"), plan)

@@ -86,6 +86,23 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         if (cities.size() > 1) caption(0, tr("Next"));
         return;
     }
+    if (page == Countdown)
+    {
+        caption(0, ""); caption(1, "");
+        auto target = deadline(countdown["target"] | "");
+        auto current = app.rtc().now().unixtime();
+        lv_label_set_text(title, countdown["title"] | "");
+        lv_label_set_text(detail, countdown["target"] | "");
+        if (!target || !app.rtc().valid()) lv_label_set_text(value, "--:--");
+        else if (target <= current) lv_label_set_text(value, "00:00:00");
+        else
+        {
+            unsigned seconds = target - current;
+            lv_label_set_text_fmt(value, "%02u:%02u:%02u", seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
+            lv_label_set_text_fmt(detail, "%u d   /   %s", seconds / 86400, countdown["target"] | "");
+        }
+        return;
+    }
     if (page == Focus)
     {
         lv_label_set_text(title, "Maclock Plus   /   Pomodoro");

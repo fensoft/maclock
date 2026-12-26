@@ -30,3 +30,9 @@ including while alerts take priority. Sessions do not survive restart.
 Set up to four city names and signed offsets in minutes from Maclock local time.
 Use **Next** to bring a city to the top. This works offline; adjust offsets when
 cities change daylight saving time on different dates.
+
+## Countdown
+
+Choose a label and target date in the clock’s local time. The desktop on the
+clock shows remaining days and hh:mm:ss. Invalid RTC time gives a dash, not a
+false countdown. The target persists on restart and stops at zero.

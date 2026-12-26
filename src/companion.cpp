@@ -40,6 +40,8 @@ void Companion::begin()
     }
     if (!writable || deserializeJson(world, store.getString("world", "").c_str()))
         deserializeJson(world, R"({"cities":[{"name":"Local","offset":0}]})");
+    if (!writable || deserializeJson(countdown, store.getString("countdown", "").c_str()))
+        deserializeJson(countdown, R"({"title":"","target":""})");
     auto &server = app.controlPanel().state().server;
     auto module = [this, &server](const char *key) {
         const String path = String("/api/plus/") + key;
@@ -61,6 +63,7 @@ void Companion::begin()
         server.on(path.c_str(), HTTP_POST, [serve] { serve(true); });
     };
     module("floppy");
+    module("countdown");
     module("world");
     module("pomodoro");
     for (auto *command : {"start", "pause", "reset"})
@@ -158,6 +161,15 @@ bool Companion::configure(const String &key, JsonDocument &data, bool write)
         redraw = true;
         return world.set(data);
     }
+    if (key == "countdown")
+    {
+        if (!write) return data.set(countdown);
+        const char *label = data["title"] | "";
+        if (!*label || strlen(label) > 48 || !deadline(data["target"] | "")) return false;
+        if (!save("countdown", data)) return false;
+        redraw = true;
+        return countdown.set(data);
+    }
     return false;
 }
 
@@ -197,6 +209,18 @@ void Companion::rotate(uint32_t now)
     if (activeFace == next) return;
     activeFace = next;
     app.refreshRotatedFace();
+}
+
+uint32_t Companion::deadline(const char *text)
+{
+    if (!text || strlen(text) != 16) return 0;
+    int y, m, d, h, min;
+    if (sscanf(text, "%4d-%2d-%2dT%2d:%2d", &y, &m, &d, &h, &min) != 5 ||
+        y < 2000 || y > 2099 || m < 1 || m > 12 || h < 0 || h > 23 || min < 0 || min > 59)
+        return 0;
+    const int days[] = {31, 28 + (y % 4 == 0), 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (d < 1 || d > days[m-1]) return 0;
+    return DateTime(y, m, d, h, min, 0).unixtime();
 }
 
 void Companion::tick(uint32_t now, bool floppy, bool available)

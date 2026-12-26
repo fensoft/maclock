@@ -53,6 +53,12 @@ const l = (...values) => values[props.language] || values[0];
       </div>
       <button type="button" :disabled="data.cities.length >= 4" @click="data.cities.push({ name:'', offset:0 })">+ {{l('City','Ville','Ciudad','Stadt','Città')}}</button>
     </PlusPane>
+    <PlusPane section="countdown" :language="language" :title="l('Countdown','Compte à rebours','Cuenta atrás','Countdown','Conto alla rovescia')" v-slot="{ data }">
+      <label>{{ l("Event","Événement","Evento","Ereignis","Evento") }}<input required maxlength="32" v-model.trim="data.title"></label>
+      <label>{{ l("Maclock local time","Heure locale du Maclock","Hora local de Maclock","Maclock-Ortszeit","Ora locale di Maclock") }}
+        <input type="datetime-local" required min="2000-01-01T00:00" max="2099-12-31T23:59" v-model="data.target">
+      </label>
+    </PlusPane>
   </div>
 </template>
 <style>
