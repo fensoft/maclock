@@ -69,7 +69,8 @@ void Companion::buildScreen(UiContext &ctx)
     for (uintptr_t i = 0; i < 6; ++i)
     {
         auto *button = create_action_button(ctx, panel, "", [](lv_event_t *e) {
-            event_context(e).app.plus().press(buttonIndex(e));
+            auto &owner = event_context(e).app;
+            if (owner.plusVisible()) owner.plus().press(buttonIndex(e));
         });
         buttons[i] = button;
         lv_obj_set_user_data(button, reinterpret_cast<void *>(i));
@@ -92,6 +93,7 @@ void Companion::switchPage(Page next)
 {
     if (page != next)
     {
+        app.display().cancelHeldTouch();
         if (page == Jukebox) stopPlaylist();
         if (page == Arcade) arcade.mode = PocketArcade::Menu;
         testPage = 0;
@@ -147,7 +149,11 @@ void Companion::openAction(const char *action)
 
 void Companion::dismissShortcuts()
 {
-    if (overlay) lv_obj_add_flag(overlay, LV_OBJ_FLAG_HIDDEN);
+    if (overlay && !lv_obj_has_flag(overlay, LV_OBJ_FLAG_HIDDEN))
+    {
+        app.display().cancelHeldTouch();
+        lv_obj_add_flag(overlay, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 void Companion::updateShortcuts(uint32_t now)
@@ -173,8 +179,10 @@ void Companion::clockTap(UiContext &ctx, int x, int y, uint32_t now)
         for (uintptr_t i = 0; i < 3; ++i)
         {
             auto *button = create_action_button(ctx, overlay, "", [](lv_event_t *e) {
+                auto &self = event_context(e).app.plus();
+                if (lv_obj_has_flag(self.overlay, LV_OBJ_FLAG_HIDDEN)) return;
                 unsigned i = buttonIndex(e);
-                event_context(e).app.plus().openSequence(i == 1, i == 0);
+                self.openSequence(i == 1, i == 0);
             });
             lv_obj_set_user_data(button, reinterpret_cast<void *>(i));
             lv_obj_set_size(button, 96, 36);

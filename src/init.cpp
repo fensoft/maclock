@@ -145,7 +145,7 @@ void DisplayService::flush(
     const uint32_t height = area->y2 - area->y1 + 1;
 
     // LVGL uses disposable partial draw buffers in both transfer modes.
-    if (self->palette_)
+    if (self->palette_ && !self->classic_chrome_)
     {
         auto *words = reinterpret_cast<uint16_t *>(pixels);
         for (size_t i = 0; i < width * height; ++i)
@@ -289,6 +289,7 @@ void DisplayService::readTouch(
     {
         data->point = self.remote_point_;
         data->state = self.remote_phase_ == 1 ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+        if (self.remote_phase_ == 1) self.remote_press_ = true;
         self.remote_phase_ = self.remote_phase_ == 1 ? 2 : 0;
     }
     else

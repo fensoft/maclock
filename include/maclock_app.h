@@ -217,6 +217,7 @@ private:
     bool boot_recovery_ = false;
     bool touchscreen_available_ = true;
     bool rotary_menu_active_ = false;
+    void handleClockKeys(const InputSnapshot &inputs, unsigned long now);
     int rotary_last_position_ = 0;
     int rotary_brightness_position_ = 0;
 

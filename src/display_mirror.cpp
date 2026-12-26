@@ -81,7 +81,6 @@ void DisplayService::registerMirror(MaclockApp &owner)
         if (x < 0 || y < 0) return send_result(panel, false, "Outside display", 400);
         if (!owner.mirrorAllowed() || !frame_ready_ || remote_phase_ || millis() - mirror_time_ > 2000)
             return send_result(panel, false, "Refresh display first", 409);
-        remote_press_ = true;
         remote_point_ = {x, y};
         remote_time_ = millis();
         remote_phase_ = 1;

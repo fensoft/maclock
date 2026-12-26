@@ -467,6 +467,14 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     if (!save("shortcuts") || !click(desk.shortcut(1))) return false;
     app.tick();
     if (app.localState() != UiState::Plus || strcmp(desk.currentKey(), "timer")) return false;
+    const int brightness = app.input().encoderPosition();
+    app.input().setEncoderPosition(brightness + 1);
+    app.tick();
+    if (strcmp(desk.currentKey(), "pomodoro") || app.controlPanelSnapshot().brightness != brightness)
+        return false;
+    app.input().setEncoderPosition(brightness);
+    app.tick();
+    if (strcmp(desk.currentKey(), "timer")) return false;
     const unsigned count = desk.pageCount();
     if (count < 8 || count >= 17) return false;
     for (unsigned i = 0; i < count; ++i)
@@ -479,6 +487,10 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     if (strcmp(desk.currentKey(), "timer") || !click(desk.navButton(3))) return false;
     app.tick();
     if (!strcmp(desk.currentKey(), "timer") || !click(desk.navButton(4))) return false;
+    app.tick();
+    if (app.localState() != UiState::Normal) return false;
+    // A late release after closing must not reopen an app or act on a hidden control.
+    if (!click(desk.shortcut(1))) return false;
     app.tick();
     if (app.localState() != UiState::Normal) return false;
     app.requestState(UiState::BootOptions);

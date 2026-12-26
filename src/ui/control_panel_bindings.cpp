@@ -8,7 +8,7 @@ ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
     snapshot.screensaver_active =
         ui_.clock.screensaver_active;
 
-    int brightness = this->input().encoderPosition();
+    int brightness = rotary_menu_active_ ? rotary_brightness_position_ : this->input().encoderPosition();
     if (brightness < 0)
         brightness = 0;
     if (brightness > kBrightnessMax)
@@ -317,7 +317,8 @@ bool MaclockApp::applyControlAppearance(
         !this->settingsStore().saveLoadingScreen(settings_.loading_screen) ||
         !this->settingsStore().saveBrightness(brightness))
         return false;
-    this->input().setEncoderPosition(brightness);
+    if (rotary_menu_active_) rotary_brightness_position_ = brightness;
+    else this->input().setEncoderPosition(brightness);
     ui_.last_saved_encoder = brightness;
     last_encoder_save_ms_ = millis();
     update_clock_face_selection(ui_, false);
@@ -789,7 +790,8 @@ void MaclockApp::setMqttBacklight(uint8_t level)
     if (level > kBrightnessMax)
         return;
     this->settingsStore().saveBrightness(level);
-    this->input().setEncoderPosition(level);
+    if (rotary_menu_active_) rotary_brightness_position_ = level;
+    else this->input().setEncoderPosition(level);
     ui_.last_saved_encoder = level;
     last_encoder_save_ms_ = millis();
     setBacklight(brightness_to_pwm(level));

@@ -531,6 +531,7 @@ void Companion::press(unsigned key)
 
 void Companion::hide(bool suspended)
 {
+    app.display().cancelHeldTouch();
     stopPlaylist();
     if (!suspended)
     {

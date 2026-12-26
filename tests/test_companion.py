@@ -202,6 +202,31 @@ class CompanionTests(unittest.TestCase):
         peer.sendall(bytes([137, 129, 1, 2, 3, 4, ord("a") ^ 1]))
         self.assertEqual(read(), (138, b"a"))
 
+    def test_clock_shortcuts_start_timer_without_a_widget(self):
+        import time
+        from urllib.request import Request
+        root = self.device.base.split("configuration/")[0]
+        for _ in range(25):
+            with urlopen(root + "plus/mirror", timeout=5) as response:
+                if response.status == 200:
+                    break
+            time.sleep(.1)
+        else:
+            self.fail("no frame")
+        # Two favorites, one unavailable: right arrow must skip Home.
+        config = self.api("navigation")
+        self.api("navigation", dict(config, favorites=["home", "timer"]))
+        for x, y in [(150, 210), (250, 200), (150, 160)]:
+            req = Request(root + "plus/tap", urlencode(dict(x=x, y=y)).encode(),
+                          {"X-Maclock-Remote": "1"})
+            with urlopen(req, timeout=5) as response:
+                self.assertEqual(response.status, 200)
+            time.sleep(.25)
+        with urlopen(root + "state", timeout=5) as response:
+            timers = json.load(response)["timers"]
+        self.assertGreater(timers[0]["remaining"], 0)
+        self.assertEqual(timers[1]["remaining"], 0)
+
     def test_mirror_access(self):
         import time
         from urllib.request import Request

@@ -353,6 +353,14 @@ void MaclockApp::tick()
 
     const bool temporary_wake_active =
         (int32_t)(full_brightness_until_ms_ - now) > 0;
+    const bool wake_only = !last_backlight_pwm_ ||
+        (current_state_ == UiState::Normal && !temporary_wake_active &&
+         scheduled_display_state_ != NIGHT_DISPLAY_NORMAL);
+    if (screen_touch_pressed && wake_only)
+    {
+        display().cancelHeldTouch();
+        companion_.dismissShortcuts();
+    }
     if (current_state_ == UI_STATE_NORMAL &&
         !ui_.clock.screensaver_active &&
         scheduled_display_state_ != NIGHT_DISPLAY_NORMAL &&
@@ -386,6 +394,9 @@ void MaclockApp::tick()
         }
     }
 
+    display().useClassicChrome(current_state_ == UiState::Plus);
+    if (current_state_ != UiState::Normal || mqtt().displayActive() || screensaver_launch_pending_)
+        companion_.dismissShortcuts();
     if (last_state_ == UiState::Plus && current_state_ != UiState::Plus)
         companion_.hide(current_state_ == UiState::AlarmRinging || current_state_ == UiState::TimerFinished);
     companion_.tick(now, inputs.floppy, current_state_ == UiState::Normal &&
@@ -393,9 +404,17 @@ void MaclockApp::tick()
     switch (current_state_)
     {
     case UiState::Plus:
-        if (rotary_activity || inputs.touch || screen_touch_pressed) lv_display_trigger_activity(nullptr);
+        if (last_state_ != current_state_)
+        {
+            clock_press_pending_ = alarm_press_pending_ = dual_key_handled_ = false;
+            dual_key_hold_start_ms_ = 0;
+        }
+        if (rotary_activity || inputs.touch || screen_touch_pressed || inputs.clock || inputs.alarm ||
+            clock_press_pending_ || alarm_press_pending_ || dual_key_hold_start_ms_)
+            lv_display_trigger_activity(nullptr);
         companion_.show(ui_, now, last_state_ != current_state_);
         lv_timer_handler();
+        handleClockKeys(inputs, now);
         break;
     case UiState::None:
         break;
@@ -631,7 +650,6 @@ void MaclockApp::tick()
             lv_timer_handler();
             break;
         }
-        static constexpr unsigned long kDualKeyHoldMs = 2000;
         if (current_state_ != last_state_)
         {
             ui_.loading.clear();
@@ -701,6 +719,14 @@ void MaclockApp::tick()
 
         if (clock_activity)
             ui_.clock.last_activity_ms = now;
+        companion_.updateShortcuts(now);
+        if (screen_touch_pressed && last_state_ == current_state_ &&
+            requested_state_ == UiState::None && !mqtt().displayActive() &&
+            !wake_only)
+        {
+            const auto point = remote_press ? display().remotePoint() : lv_point_t{touch_last_x, touch_last_y};
+            companion_.clockTap(ui_, point.x, point.y, now);
+        }
         const unsigned long screensaver_delay_ms =
             (unsigned long)
                 ui_.screensaver_delays_minutes[
@@ -711,6 +737,7 @@ void MaclockApp::tick()
                 screensaver_delay_ms)
         {
             ui_.clock.showScreensaver(settings_.screensaver_mode);
+            companion_.dismissShortcuts();
             ui_.clock.screensaver_snapshot.current = rtc_now(ui_);
             ui_.clock.screensaver_snapshot_ms = now;
             ui_.clock.updateScreensaver(
@@ -737,53 +764,7 @@ void MaclockApp::tick()
         }
         lv_timer_handler();
 
-        const bool clock_button_down = digitalRead(GPIO_CLOCK) == LOW;
-        const bool alarm_button_down = digitalRead(GPIO_ALARM) == LOW;
-        if (clock_button_down && alarm_button_down)
-        {
-            if (!dual_key_hold_start_ms_)
-                dual_key_hold_start_ms_ = now;
-            else if (!dual_key_handled_ &&
-                     now - dual_key_hold_start_ms_ >= kDualKeyHoldMs)
-            {
-                dual_key_handled_ = true;
-                clock_press_pending_ = false;
-                alarm_press_pending_ = false;
-                requested_state_ = UI_STATE_BOOT_OPTIONS;
-                state_start_ms_ = now;
-            }
-        }
-        else
-        {
-            dual_key_hold_start_ms_ = 0;
-            if (!clock_button_down && !alarm_button_down)
-                dual_key_handled_ = false;
-        }
-
-        if (inputs.clock && !dual_key_handled_)
-            clock_press_pending_ = true;
-        if (inputs.alarm && !dual_key_handled_)
-            alarm_press_pending_ = true;
-
-        if (dual_key_handled_)
-        {
-            clock_press_pending_ = false;
-            alarm_press_pending_ = false;
-        }
-        else if (clock_press_pending_ && !clock_button_down)
-        {
-            clock_press_pending_ = false;
-            alarm_press_pending_ = false;
-            requested_state_ = UI_STATE_BOOT_OPTIONS;
-            state_start_ms_ = now;
-        }
-        else if (alarm_press_pending_ && !alarm_button_down)
-        {
-            clock_press_pending_ = false;
-            alarm_press_pending_ = false;
-            requested_state_ = UI_STATE_ALARM_EDITOR;
-            state_start_ms_ = now;
-        }
+        handleClockKeys(inputs, now);
         break;
     }
     case UI_STATE_SET_DATETIME: // change date/time
@@ -1096,10 +1077,11 @@ void MaclockApp::tick()
         lv_obj_get_child(lv_screen_active(), -1) != ui_.notification.panel)
         lv_obj_move_foreground(ui_.notification.panel);
 
+    const bool changed_state = last_state_ != current_state_;
     last_state_ = current_state_;
 
-    const bool rotary_menu =
-        !touchscreen_available_ && is_rotary_menu(current_state_);
+    const bool browse_apps = touchscreen_available_ && current_state_ == UiState::Plus && companion_.rotaryEnabled();
+    const bool rotary_menu = browse_apps || (!touchscreen_available_ && is_rotary_menu(current_state_));
     if (rotary_menu != rotary_menu_active_)
     {
         if (rotary_menu)
@@ -1111,7 +1093,7 @@ void MaclockApp::tick()
                            ? kBrightnessMax
                            : observed_encoder);
             rotary_last_position_ = observed_encoder;
-            rotary_navigator_.enter();
+            if (!browse_apps) rotary_navigator_.enter();
         }
         else
         {
@@ -1123,6 +1105,8 @@ void MaclockApp::tick()
         }
         rotary_menu_active_ = rotary_menu;
     }
+    else if (changed_state && rotary_menu && !browse_apps)
+        rotary_navigator_.refresh();
     if (rotary_menu_active_)
     {
         const int current_encoder =
@@ -1130,15 +1114,16 @@ void MaclockApp::tick()
         const int delta = current_encoder - rotary_last_position_;
         if (delta)
         {
-            rotary_navigator_.move(delta > 0 ? 1 : -1);
+            if (browse_apps) companion_.turn(delta);
+            else rotary_navigator_.move(delta > 0 ? 1 : -1);
             rotary_last_position_ = current_encoder;
         }
-        if (inputs.touch)
+        if (!browse_apps && inputs.touch)
             rotary_navigator_.activate();
     }
 
     if (inputs.touch || inputs.clock || inputs.alarm ||
-        screen_touch_pressed) {
+        screen_touch_pressed || (rotary_activity && rotary_menu)) {
         full_brightness_until_ms_ = now + 10000;
     } else if (rotary_activity) {
         full_brightness_until_ms_ = now;
@@ -1168,5 +1153,57 @@ void MaclockApp::tick()
         this->settingsStore().saveBrightness((uint8_t)enc);
         ui_.last_saved_encoder = enc;
         last_encoder_save_ms_ = now;
+    }
+}
+
+void MaclockApp::handleClockKeys(const InputSnapshot &inputs, unsigned long now)
+{
+    static constexpr unsigned long kDualKeyHoldMs = 2000;
+    const bool clock_button_down = digitalRead(GPIO_CLOCK) == LOW;
+    const bool alarm_button_down = digitalRead(GPIO_ALARM) == LOW;
+    if (clock_button_down && alarm_button_down)
+    {
+        if (!dual_key_hold_start_ms_)
+            dual_key_hold_start_ms_ = now;
+        else if (!dual_key_handled_ &&
+                 now - dual_key_hold_start_ms_ >= kDualKeyHoldMs)
+        {
+            dual_key_handled_ = true;
+            clock_press_pending_ = false;
+            alarm_press_pending_ = false;
+            requested_state_ = UI_STATE_BOOT_OPTIONS;
+            state_start_ms_ = now;
+        }
+    }
+    else
+    {
+        dual_key_hold_start_ms_ = 0;
+        if (!clock_button_down && !alarm_button_down)
+            dual_key_handled_ = false;
+    }
+
+    if (inputs.clock && !dual_key_handled_)
+        clock_press_pending_ = true;
+    if (inputs.alarm && !dual_key_handled_)
+        alarm_press_pending_ = true;
+
+    if (dual_key_handled_)
+    {
+        clock_press_pending_ = false;
+        alarm_press_pending_ = false;
+    }
+    else if (clock_press_pending_ && !clock_button_down)
+    {
+        clock_press_pending_ = false;
+        alarm_press_pending_ = false;
+        requested_state_ = current_state_ == UiState::Plus ? UiState::Normal : UiState::BootOptions;
+        state_start_ms_ = now;
+    }
+    else if (alarm_press_pending_ && !alarm_button_down)
+    {
+        clock_press_pending_ = false;
+        alarm_press_pending_ = false;
+        requested_state_ = UI_STATE_ALARM_EDITOR;
+        state_start_ms_ = now;
     }
 }

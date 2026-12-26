@@ -27,6 +27,13 @@ public:
         if (display_) lv_obj_invalidate(lv_screen_active());
     }
     bool mirroring() const { return mirror_ != nullptr; }
+    lv_point_t remotePoint() const { return remote_point_; }
+    void useClassicChrome(bool enabled) { classic_chrome_ = enabled; }
+    void cancelHeldTouch()
+    {
+        if (input_ && lv_indev_get_state(input_) == LV_INDEV_STATE_PRESSED)
+            lv_indev_wait_release(input_);
+    }
     bool takeRemotePress()
     {
         const bool pressed = remote_press_;
@@ -76,6 +83,7 @@ private:
     uint8_t remote_phase_ = 0;
     lv_point_t remote_point_{};
     int palette_ = 0;
+    bool classic_chrome_ = false;
     bool display_cleared_ = false;
 #ifdef MACLOCK_DISPLAY_DMA
     face_render::DmaTransfer transfer_;
