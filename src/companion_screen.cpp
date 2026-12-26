@@ -95,7 +95,10 @@ void Companion::buildScreen(UiContext &ctx)
     lv_obj_set_style_min_width(title, 66, 0);
     lv_obj_set_style_max_width(title, 228, 0);
     lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_pad_hor(title, 5, 0);
+    // Match the visible gaps around "Clock" on the Macintosh face.
+    // Chicago contributes the last pixel of the 20 px right margin.
+    lv_obj_set_style_pad_left(title, 17, 0);
+    lv_obj_set_style_pad_right(title, 19, 0);
     lv_obj_set_style_bg_opa(title, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(title, white, 0);
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);

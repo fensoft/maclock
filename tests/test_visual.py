@@ -162,11 +162,22 @@ class Visual(unittest.TestCase):
                        if crop(name, center - 30, top + y, 60, 1) != white * 60]
                 self.assertEqual(ink, list(range(4, 13)))
 
+        # Compare the visible gaps between the stripes and the first/last
+        # ink columns, including the Chicago font's side bearings.
+        def caption_gaps(name, top):
+            columns = "".join(" " if crop(name, x, top + 3, 1, 14) == white * 14 else "#"
+                              for x in range(44, 260))
+            gaps = re.findall(" {3,}", columns)
+            self.assertGreaterEqual(len(gaps), 2, name)
+            return len(gaps[0]), len(gaps[-1])
+
+        reference_gaps = caption_gaps("macintosh", 43)
         # Match the stock Macintosh window from its top rule to its
         # separator. Only the center stretches to fit the wider app window.
         for name in frames:
             if name.startswith("plus-"):
                 with self.subTest(window=name):
+                    self.assertEqual(caption_gaps(name, 26), reference_gaps)
                     # Descenders may reach the last stripe, but it must not
                     # run uninterrupted through the title.
                     self.assertIn(white, crop(name, 121, 40, 60, 1))
