@@ -1,4 +1,5 @@
 <script setup>
+import PlusNetwork from "./PlusNetwork.vue";
 import PlusPane from "./PlusPane.vue";
 const props = defineProps({ language: Number, faces: Array, sounds: Array });
 const l = (...values) => values[props.language] || values[0];
@@ -7,6 +8,7 @@ import MirrorPanel from "./MirrorPanel.vue";
 </script>
 <template>
   <div class="plus-app">
+    <PlusNetwork :language="language" />
     <PlusPane section="floppy" :language="language" :title="l('Smart floppy','Disquette intelligente','Disquete inteligente','Intelligente Diskette','Dischetto intelligente')" v-slot="{ data }">
       <label v-for="key in ['insert','remove']" :key="key">
         {{ key === 'insert' ? l('Insert','Insertion','Insertar','Einlegen','Inserimento') : l('Remove','Retrait','Retirar','Auswerfen','Rimozione') }}

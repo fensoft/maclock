@@ -1,0 +1,88 @@
+"""Isolated MQTT and network integrations; never use a real broker or profile."""
+import json
+import os
+import socket
+import time
+import unittest
+from urllib.parse import urlencode
+from urllib.request import urlopen
+from urllib.error import HTTPError
+
+import test_configuration_backup as fixtures
+
+
+@unittest.skipUnless(os.getenv("MACLOCK_SIMULATOR"), "set MACLOCK_SIMULATOR")
+class NetworkTests(unittest.TestCase):
+    def setUp(self):
+        self.device = fixtures.BackupTests()
+        self.addCleanup(self.device.doCleanups)
+        self.device.setUp()
+
+    def api(self, path, payload=None, status=200):
+        endpoint = self.device.base.split("configuration/")[0] + "plus/" + path
+        data = None if payload is None else urlencode({"json": json.dumps(payload)}).encode()
+        try:
+            response = urlopen(endpoint, data, timeout=5)
+        except HTTPError as exc:
+            response = exc
+        with response:
+            self.assertEqual(response.status, status)
+            return json.load(response)
+
+    def connect(self):
+        with socket.socket() as broker:
+            broker.bind(("127.0.0.1", 0))
+            broker.listen()
+            broker.settimeout(4)
+            config = dict(enabled=1, host="127.0.0.1", port=broker.getsockname()[1], clearPassword=1)
+            endpoint = self.device.base.split("configuration/")[0] + "mqtt"
+            with urlopen(endpoint, urlencode(config).encode(), timeout=3) as response:
+                self.assertTrue(json.load(response)["ok"])
+            self.client = broker.accept()[0]
+            self.addCleanup(self.client.close)
+            self.client.settimeout(3)
+            self.assertEqual(self.client.recv(1024)[0], 0x10)
+            self.client.sendall(bytes.fromhex("20020000"))
+            return self.receive_until(b"homeassistant/device/")
+
+    def receive_until(self, expected):
+        received = bytearray()
+        while expected not in received:
+            packet = self.client.recv(16384)
+            self.assertTrue(packet)
+            received.extend(packet)
+        return received
+
+    def publish(self, topic, payload):
+        name = topic.encode()
+        body = len(name).to_bytes(2, "big") + name + payload
+        self.assertLess(len(body), 128)
+        self.client.sendall(bytes((0x30, len(body))) + body)
+
+    def wait(self, path, key, expected):
+        for _ in range(50):
+            actual = self.api(path)
+            if actual[key] == expected:
+                return actual
+            time.sleep(0.05)
+        self.fail(f"Expected {key}={expected}, received {actual}")
+
+    def test_face_slots(self):
+        slots = ["house/outside"] + [""] * 5
+        self.api("variables", dict(topics=slots))
+        for bad in ["#", "house/+", "a\n", "a" * 80, 1, "maclock/simulator/reboot"]:
+            self.api("variables", dict(topics=[bad] + slots[1:]), 400)
+        self.device.stop()
+        self.device.start()
+        self.assertEqual(self.api("variables")["topics"], slots)
+        self.assertIn(b"house/outside", self.connect())
+        self.publish(slots[0], b"19.5")
+        self.wait("variables", "values", ["19.5"] + ["--"] * 5)
+        self.publish(slots[0], b"A" * 49)
+        self.wait("variables", "values", ["--"] * 6)
+
+    def test_locked_variables(self):
+        self.device.stop()
+        self.device.start({"MACLOCK_TEST_LOCK_PANEL": "1"})
+        self.api("variables", status=403)
+        self.api("variables", dict(topics=[""] * 6), 403)

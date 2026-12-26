@@ -244,6 +244,7 @@ void MqttService::tick(
                 for (size_t i = 0; i < MqttInbox::capacity && state_->inbox.pop(frame); ++i)
                 {
                     process_inbound(*state_, now_ms, frame.topic, frame.payload);
+                    state_->variables.update(frame.topic.c_str(), frame.payload.c_str(), frame.payload.length());
                     // The first notification becomes current before a later
                     // frame can replace the one supported pending message.
                     promote_pending(*state_);
@@ -313,6 +314,24 @@ void MqttService::acknowledgeCurrent()
 bool MqttService::displayActive() const
 {
     return state_ && state_->has_current && state_->current_visible;
+}
+
+const MqttVariables &MqttService::variables() const
+{
+    return state_->variables;
+}
+
+void MqttService::setVariables(const MqttVariables &next)
+{
+    if (!state_ || !memcmp(state_->variables.topics, next.topics, sizeof(next.topics))) return;
+    // Both clients use clean sessions. Reconnect to drop obsolete subscriptions.
+    stop(false);
+    state_->variables = next;
+}
+
+const char *MqttService::variable(unsigned slot) const
+{
+    return state_ && state_->connected ? state_->variables.value(slot) : "--";
 }
 
 MqttSnapshot MqttService::snapshot() const

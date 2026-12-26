@@ -59,6 +59,9 @@ void connected_client(MqttService::State &state)
     for (const auto &topic : control_topics)
         state.client.subscribe(topic, 1);
     state.client.subscribe("homeassistant/status", 0);
+    memset(state.variables.values, 0, sizeof(state.variables.values));
+    for (const auto &topic : state.variables.topics)
+        if (topic[0]) state.client.subscribe(topic, 0);
     state.client.publish(availability, "online", true, 1);
     publish_discovery(state);
     state.status_dirty = true;

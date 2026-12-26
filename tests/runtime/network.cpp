@@ -1,0 +1,19 @@
+#include "face_render.h"
+#include "mqtt_variables.h"
+#include <cassert>
+#include <cstring>
+
+int main()
+{
+    char text[] = "{mqtt.1}:{mqtt.6}";
+    assert(face_render::compile(text));
+    assert(strlen(text) == 5 && text[0] == '{' && text[2] == ':' && text[3] == '{');
+    assert(text[4] - text[1] == 5);
+    MqttVariables data;
+    assert(!MqttVariables::validTopic("house/#") && !MqttVariables::validTopic("maclock/a"));
+    strcpy(data.topics[0], "house/temperature");
+    data.update("house/temperature", "21.5", 4);
+    assert(!strcmp(data.value(0), "21.5") && !strcmp(data.value(1), "--"));
+    data.update("house/temperature", "a\0b", 3);
+    assert(!strcmp(data.value(0), "--"));
+}

@@ -69,6 +69,7 @@ enum class Key : uint8_t
     TimerRemaining,
     ExternalMin,
     ExternalMax,
+    Mqtt1, Mqtt2, Mqtt3, Mqtt4, Mqtt5, Mqtt6,
 };
 
 // Localized templates use '{' followed by one nonzero opcode. The encoding
@@ -101,6 +102,7 @@ inline bool compile(char *source)
         "timer_remaining",
         "external_min",
         "external_max",
+        "mqtt.1", "mqtt.2", "mqtt.3", "mqtt.4", "mqtt.5", "mqtt.6",
     };
     char *out = source;
     while (*source)

@@ -4,6 +4,7 @@
 #include <Preferences.h>
 
 #include "wifi_mode.h"
+#include "mqtt_variables.h"
 
 static constexpr size_t kMqttHostMaxLength = 64;
 static constexpr size_t kMqttUsernameMaxLength = 64;
@@ -117,6 +118,9 @@ public:
     void acknowledgeCurrent();
     bool displayActive() const;
     MqttSnapshot snapshot() const;
+    void setVariables(const MqttVariables &variables);
+    const MqttVariables &variables() const;
+    const char *variable(unsigned slot) const;
 
 private:
     State *state_ = nullptr;

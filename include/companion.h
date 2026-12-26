@@ -2,6 +2,7 @@
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include "floppy_edge.h"
+#include "plus_network.h"
 #include "focus_cycle.h"
 #include "pocket_arcade.h"
 #include "pixel_pet.h"
@@ -24,6 +25,7 @@ private:
     Preferences store;
     bool writable = false;
     FloppyEdge sensor;
+    PlusNetwork network;
     JsonDocument rules;
 
     JsonDocument rotation;

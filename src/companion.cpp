@@ -82,6 +82,7 @@ void Companion::begin()
     module("world");
     module("pomodoro");
     app.display().setPalette(std::max(0, paletteId(theme["mode"] | "")));
+    network.begin(app, writable ? &store : nullptr);
     for (auto *command : {"start", "pause", "reset"})
     {
         const String path = String("/api/plus/pomodoro/") + command;

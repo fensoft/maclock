@@ -41,6 +41,7 @@ struct MqttService::State
     bool telemetry_dirty = false;
     uint32_t discovery_due_ms = 0;
     MqttInbox inbox;
+    MqttVariables variables;
 };
 
 namespace mqtt_detail

@@ -570,7 +570,9 @@ static bool custom_face_expand(UiContext &ctx,
         const auto key = static_cast<face_render::Key>(value[1]);
         const char *replacement = nullptr;
         char buffer[32] = {};
-        if (key == face_render::Key::Time)
+        if (key >= face_render::Key::Mqtt1 && key <= face_render::Key::Mqtt6)
+            replacement = ctx.app.mqtt().variable(unsigned(key) - unsigned(face_render::Key::Mqtt1));
+        else if (key == face_render::Key::Time)
             replacement = time;
         else if (key == face_render::Key::TimeMin)
         {

@@ -85,12 +85,13 @@ const objectTypes = computed(() => isLoading.value
 const alignments = ["left", "center", "right"];
 const object = computed(() => project.value.objects[selected.value] || null);
 const availabilityValues = computed(() => Object.keys(values).filter((key) => typeof values[key] === "boolean" && key !== "floppy_inserted"));
-const placeholders = computed(() => Object.keys(values));
+const mqttKeys = Array.from({ length: 6 }, (_, index) => "mqtt." + (index + 1));
+const placeholders = computed(() => isLoading.value ? Object.keys(values) : [...Object.keys(values), ...mqttKeys]);
 const visiblePlaceholders = computed(() => isLoading.value
   ? placeholders.value.filter((key) => typeof values[key] === "boolean")
-  : placeholders.value);
+  : Object.keys(values));
 const translationEntries = computed(() => Object.entries(project.value.translations || {}));
-const placeholderOptions = computed(() => [...placeholders.value.map((key) => ({ key, label: `{${key}} (${typeof values[key] === "object" ? JSON.stringify(values[key]) : values[key]})` })), ...translationEntries.value.map(([key, translations]) => ({ key: `tr.${key}`, label: `{tr.${key}} (${translations?.[previewLanguage.value] || translations?.en || ""})` }))]);
+const placeholderOptions = computed(() => [...placeholders.value.map((key) => ({ key, label: `{${key}} (${typeof values[key] === "object" ? JSON.stringify(values[key]) : (values[key] ?? "--")})` })), ...translationEntries.value.map(([key, translations]) => ({ key: `tr.${key}`, label: `{tr.${key}} (${translations?.[previewLanguage.value] || translations?.en || ""})` }))]);
 const visibleRules = computed({
   get: () => {
     const expression = object.value?.visible_if?.trim();
@@ -185,6 +186,7 @@ function localizeTemplate(template) {
 }
 function format(template = "", context = values) {
   return localizeTemplate(template).replace(/\{([\w.]+)\}/g, (_, key) => {
+    if (mqttKeys.includes(key)) return "--";
     const value = context[key];
     return typeof value === "object" ? JSON.stringify(value) : (value ?? `{${key}}`);
   });
