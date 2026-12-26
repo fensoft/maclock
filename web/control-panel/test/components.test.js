@@ -867,3 +867,23 @@ test("failed and missing glyphs are cached and painted locally without request l
   assert.equal(calls.length, 2);
   assert.deepEqual(letters, ["A", "B"]);
 });
+
+test("cleanup protects image revisions reachable through undo or redo", async t => {
+  const names = ["a", "b"].map(c => "rev_" + c.repeat(24) + "_0.png");
+  let deletes = 0;
+  const editor = await mount(t, Editor, (path, options) => {
+    if (path.startsWith("/api/project/orphans?")) return json({ images: names.map(name => ({ name, bytes: 42 })) });
+    if (options?.method === "POST") ++deletes;
+  });
+  editor.selectedFace = "custom";
+  window.confirm = () => true;
+  for (const template of names) {
+    editor.project.objects = [{ id: "test", type: "image", template }];
+    await nextTick();
+  }
+  editor.undo();
+  await editor.cleanUnusedImages();
+  editor.redo();
+  await editor.cleanUnusedImages();
+  assert.equal(deletes, 0);
+});

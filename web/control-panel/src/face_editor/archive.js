@@ -91,12 +91,32 @@ export async function unzipEntries(buffer, available = Infinity) {
   return files;
 }
 
-export async function readProjectArchive(buffer, loading, available) {
+export function checkLayerIds(project) {
+  const ids = new Set();
+  for (const layer of project.objects) {
+    check(typeof layer.id === "string" && layer.id.trim() && !ids.has(layer.id));
+    ids.add(layer.id);
+  }
+}
+
+export function customSound(path) {
+  return path && !/^\/(floppy|startup|quack)\.mp3$/.test(path);
+}
+
+export function checkSound(data) {
+  check(data.length <= 6 * 1024 * 1024 && ((data[0] === 73 && data[1] === 68 && data[2] === 51) ||
+    (data[0] === 255 && (data[1] & 224) === 224)));
+}
+
+export async function readProjectArchive(buffer, loading, available, installedSounds = []) {
   const entries = await unzipEntries(buffer, available);
   const manifest = loading ? "loading.json" : "clockface.json";
   check(entries.has(manifest));
   const project = JSON.parse(decoder.decode(entries.get(manifest)));
   check(!projectError(project, loading));
+  checkLayerIds(project);
+  if (loading && customSound(project.sound))
+    check(entries.has("sound.mp3") || installedSounds.some(sound => sound.path === project.sound));
   for (const item of project.objects) if (item.type === "image") item.template ??= item.source;
   planProjectCopy(project, [...entries.keys()], new Map());
   for (const layer of project.objects) {
@@ -110,8 +130,8 @@ export async function readProjectArchive(buffer, loading, available) {
   for (const [name, data] of entries) {
     if (name === manifest) continue;
     if (name === "sound.mp3") {
-      check(loading && project.sound && ((data[0] === 73 && data[1] === 68 && data[2] === 51) ||
-        (data[0] === 255 && (data[1] & 224) === 224)));
+      check(loading && customSound(project.sound));
+      checkSound(data);
       continue;
     }
     check(/\.png$/i.test(name) && data.length >= 33 &&

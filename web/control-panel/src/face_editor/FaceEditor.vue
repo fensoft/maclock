@@ -5,7 +5,7 @@ import FaceShop from "./FaceShop.vue";
 import { shallowRef } from "vue";
 import GeneratorTool from "./GeneratorTool.vue";
 import LetteringTool from "./LetteringTool.vue";
-import { maxArchive, readProjectArchive, zipEntries } from "./archive";
+import { checkLayerIds, checkSound, customSound, maxArchive, readProjectArchive, zipEntries } from "./archive";
 import { uploadSound } from "../api";
 import { editorHistory } from "./history";
 import { createImageCache, encodeChanges, missingModuleImage, nextLayerId, planProjectCopy, serializeProject } from "./projectAssets";
@@ -58,7 +58,7 @@ const project = ref({
   format: projectFormat.value, version: 1, name: isLoading.value ? "Untitled Loading Screen" : "Untitled Face",
   width: W, height: H, background: "#ffffff", random_interval_seconds: 60, translations: {}, objects: [],
 });
-const { resetHistory, undo, redo, canUndo, canRedo } = editorHistory(project, selected, drag, imageCache);
+const { resetHistory, historyUses, undo, redo, canUndo, canRedo } = editorHistory(project, selected, drag, imageCache);
 const values = reactive({
   // An afternoon sample makes 12/24-hour changes visible in the preview.
   get time() { return this.show_time_seconds ? this.time_seconds : this.time_min; },
@@ -461,9 +461,9 @@ function loadImage(source) { return new Promise((resolve, reject) => { const ima
 function projectJson() { return serializeProject(project.value); }
 function download(name, blob) { const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
 async function exportJson() { try { await navigator.clipboard.writeText(projectJson()); status.value = t("faceEditorJsonCopied"); } catch { status.value = t("faceEditorClipboardExportUnavailable"); } }
-async function* projectFiles(source, snapshot, captured) {
+async function* projectFiles(source, snapshot, captured, options) {
   const { assets } = source ? await listAssets(source) : { assets: [] };
-  const files = planProjectCopy(snapshot, assets, captured);
+  const files = planProjectCopy(snapshot, assets, captured, options);
   const error = projectError(snapshot, isLoading.value);
   if (error) throw new Error(error);
   for (const { name, image } of files) {
@@ -483,11 +483,12 @@ async function exportArchive() {
   const source = selectedFace.value;
   try {
     const snapshot = JSON.parse(projectJson());
+    checkLayerIds(snapshot);
     const captured = imageCache.capture(snapshot);
     const entries = [];
     // The device has no sound-download route. Supply the original MP3 for
     // custom sounds; all three built-in paths exist on standard installations.
-    if (isLoading.value && snapshot.sound && !/^\/(floppy|startup|quack)\.mp3$/i.test(snapshot.sound)) {
+    if (isLoading.value && customSound(snapshot.sound)) {
       if (!window.confirm(t("editorArchiveSound", { path: snapshot.sound }))) return;
       const picker = document.createElement("input");
       picker.type = "file";
@@ -499,9 +500,11 @@ async function exportArchive() {
       });
       if (!file) return;
       if (file.size > maxArchive) throw new Error();
-      entries.push({ name: "sound.mp3", data: new Uint8Array(await file.arrayBuffer()) });
+      const data = new Uint8Array(await file.arrayBuffer());
+      checkSound(data);
+      entries.push({ name: "sound.mp3", data });
     }
-    for await (const { name, blob } of projectFiles(source, snapshot, captured))
+    for await (const { name, blob } of projectFiles(source, snapshot, captured, { referencedOnly: true }))
       entries.push({ name, data: new Uint8Array(await blob.arrayBuffer()) });
     entries.unshift({ name: projectFilename.value, data: new TextEncoder().encode(JSON.stringify(snapshot)) });
     const zip = zipEntries(entries);
@@ -518,7 +521,7 @@ async function importArchive(event) {
   try {
     if (file.size > maxArchive) throw new Error();
     const draft = project.value, before = projectJson();
-    const { entries, project: parsed } = await readProjectArchive(await file.arrayBuffer(), isLoading.value, freeStorage.value);
+    const { entries, project: parsed } = await readProjectArchive(await file.arrayBuffer(), isLoading.value, freeStorage.value, sounds.value);
     if (lifecycle.signal.aborted) return;
     if (isLoading.value) parsed.protected = false;
     const name = window.prompt(t("faceEditorImportAs", { project: projectLabel.value }), safeFaceName(parsed.name));
@@ -641,7 +644,7 @@ async function cleanUnusedImages() {
   try {
     const { images } = await previewUnusedImages(kind, name, lifecycle.signal);
     if (lifecycle.signal.aborted || name !== selectedFace.value) return;
-    const inDraft = file => project.value.objects.some(item =>
+    const inDraft = file => historyUses(file) || project.value.objects.some(item =>
       [item.template, item.source, item.assetName].includes(file));
     const unused = images.filter(image => !inDraft(image.name));
     if (!unused.length) {
@@ -944,7 +947,7 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
         </details>
         <LetteringTool :t="t" @insert="addLettering" />
         <template v-if="object">
-            <details><summary>{{ t('faceEditorObject') }} · {{ object.id }}</summary><div class="face-editor__section"><label>{{ t('faceEditorId') }} <input v-model="object.id"></label><label>{{ t('faceEditorType') }} <select v-model="object.type"><option v-for="type in objectTypes" :key="type">{{ objectTypeLabel(type) }}</option></select></label><label>{{ t('faceEditorX') }} <input v-model.number="object.x" type="number"></label><label>{{ t('faceEditorY') }} <input v-model.number="object.y" type="number"></label><label>{{ t('faceEditorWidth') }} <input v-model.number="object.width" :readonly="!!object.sprite" type="number" @change="resizeImage('width')"></label><label>{{ t('faceEditorHeight') }} <input v-model.number="object.height" :readonly="!!object.sprite" type="number" @change="resizeImage('height')"></label><template v-if="object.id.startsWith('module')"><p class="face-editor__hint">{{ t('faceEditorNextModuleHelp') }}</p><label>{{ t('faceEditorNextModuleX') }} <input v-model.number="object.next_module_x" type="number"></label><label>{{ t('faceEditorNextModuleY') }} <input v-model.number="object.next_module_y" type="number"></label></template><label v-if="object.type === 'line'">{{ t('faceEditorAngle') }} <input v-model="object.angle" placeholder="{hour}" @input="render"></label><label v-if="object.type === 'line'">{{ t('faceEditorMax') }} <input v-model.number="object.max" type="number" min="1" @input="render"></label><label v-if="object.type === 'colon'"><input v-model="object.blink" type="checkbox"> {{ t('faceEditorBlink') }}</label></div></details>
+            <details><summary>{{ t('faceEditorObject') }} · {{ object.id }}</summary><div class="face-editor__section"><label>{{ t('faceEditorId') }} <input v-model="object.id"></label><label>{{ t('faceEditorType') }} <select v-model="object.type"><option v-for="type in objectTypes" :key="type">{{ objectTypeLabel(type) }}</option></select></label><label>{{ t('faceEditorX') }} <input v-model.number="object.x" type="number"></label><label>{{ t('faceEditorY') }} <input v-model.number="object.y" type="number"></label><label>{{ t('faceEditorWidth') }} <input v-model.number="object.width" :readonly="!!object.sprite" type="number" @change="resizeImage('width')"></label><label>{{ t('faceEditorHeight') }} <input v-model.number="object.height" :readonly="!!object.sprite" type="number" @change="resizeImage('height')"></label><template v-if="typeof object.id === 'string' && object.id.startsWith('module')"><p class="face-editor__hint">{{ t('faceEditorNextModuleHelp') }}</p><label>{{ t('faceEditorNextModuleX') }} <input v-model.number="object.next_module_x" type="number"></label><label>{{ t('faceEditorNextModuleY') }} <input v-model.number="object.next_module_y" type="number"></label></template><label v-if="object.type === 'line'">{{ t('faceEditorAngle') }} <input v-model="object.angle" placeholder="{hour}" @input="render"></label><label v-if="object.type === 'line'">{{ t('faceEditorMax') }} <input v-model.number="object.max" type="number" min="1" @input="render"></label><label v-if="object.type === 'colon'"><input v-model="object.blink" type="checkbox"> {{ t('faceEditorBlink') }}</label></div></details>
             <details><summary>{{ t('faceEditorAppearance') }}</summary><div class="face-editor__section"><label>{{ t('faceEditorStroke') }} <input v-model="object.stroke" placeholder="#000000"></label><label>{{ t('faceEditorFill') }} <select v-model="object.fill"><option value="transparent">{{ t('faceEditorTransparent') }}</option><option value="#ffffff">{{ t('faceEditorWhite') }}</option><option value="#000000">{{ t('faceEditorBlack') }}</option></select></label><label>{{ t('faceEditorStrokeWidth') }} <input v-model.number="object.stroke_width" type="number" min="0"></label><label v-if="!['line', 'text', 'image', 'colon'].includes(object.type)">{{ t('faceEditorBorderRadius') }} <input v-model.number="object.border_radius" type="number" min="0"></label></div></details>
           <details v-if="!isLoading">
             <summary>{{ t('editorAnimation') }}</summary>

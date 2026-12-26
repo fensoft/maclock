@@ -7,7 +7,9 @@ export function editorHistory(project, selected, drag, images) {
   const cursor = ref(-1), count = ref(0);
   function snapshot() {
     const json = JSON.stringify(project.value);
-    return { json, selected: selected.value, images: images.snapshot() };
+    const assets = new Set(project.value.objects.flatMap(item =>
+      item.type === "image" ? [item.template, item.source, item.assetName] : []));
+    return { json, selected: selected.value, images: images.snapshot(), assets };
   }
   function reset() {
     steps.splice(0, steps.length, snapshot());
@@ -41,6 +43,7 @@ export function editorHistory(project, selected, drag, images) {
   watch([project, selected, drag], record, { deep: true });
   return {
     resetHistory: reset,
+    historyUses: file => steps.some(step => step.assets.has(file)),
     canUndo: computed(() => cursor.value > 0),
     canRedo: computed(() => cursor.value + 1 < count.value),
     undo: () => move(-1), redo: () => move(1),

@@ -48,3 +48,34 @@ test("loading ZIP accepts a portable MP3 and rejects mislabeled audio", async ()
   assert.deepEqual((await readProjectArchive(await archive([entry, mp3]), true)).project, project);
   await assert.rejects(readProjectArchive(await archive([entry, { ...mp3, data: encode("not MP3") }]), true));
 });
+
+test("ZIP rejects missing, non-string, blank and duplicate layer identifiers", async () => {
+  const shape = { type: "rectangle", x: 0, y: 0, width: 10, height: 10 };
+  for (const id of [undefined, 42, "  ", "existing"]) {
+    const objects = [{ ...shape, id: "existing" }, { ...shape, id }];
+    const entry = { ...manifest, data: encode(JSON.stringify({ ...face, objects })) };
+    await assert.rejects(readProjectArchive(await archive([entry]), false));
+  }
+});
+
+test("loading ZIP requires custom audio unless already installed on this device", async () => {
+  const project = { ...face, format: "maclock-loading-screen", sound: "/downloaded/custom.mp3" };
+  const entry = { name: "loading.json", data: encode(JSON.stringify(project)) };
+  const buffer = await archive([entry]);
+  await assert.rejects(readProjectArchive(buffer, true));
+  const result = await readProjectArchive(buffer, true, Infinity, [{ path: project.sound }]);
+  assert.equal(result.project.sound, project.sound);
+});
+
+test("ZIP exports only referenced PNGs after local collision resolution, unlike a project copy", async () => {
+  const { planProjectCopy } = await import("../src/face_editor/projectAssets.js");
+  const remote = ["old-photo.png", "local.png", "sunny.png", "rainy.png", "cloudy.png",
+    ...["18", "38", "40", "47", "68"].map(hex => "plugin_0x" + hex + ".png")];
+  const objects = ["local.png", "{weather_asset}.png", "plugin_{i2c}.png"].map((template, id) =>
+    ({ type: "image", id, template }));
+  const local = new Map([[0, { template: "local.png", image: {} }]]);
+  const exported = planProjectCopy({ objects: structuredClone(objects) }, remote, local, { referencedOnly: true });
+  assert.deepEqual(exported.map(file => file.name), [...remote.slice(2), "local_2.png"]);
+  const copied = planProjectCopy({ objects }, remote, local);
+  assert.deepEqual(copied.map(file => file.name), [...remote, "local_2.png"]);
+});

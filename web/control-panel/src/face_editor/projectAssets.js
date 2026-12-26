@@ -134,7 +134,8 @@ export async function encodeChanges(captured, encode) {
 
 // Operate on a serialized snapshot, never on the live reactive draft.
 // Existing remote names are reserved even when their variant isn't visible.
-export function planProjectCopy(snapshot, assets, captured) {
+export function planProjectCopy(snapshot, assets, captured, { referencedOnly = false } = {}) {
+  const referenced = new Set();
   const remote = new Set(assets);
   const names = new Set(assets.map(name => name.toLowerCase()));
   const files = assets.map(name => ({ name }));
@@ -149,7 +150,10 @@ export function planProjectCopy(snapshot, assets, captured) {
         : template.includes("{weather_asset}")
           ? ["sunny", "cloudy", "rainy"].map(weather => template.replace("{weather_asset}", weather))
           : [template];
-      for (const name of required) if (!remote.has(name)) throw new Error(name);
+      for (const name of required) {
+        if (!remote.has(name)) throw new Error(name);
+        referenced.add(name);
+      }
       continue;
     }
     // A duplicated layer can share its original pixels. Independent imports
@@ -167,5 +171,7 @@ export function planProjectCopy(snapshot, assets, captured) {
     }
     layer.template = assigned.get(draft);
   }
-  return files;
+  // Reserve every remote filename before assigning local names, but never
+  // fetch or export deleted layers, old revisions or unrelated private art.
+  return referencedOnly ? files.filter(file => file.image || referenced.has(file.name)) : files;
 }
