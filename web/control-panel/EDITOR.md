@@ -41,3 +41,12 @@ The preview uses the same layers and fonts as the editor. **Install** creates
 a new project without overwriting an existing ID or switching the active face.
 **Edit** starts an independent draft. Clear the URL and select Built-in to
 return to the offline catalog.
+
+## Motion
+
+Select a layer, then Layer animation. Slide moves horizontally, Float moves
+vertically, and Bounce follows a vertical arc. Signed travel is measured from
+the layer's original position; a negative offset moves left or up. A cycle
+includes the return trip. Up to eight clock layers can use motion, each with
+1–100 px of travel and a period of 0.8–30 seconds. The preview and firmware
+sample motion at approximately 10 Hz. Loading screens remain static.

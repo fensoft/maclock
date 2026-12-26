@@ -372,6 +372,16 @@ struct CustomFaceDynamicText
     size_t variant_count = 0;
 };
 
+struct CustomFaceMotion
+{
+    lv_obj_t *object;
+    CustomFaceDynamicText *text;
+    uint16_t period;
+    int16_t distance;
+    bool horizontal;
+    bool bounce;
+};
+
 struct CustomFaceDynamicImage
 {
     lv_obj_t *object = nullptr;
@@ -450,6 +460,9 @@ public:
     size_t custom_image_count = 0;
     CustomFaceVisibility *custom_visibility = nullptr;
     size_t custom_visibility_count = 0;
+    CustomFaceMotion custom_motions[8] = {};
+    size_t custom_motion_count = 0;
+    uint32_t custom_started_ms = 0;
     uint32_t custom_random_interval_seconds = 0;
     uint32_t custom_random_bucket = 0;
     bool custom_loaded = false;

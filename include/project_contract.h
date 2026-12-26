@@ -24,10 +24,21 @@ inline bool valid(const JsonDocument &doc, bool loading, size_t bytes,
                 !audio_volume_is_level(doc["sound_volume"].as<uint8_t>()))))
             return false;
     }
-    size_t texts = 0, images = 0;
+    size_t texts = 0, images = 0, motions = 0;
     bool module = false;
     for (JsonObjectConst item : objects) {
         const char *type = item["type"] | "";
+        if (!item["animation"].isNull()) {
+            JsonObjectConst animation = item["animation"];
+            const char *effect = animation["effect"] | "";
+            const int period = animation["period_ms"] | 0;
+            const int distance = animation["distance"] | 0;
+            if (loading || ++motions > 8 ||
+                (strcmp(effect, "slide") && strcmp(effect, "float") && strcmp(effect, "bounce")) ||
+                !animation["period_ms"].is<int>() || period < 800 || period > 30000 ||
+                !animation["distance"].is<int>() || !distance || distance < -100 || distance > 100)
+                return false;
+        }
         const bool line = !strcmp(type, "line");
         if (!item["x"].is<int16_t>() || !item["y"].is<int16_t>() ||
             !item["width"].is<int16_t>() || !item["height"].is<int16_t>())

@@ -5,6 +5,17 @@
 
 namespace face_render
 {
+// All layers use one monotonic phase origin. A triangular slide and a
+// parabolic bounce have identical endpoints, including for negative travel.
+inline int motionOffset(uint32_t elapsed, uint16_t period, int distance, bool bounce)
+{
+    if (!period) return 0;
+    const uint32_t phase = elapsed % period;
+    const float t = float(phase) / period;
+    const float progress = bounce ? 4 * t * (1 - t) : (t < 0.5f ? t * 2 : 2 - t * 2);
+    return int(progress * distance + (distance < 0 ? -0.5f : 0.5f));
+}
+
 struct Variant
 {
     char program[192];

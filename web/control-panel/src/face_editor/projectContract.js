@@ -39,10 +39,16 @@ export function projectError(project, loading, json = JSON.stringify(project)) {
       project.sound && (!project.sound.startsWith("/") || /\.\.|\\/.test(project.sound)))) return "sound";
   if (loading && project.sound_volume != null && ![10, 20, 40, 60, 80, 100].includes(project.sound_volume)) return "sound_volume";
   const coordinate = n => Number.isInteger(n) && n >= -32768 && n <= 32767;
-  let texts = 0, images = 0, module = false;
+  let texts = 0, images = 0, motions = 0, module = false;
   for (const [index, layer] of project.objects.entries()) {
     const at = (layer?.id || "#" + (index + 1)) + ": ";
     if (!layer) return at + "type";
+    if (layer.animation != null) {
+      const { effect, period_ms, distance } = layer.animation;
+      if (loading || ++motions > 8 || !["slide", "float", "bounce"].includes(effect) ||
+          !Number.isInteger(period_ms) || period_ms < 800 || period_ms > 30000 ||
+          !Number.isInteger(distance) || !distance || Math.abs(distance) > 100) return at + "animation";
+    }
     for (const key of ["x", "y", "width", "height"]) if (!coordinate(layer[key])) return at + key;
     for (const [key, max] of [["width", 304], ["height", 224]]) {
       if (layer[key] > max || layer[key] < (layer.type === "line" ? -max : 0)) return at + key;

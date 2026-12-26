@@ -23,6 +23,13 @@ test("tracked projects and boundary fixtures match the firmware contract", () =>
     }
   }
   const base = { format: "maclock-clock-face", version: 1, width: 304, height: 224, objects: [] };
+  const animation = { effect: "slide", distance: 18, period_ms: 2400 };
+  const moving = { type: "rectangle", x: 8, y: 8, width: 10, height: 20, animation };
+  check({ ...base, objects: Array(8).fill(moving) }, true);
+  check({ ...base, objects: Array(9).fill(moving) }, false);
+  for (const bad of [{ effect: "spin" }, { distance: 0 }, { distance: 101 }, { period_ms: 799 }, { period_ms: 30001 }])
+    check({ ...base, objects: [{ ...moving, animation: { ...animation, ...bad } }] }, false);
+  check({ ...base, format: "maclock-loading-screen", objects: [moving] }, false, true);
   check({ ...base, version: 2 }, false);
   check({ ...base, objects: undefined }, false);
   for (const size of [32768, 32769]) check(base, size === 32768, false, JSON.stringify(base).padEnd(size));

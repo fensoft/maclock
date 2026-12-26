@@ -1,4 +1,5 @@
 <script setup>
+import { motionOffset } from "./animation.js";
 import FaceShop from "./FaceShop.vue";
 import { shallowRef } from "vue";
 import GeneratorTool from "./GeneratorTool.vue";
@@ -284,6 +285,18 @@ function ensureImage(item, context, cacheId = item.id) {
   return image;
 }
 function color(input) { const probe = document.createElement("canvas").getContext("2d"); probe.fillStyle = input; const hex = probe.fillStyle; const bits = hex.match(/[\da-f]{2}/gi); return bits ? bits.map((v) => parseInt(v, 16)) : [0, 0, 0]; }
+const motionStart = performance.now();
+let frameTime = 0;
+const animated = computed(() => !isLoading.value && project.value.objects.some(item => item.animation));
+function previewLayer(item) {
+  if (isLoading.value || !item.animation) return item;
+  const offset = motionOffset(item.animation, frameTime);
+  return { ...item, x: Number(item.x) + offset.x, y: Number(item.y) + offset.y };
+}
+function setMotion(effect) {
+  if (!effect) delete object.value.animation;
+  else object.value.animation = { period_ms: 2400, distance: -12, ...object.value.animation, effect };
+}
 const shopPreview = shallowRef(null);
 function render() {
   drawProject(canvas.value, project.value, true);
@@ -295,6 +308,7 @@ function drawProject(el, shown, selection) {
   ctx.imageSmoothingEnabled = false; ctx.fillStyle = shown.background || "#fff"; ctx.fillRect(0, 0, W, H);
   shown.objects.forEach((item) => {
     if (item.editor?.hidden || !isVisible(item.visible_if)) return;
+    item = previewLayer(item);
     const x = Number(item.x) || 0, y = Number(item.y) || 0, w = Number(item.width) || 0, h = Number(item.height) || 0;
     ctx.lineWidth = Number(item.stroke_width) || 1; ctx.strokeStyle = item.stroke || "#000"; ctx.fillStyle = item.fill || "transparent";
     if (item.type === "rectangle") { if (Number(item.border_radius) > 0) { ctx.beginPath(); ctx.roundRect(x, y, w, h, Number(item.border_radius)); if (item.fill && item.fill !== "transparent") ctx.fill(); ctx.stroke(); } else { if (item.fill && item.fill !== "transparent") ctx.fillRect(x, y, w, h); ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, h - 1)); } }
@@ -322,10 +336,10 @@ function drawProject(el, shown, selection) {
       }
     }
   });
-  if (selection && object.value) { const bounds = objectBounds(object.value); ctx.save(); ctx.setLineDash([2, 2]); ctx.strokeStyle = "#147ef5"; ctx.strokeRect(bounds.x - 2, bounds.y - 2, bounds.w + 4, bounds.h + 4); ctx.restore(); }
+  if (selection && object.value) { const bounds = objectBounds(previewLayer(object.value)); ctx.save(); ctx.setLineDash([2, 2]); ctx.strokeStyle = "#147ef5"; ctx.strokeRect(bounds.x - 2, bounds.y - 2, bounds.w + 4, bounds.h + 4); ctx.restore(); }
 }
 function pointer(event) { const rect = canvas.value.getBoundingClientRect(); return { x: Math.floor((event.clientX - rect.left) * W / rect.width), y: Math.floor((event.clientY - rect.top) * H / rect.height) }; }
-function beginDrag(event) { if (!object.value || object.value.editor?.locked) return; const p = pointer(event), item = object.value; if (p.x < item.x || p.x > item.x + item.width || p.y < item.y || p.y > item.y + item.height) return; drag.value = { p, x: Number(item.x), y: Number(item.y) }; canvas.value.setPointerCapture(event.pointerId); }
+function beginDrag(event) { if (!object.value || object.value.editor?.locked) return; const p = pointer(event), item = previewLayer(object.value); if (p.x < item.x || p.x > item.x + item.width || p.y < item.y || p.y > item.y + item.height) return; drag.value = { p, x: Number(object.value.x), y: Number(object.value.y) }; canvas.value.setPointerCapture(event.pointerId); }
 function moveDrag(event) { if (!drag.value || !object.value) return; const p = pointer(event); object.value.x = Math.round(drag.value.x + p.x - drag.value.p.x); object.value.y = Math.round(drag.value.y + p.y - drag.value.p.y); render(); }
 function endDrag() { drag.value = null; render(); }
 async function addLettering(data) {
@@ -805,7 +819,13 @@ onMounted(async () => {
     await openFromMaclock(preferred || savedFaces.value[0]);
   if (lifecycle.signal.aborted) return;
   window.addEventListener("keydown", nudge);
-  timer = window.setInterval(() => { tick.value = Math.floor(Date.now() / 1000); render(); }, 1000);
+  timer = window.setInterval(() => {
+    const second = Math.floor(Date.now() / 1000);
+    if (!animated.value && second === tick.value) return;
+    if (!drag.value) frameTime = performance.now() - motionStart;
+    tick.value = second;
+    render();
+  }, 100);
 });
 onMounted(() => { window.addEventListener("pointerdown", closeMenuOnOutsideClick); window.addEventListener("keydown", closeMenuOnEscape, true); });
 onBeforeUnmount(() => { lifecycle.abort(); imageCache.clear(); window.clearInterval(timer); window.removeEventListener("keydown", nudge); window.removeEventListener("keydown", closeMenuOnEscape, true); window.removeEventListener("pointerdown", closeMenuOnOutsideClick); window.removeEventListener("resize", updatePreviewScale); previewResizeObserver?.disconnect(); });
@@ -868,6 +888,26 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
         <template v-if="object">
             <details><summary>{{ t('faceEditorObject') }} · {{ object.id }}</summary><div class="face-editor__section"><label>{{ t('faceEditorId') }} <input v-model="object.id"></label><label>{{ t('faceEditorType') }} <select v-model="object.type"><option v-for="type in objectTypes" :key="type">{{ objectTypeLabel(type) }}</option></select></label><label>{{ t('faceEditorX') }} <input v-model.number="object.x" type="number"></label><label>{{ t('faceEditorY') }} <input v-model.number="object.y" type="number"></label><label>{{ t('faceEditorWidth') }} <input v-model.number="object.width" type="number" @change="resizeImage('width')"></label><label>{{ t('faceEditorHeight') }} <input v-model.number="object.height" type="number" @change="resizeImage('height')"></label><template v-if="object.id.startsWith('module')"><p class="face-editor__hint">{{ t('faceEditorNextModuleHelp') }}</p><label>{{ t('faceEditorNextModuleX') }} <input v-model.number="object.next_module_x" type="number"></label><label>{{ t('faceEditorNextModuleY') }} <input v-model.number="object.next_module_y" type="number"></label></template><label v-if="object.type === 'line'">{{ t('faceEditorAngle') }} <input v-model="object.angle" placeholder="{hour}" @input="render"></label><label v-if="object.type === 'line'">{{ t('faceEditorMax') }} <input v-model.number="object.max" type="number" min="1" @input="render"></label><label v-if="object.type === 'colon'"><input v-model="object.blink" type="checkbox"> {{ t('faceEditorBlink') }}</label></div></details>
             <details><summary>{{ t('faceEditorAppearance') }}</summary><div class="face-editor__section"><label>{{ t('faceEditorStroke') }} <input v-model="object.stroke" placeholder="#000000"></label><label>{{ t('faceEditorFill') }} <select v-model="object.fill"><option value="transparent">{{ t('faceEditorTransparent') }}</option><option value="#ffffff">{{ t('faceEditorWhite') }}</option><option value="#000000">{{ t('faceEditorBlack') }}</option></select></label><label>{{ t('faceEditorStrokeWidth') }} <input v-model.number="object.stroke_width" type="number" min="0"></label><label v-if="!['line', 'text', 'image', 'colon'].includes(object.type)">{{ t('faceEditorBorderRadius') }} <input v-model.number="object.border_radius" type="number" min="0"></label></div></details>
+          <details v-if="!isLoading">
+            <summary>{{ t('editorAnimation') }}</summary>
+            <div class="face-editor__section">
+              <select :value="object.animation?.effect || ''" :aria-label="t('editorAnimation')" @change="setMotion($event.target.value)">
+                <option value="">{{ t('editorStill') }}</option>
+                <option value="slide">{{ t('editorSlide') }}</option>
+                <option value="float">{{ t('editorFloat') }}</option>
+                <option value="bounce">{{ t('editorBounce') }}</option>
+              </select>
+              <template v-if="object.animation">
+                <label>{{ t('editorDistance') }} · {{ object.animation.distance }} px
+                  <input type="range" min="-100" max="100" :value="object.animation.distance"
+                    @input="object.animation.distance = Number($event.target.value) || 1">
+                </label>
+                <label>{{ t('editorPeriod') }} · {{ object.animation.period_ms / 1000 }} s
+                  <input v-model.number="object.animation.period_ms" type="range" min="800" max="30000" step="100">
+                </label>
+              </template>
+            </div>
+          </details>
           <details><summary>{{ t('faceEditorVisibleWhen') }}</summary><div class="face-editor__section"><p class="face-editor__hint">{{ t('faceEditorVisibleWhenHelp') }}</p><div v-for="(rule, index) in visibleRules" :key="index" class="face-editor__rule"><select :value="rule.key" @change="updateVisibleRule(index, 'key', $event.target.value)"><option v-for="placeholder in visiblePlaceholders" :key="placeholder" :value="placeholder">{{ valueLabel(placeholder) }}</option></select><select :value="rule.operator" @change="updateVisibleRule(index, 'operator', $event.target.value)"><option value="==">{{ t('faceEditorIs') }}</option><option value="!=">{{ t('faceEditorIsNot') }}</option></select><select v-if="typeof values[rule.key] === 'boolean'" :value="rule.value" @change="updateVisibleRule(index, 'value', $event.target.value)"><option value="true">{{ t('faceEditorAvailable') }}</option><option value="false">{{ t('faceEditorUnavailable') }}</option></select><input v-else :value="rule.value" @input="updateVisibleRule(index, 'value', $event.target.value)" :placeholder="String(values[rule.key] ?? '')"><button type="button" :title="t('faceEditorRemoveCondition')" @click="removeVisibleRule(index)">−</button></div><button type="button" @click="addVisibleRule">{{ t('faceEditorAddCondition') }}</button></div></details>
           <details v-if="['text', 'flip', 'odometer'].includes(object.type)"><summary>{{ t('faceEditorText') }}</summary><div class="face-editor__section"><label>{{ t('faceEditorTemplate') }} <input v-model="object.template" placeholder="{time_min}"></label><div class="face-editor__placeholder"><select v-model="selectedPlaceholder"><option v-for="placeholder in placeholderOptions" :key="placeholder.key" :value="placeholder.key">{{ placeholder.label }}</option></select><button type="button" @click="insertPlaceholder">{{ t('faceEditorInsert') }}</button></div><label>{{ t('faceEditorPixelFont') }} <select v-model="object.font_family" @change="selectFont"><option v-for="font in lvglFonts" :key="font.id" :value="font.id">{{ font.id }} · {{ font.size }} px{{ font.digitsOnly ? ` · ${t('faceEditorDigits')}` : '' }}</option></select></label><label>{{ t('faceEditorFontSize') }} <input v-model.number="object.font_size" type="number" min="1" @change="render"></label><label>{{ t('faceEditorAlignment') }} <select v-model="object.align"><option v-for="alignment in alignments" :key="alignment">{{ alignmentLabel(alignment) }}</option></select></label><label v-if="object.type === 'text'">{{ t('faceEditorRandomText') }} <textarea v-model="randomLines" rows="5" spellcheck="false"></textarea></label></div></details>
           <template v-if="object.type === 'image'">

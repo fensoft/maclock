@@ -33,6 +33,13 @@ int main()
     assert(source[2] == static_cast<char>(face_render::Key::Hour));
     assert(source[5] == static_cast<char>(face_render::Key::Minute));
     assert(source[6] == 0);
+    using face_render::motionOffset;
+    assert(motionOffset(0, 1000, 20, false) == 0);
+    assert(motionOffset(250, 1000, 20, false) == 10);
+    assert(motionOffset(250, 1000, -20, true) == -15);
+    assert(motionOffset(500, 1000, 20, true) == 20);
+    assert(motionOffset(750, 1000, 20, false) == 10);
+    assert(motionOffset(1000, 1000, 20, true) == 0);
     char countdown[] = "{timer_remaining}";
     assert(face_render::compile(countdown));
     assert(countdown[0] == '{' && countdown[1] == static_cast<char>(face_render::Key::TimerRemaining));

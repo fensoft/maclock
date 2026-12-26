@@ -1760,6 +1760,13 @@ const loadingTranslations = [
 
 // Face Editor strings are kept together because the editor is a self-contained tool.
 export const faceEditorTranslations = {
+  editorAnimation: ["Layer animation","Animation du calque","Animación de capa","Ebenenanimation","Animazione livello"],
+  editorStill: ["Still","Fixe","Estática","Statisch","Statica"],
+  editorSlide: ["Slide horizontally","Glissement horizontal","Deslizar horizontalmente","Horizontal gleiten","Scorri in orizzontale"],
+  editorFloat: ["Float vertically","Flottement vertical","Flotar verticalmente","Vertikal schweben","Fluttua in verticale"],
+  editorBounce: ["Bounce","Rebond","Rebote","Springen","Rimbalzo"],
+  editorDistance: ["Travel","Déplacement","Distancia","Strecke","Spostamento"],
+  editorPeriod: ["Cycle","Cycle","Ciclo","Dauer","Ciclo"],
   editorWidgets: ["Live widgets","Widgets dynamiques","Widgets en vivo","Live-Widgets","Widget dinamici"],
   editorShop: ["Face shop","Boutique de cadrans","Tienda de esferas","Zifferblatt-Shop","Negozio quadranti"],
   editorCatalogUrl: ["Catalog URL","URL du catalogue","URL del catálogo","Katalog-URL","URL catalogo"],

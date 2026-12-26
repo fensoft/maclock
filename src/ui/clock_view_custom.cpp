@@ -767,6 +767,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
         custom_text_count = 0;
         custom_image_count = 0;
         custom_visibility_count = 0;
+        custom_motion_count = 0;
         custom_random_interval_seconds = 0;
         custom_random_bucket = 0;
         custom_loaded_name[0] = '\0';
@@ -1112,6 +1113,20 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         else
                             lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
                     }
+                    JsonObjectConst animation = item["animation"];
+                    if (!animation.isNull())
+                    {
+                        if (custom_motion_count >= sizeof(custom_motions) / sizeof(*custom_motions))
+                        { valid = false; break; }
+                        const char *effect = animation["effect"] | "";
+                        auto &motion = custom_motions[custom_motion_count++];
+                        motion.object = object;
+                        motion.text = !strcmp(type, "text") ? &custom_texts[custom_text_count - 1] : nullptr;
+                        motion.period = animation["period_ms"].as<uint16_t>();
+                        motion.distance = animation["distance"].as<int16_t>();
+                        motion.horizontal = !strcmp(effect, "slide");
+                        motion.bounce = !strcmp(effect, "bounce");
+                    }
                     ++object_index;
                 }
                 if (!valid)
@@ -1120,7 +1135,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                 {
                     strlcpy(custom_loaded_name, name, sizeof(custom_loaded_name));
                     custom_loaded = true;
-                    custom_last_refresh_ms = millis();
+                    custom_started_ms = custom_last_refresh_ms = millis();
                 }
             }
         }
@@ -1134,6 +1149,28 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
 {
     if (!custom_loaded)
         return;
+
+    // The normal 100 ms snapshot drives motion; no timers survive a rebuild
+    // and no new work is scheduled while the display owner is paused.
+    const uint32_t elapsed = millis() - custom_started_ms;
+    for (size_t i = 0; i < custom_motion_count; ++i)
+    {
+        const auto &motion = custom_motions[i];
+        const int offset = face_render::motionOffset(elapsed, motion.period,
+            motion.distance, motion.bounce);
+        const size_t count = motion.text ? motion.text->part_count : 1;
+        for (size_t part = 0; part < count; ++part)
+        {
+            lv_obj_t *object = motion.text ? motion.text->parts[part] : motion.object;
+            if (motion.horizontal)
+            {
+                if (lv_obj_get_style_translate_x(object, LV_PART_MAIN) != offset)
+                    lv_obj_set_style_translate_x(object, offset, 0);
+            }
+            else if (lv_obj_get_style_translate_y(object, LV_PART_MAIN) != offset)
+                lv_obj_set_style_translate_y(object, offset, 0);
+        }
+    }
 
     if (custom_random_interval_seconds)
     {

@@ -72,3 +72,11 @@ test("shop has offline previews and validates all remote designs before installa
   assert.deepEqual(published, [name, JSON.stringify(designs[0]), true]);
   await assert.rejects(installFace(designs[0], [], async () => ({ ok: false })));
 });
+
+import { motionOffset } from "../src/face_editor/animation.js";
+test("motion returns to origin and matches firmware offsets", () => {
+  const animation = { effect: "slide", distance: 20, period_ms: 1000 };
+  assert.deepEqual(motionOffset(animation, 250), { x: 10, y: 0 });
+  assert.deepEqual(motionOffset({ ...animation, effect: "bounce", distance: -20 }, 250), { x: 0, y: -15 });
+  assert.deepEqual(motionOffset(animation, 1000), { x: 0, y: 0 });
+});
