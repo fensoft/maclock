@@ -57,7 +57,7 @@ import LivePanel from "./LivePanel.vue";
       <div v-for="(city,i) of data.cities" :key="i" class="stack">
         <input required maxlength="20" v-model.trim="city.name" :aria-label="l('City','Ville','Ciudad','Stadt','Città')">
         <input required type="number" min="-1560" max="1560" v-model.number="city.offset" aria-label="± min">
-        <button type="button" :disabled="data.cities.length === 1" @click="data.cities.splice(i,1)">− {{city.name}}</button>
+        <button type="button" @click="data.cities.splice(i,1)">− {{city.name}}</button>
       </div>
       <button type="button" :disabled="data.cities.length >= 4" @click="data.cities.push({ name:'', offset:0 })">+ {{l('City','Ville','Ciudad','Stadt','Città')}}</button>
     </PlusPane>

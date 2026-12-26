@@ -1,4 +1,5 @@
 <script setup>
+import NavigationSettings from "./NavigationSettings.vue";
 
 defineProps({
   t: Function,
@@ -104,4 +105,5 @@ const colonBlinkEnabled = defineModel("colonBlinkEnabled");
     </label>
 
   </form>
+  <NavigationSettings :language="Number(panelState.appearance.language)" />
 </template>
