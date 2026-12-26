@@ -31,6 +31,17 @@ const series = computed(() => {
 </script>
 
 <template>
+  <aside v-if="data.trend" aria-live="polite">
+    <strong>{{ l("Barometer","Baromètre","Barómetro","Barometer","Barometro") }}</strong>
+    <p>{{ {
+      unavailable: l("No barometer","Baromètre absent","Sin barómetro","Kein Barometer","Barometro assente"),
+      learning: l("Collecting 3 h of data","Mesures en cours sur 3 h","Midiendo durante 3 h","3 h Messdaten nötig","Raccolta dati per 3 h"),
+      rising: l("Possible improvement","Amélioration probable","Posible mejora","Besserung möglich","Possibile miglioramento"),
+      falling: l("Possible deterioration","Dégradation possible","Posible empeoramiento","Wetterumschwung möglich","Possibile peggioramento"),
+      stable: l("Steady pressure","Pression stable","Presión estable","Stabiler Druck","Pressione stabile")
+    }[data.trend] }}
+    <span v-if="data.change != null"> · {{ data.change > 0 ? "+" : "" }}{{ (data.change/10).toFixed(1) }} hPa / 3 h</span></p>
+  </aside>
   <div class="history-range">
     <button v-for="n in [6,12,24]" :key="n" type="button" :aria-pressed="hours===n" @click="hours=n">{{ n }} h</button>
   </div>

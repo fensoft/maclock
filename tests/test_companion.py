@@ -64,6 +64,8 @@ class CompanionTests(unittest.TestCase):
     def test_weather_history(self):
         data = self.api("history")
         self.assertTrue(data["pressure"])
+        self.assertEqual(data["trend"], "learning")
+        self.assertNotIn("change", data)
         self.assertFalse(data["fahrenheit"])
         self.assertEqual(len(data["points"]), 1)
         temp, pressure = data["points"][0]

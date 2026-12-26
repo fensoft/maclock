@@ -1,5 +1,6 @@
 #include "ui/view_actions.h"
 #include "maclock_version.h"
+#include "pressure_outlook.h"
 #include <algorithm>
 #include "mqtt_history.h"
 
@@ -166,6 +167,29 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     caption(4, tr("Back"));
     caption(5, ">");
     caption(2, "");
+    if (page == Outlook)
+    {
+        using P = PressureOutlook;
+        const auto trend = outlook(history, app.weather().type() == WeatherSensorType::Bmp5xx);
+        lv_label_set_text(title, tr("Barometer"));
+        caption(0, ""); caption(1, tr("History"));
+        char text[96];
+        if (trend.state == P::Unavailable || trend.state == P::Learning)
+        {
+            lv_label_set_text(value, trend.state == P::Learning ? "3 h" : "--");
+            lv_label_set_text(detail, tr(trend.state == P::Learning ? "Collecting data" : "Barometer required"));
+        }
+        else
+        {
+            snprintf(text, sizeof(text), "%+.1f", trend.delta / 10.0);
+            lv_label_set_text(value, text);
+            const char *hint = trend.state == P::Rising ? "Improvement likely" :
+                trend.state == P::Falling ? "Change likely" : "Steady pressure";
+            snprintf(text, sizeof(text), "hPa / 3 h   -   %.1f hPa\n%s", history.ago(0).gauge / 10.0, tr(hint));
+            lv_label_set_text(detail, text);
+        }
+        return;
+    }
     if (page == History)
     {
         showHistory();
@@ -472,6 +496,7 @@ void Companion::press(unsigned key)
         page = static_cast<Page>((page + (key == 3 ? Pages - 1 : 1)) % Pages);
         return;
     }
+    if (page == Outlook) { page = History; showGauge = true; return; }
     if (page == History)
     {
         if (key == 2) shortChart = !shortChart;

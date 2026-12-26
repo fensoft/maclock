@@ -50,7 +50,7 @@ private:
     unsigned newsIndex = 0;
     bool secondFeed = false;
     enum Page { News, Agenda, Dashboard, Inbox,
-        Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Month, History, Pages };
+        Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Month, History, Outlook, Pages };
     WeatherHistory history;
     bool shortChart = false, showGauge = false;
     lv_obj_t *chart = nullptr;

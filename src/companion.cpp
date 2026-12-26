@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "palette.h"
+#include "pressure_outlook.h"
 #include "sound_selector.h"
 namespace
 {
@@ -75,7 +76,12 @@ void Companion::begin()
     };
     server.on("/api/plus/history", HTTP_GET, [this] {
         JsonDocument response;
-        response["pressure"] = app.weather().type() == WeatherSensorType::Bmp5xx;
+        const bool pressure = app.weather().type() == WeatherSensorType::Bmp5xx;
+        response["pressure"] = pressure;
+        const auto trend = outlook(history, pressure);
+        static const char *const names[] = {"unavailable", "learning", "falling", "stable", "rising"};
+        response["trend"] = names[trend.state];
+        if (trend.state >= PressureOutlook::Falling) response["change"] = trend.delta;
         response["fahrenheit"] = app.settings().temperature_unit == UI_TEMPERATURE_FAHRENHEIT;
         auto rows = response["points"].to<JsonArray>();
         for (unsigned i = history.size(); i > 0; --i)

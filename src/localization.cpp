@@ -16,6 +16,13 @@ struct Translation
 static UiLanguage g_language = UI_LANGUAGE_ENGLISH;
 
 static const Translation g_translations[] = {
+    {"Forecast", "Prévision", "Tiempo", "Prognose", "Meteo"},
+    {"Barometer", "Baromètre", "Barómetro", "Barometer", "Barometro"},
+    {"Collecting data", "Mesures en cours", "Recogiendo datos", "Daten sammeln", "Raccolta dati"},
+    {"Barometer required", "Baromètre requis", "Se necesita barómetro", "Barometer fehlt", "Serve un barometro"},
+    {"Improvement likely", "Amélioration probable", "Posible mejora", "Besserung möglich", "Possibile miglioramento"},
+    {"Change likely", "Dégradation possible", "Posible empeoramiento", "Wetterumschwung möglich", "Possibile peggioramento"},
+    {"Steady pressure", "Pression stable", "Presión estable", "Stabiler Druck", "Pressione stabile"},
     {"History", "Historique", "Historial", "Verlauf", "Storico"},
     {"Pattern", "Fond", "Fondo", "Muster", "Sfondo"},
     {"Arrange", "Ranger", "Ordenar", "Ordnen", "Ordina"},
