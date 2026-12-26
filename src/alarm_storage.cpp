@@ -174,7 +174,8 @@ void alarm_storage_begin(AlarmService &service, Preferences &preferences)
             migrated = true;
         }
     }
+    // begin() runs before OTA verification. Decode old slots in RAM only:
+    // rollback firmware must still be able to read its original record.
+    // The next actual alarm save writes the new format.
     load_sound_paths(service, preferences, migrated ? kLegacyAlarmCount : kAlarmCount);
-    if (storage_valid && migrated)
-        alarm_storage_save(service);
 }

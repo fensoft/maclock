@@ -205,6 +205,11 @@ bool testAlarmMigration(Preferences &preferences)
         legacy[4] = version;
         preferences.putBytes("alarms_v1", legacy, sizeof(legacy));
         alarms.begin(preferences);
+        uint8_t original[sizeof(legacy)]{};
+        if (!require(preferences.getBytesLength("alarms_v1") == sizeof(legacy) &&
+                     preferences.getBytes("alarms_v1", original, sizeof(original)) == sizeof(original) &&
+                     !memcmp(legacy, original, sizeof(original)), "boot rewrote legacy alarms before OTA confirmation"))
+            return false;
         alarms.begin(preferences);
         if (!require(alarms.settings(2).enabled && alarms.settings(2).hour == 13 &&
                      alarms.volume(2) == (version == 1 ? 80 : 40) && !alarms.settings(7).enabled,
@@ -221,6 +226,11 @@ bool testAlarmMigration(Preferences &preferences)
     preferences.putBytes("alarms_v1", v3, sizeof(v3));
     preferences.putString("alarm_sound_2", "/startup.mp3");
     alarms.begin(preferences);
+    uint8_t original[sizeof(v3)]{};
+    if (!require(preferences.getBytesLength("alarms_v1") == sizeof(v3) &&
+                 preferences.getBytes("alarms_v1", original, sizeof(original)) == sizeof(original) &&
+                 !memcmp(v3, original, sizeof(original)), "boot rewrote v3 alarms before OTA confirmation"))
+        return false;
     const auto once = alarms.settings(2);
     if (!require(once.enabled && once.one_time && !strcmp(once.label, "Morning") &&
                  !strcmp(alarms.soundPreference(2), "/startup.mp3") &&
