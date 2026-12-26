@@ -43,6 +43,7 @@ void DisplayService::expireMirror(uint32_t now, bool allowed)
         heap_caps_free(mirror_);
         mirror_ = nullptr;
         frame_ready_ = false;
+        remote_control_ = MirrorControl::None;
         remote_phase_ = 0;
         remote_press_ = false;
     }
@@ -74,13 +75,39 @@ void DisplayService::registerMirror(MaclockApp &owner)
 #endif
         }
     });
-    maintenance_route(panel, "/api/plus/tap", HTTP_POST, [this, &owner, &server, &panel] {
+    auto acceptInput = [this, &owner, &server, &panel]() {
         if (server.header("X-Maclock-Remote") != "1")
-            return send_result(panel, false, "Missing input header", 403);
+        {
+            send_result(panel, false, "Missing input header", 403);
+            return false;
+        }
+        if (!owner.mirrorAllowed() || !frame_ready_ || physical_down_ || remote_phase_ ||
+            remote_control_ != MirrorControl::None || millis() - mirror_time_ > 2000)
+        {
+            send_result(panel, false, "Refresh display first", 409);
+            return false;
+        }
+        return true;
+    };
+    maintenance_route(panel, "/api/plus/control", HTTP_POST, [this, &owner, &server, &panel, acceptInput] {
+        if (!acceptInput()) return;
+        const String command = server.arg("command");
+        MirrorControl control;
+        if (command == "touch") control = MirrorControl::Touch;
+        else if (command == "alarm") control = MirrorControl::Alarm;
+        else if (command == "clock") control = MirrorControl::Clock;
+        else if (command == "left") control = MirrorControl::Left;
+        else if (command == "right") control = MirrorControl::Right;
+        else return send_result(panel, false, "Unknown control", 400);
+        if (!owner.mirrorControlAllowed(control))
+            return send_result(panel, false, "Control unavailable on this screen", 409);
+        remote_control_ = control;
+        send_result(panel, true, "OK");
+    });
+    maintenance_route(panel, "/api/plus/tap", HTTP_POST, [this, &server, &panel, acceptInput] {
+        if (!acceptInput()) return;
         const int x = coordinate(server.arg("x"), width), y = coordinate(server.arg("y"), height);
         if (x < 0 || y < 0) return send_result(panel, false, "Outside display", 400);
-        if (!owner.mirrorAllowed() || !frame_ready_ || remote_phase_ || millis() - mirror_time_ > 2000)
-            return send_result(panel, false, "Refresh display first", 409);
         remote_point_ = {x, y};
         remote_time_ = millis();
         remote_phase_ = 1;

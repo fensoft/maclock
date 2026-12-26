@@ -270,6 +270,74 @@ class CompanionTests(unittest.TestCase):
         with urlopen(root + "state", timeout=5) as response:
             self.assertTrue(json.load(response)["timers"][0]["paused"])
 
+    def test_mirror_controls(self):
+        import time
+        from urllib.request import Request
+        root = self.device.base.split("configuration/")[0]
+
+        def control(command, status=200, header=True):
+            headers = {"X-Maclock-Remote": "1"} if header else {}
+            req = Request(root + "plus/control", urlencode(dict(command=command)).encode(), headers)
+            try:
+                response = urlopen(req, timeout=5)
+            except HTTPError as exc:
+                response = exc
+            with response:
+                self.assertEqual(response.status, status, command)
+
+        def frame():
+            for _ in range(25):
+                with urlopen(root + "plus/mirror", timeout=5) as response:
+                    if response.status == 200:
+                        return response.read()
+                time.sleep(.1)
+            self.fail("no frame")
+
+        def state():
+            with urlopen(root + "state", timeout=5) as response:
+                return json.load(response)
+
+        control("clock", 409)
+        frame()
+        control("clock", 403, header=False)
+        control("reset", 400)
+        level = state()["appearance"]["brightness"]
+        direction = -1 if level else 1
+        control("left" if direction < 0 else "right")
+        self.assertEqual(state()["appearance"]["brightness"], level + direction)
+        control("right" if direction < 0 else "left")
+        self.assertEqual(state()["appearance"]["brightness"], level)
+        with urlopen(root + "screensaver", b"action=launch&mode=2&delay=1", timeout=5) as response:
+            self.assertTrue(json.load(response)["ok"])
+        self.assertTrue(state()["screensaver"]["active"])
+        frame()
+        control("touch")
+        self.assertFalse(state()["screensaver"]["active"])
+        time.sleep(.2)
+        clock = frame()[:304*20*2]
+        # Inside an app the wheel browses pages, without adjusting brightness.
+        for point in (b"x=284&y=200", b"x=150&y=200"):
+            req = Request(root + "plus/tap", point, {"X-Maclock-Remote": "1"})
+            with urlopen(req, timeout=5) as response:
+                self.assertEqual(response.status, 200)
+            time.sleep(.25)
+        timer = frame()[304*26*2:304*45*2]
+        control("right")
+        time.sleep(.25)
+        self.assertNotEqual(frame()[304*26*2:304*45*2], timer)
+        self.assertEqual(state()["appearance"]["brightness"], level)
+        control("clock")
+        time.sleep(.25)
+        self.assertEqual(frame()[:304*20*2], clock)
+        control("clock")
+        time.sleep(.25)
+        self.assertNotEqual(frame()[:304*20*2], clock)
+        control("clock", 409)  # Calibration still requires a physical press.
+        self.device.stop()
+        self.device.start({"MACLOCK_TEST_LOCK_PANEL": "1"})
+        root = self.device.base.split("configuration/")[0]
+        control("alarm", 403)
+
     def test_mirror_access(self):
         import time
         from urllib.request import Request

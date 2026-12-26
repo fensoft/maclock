@@ -1,9 +1,21 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from "vue";
+import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
 const props = defineProps({ language: Number });
 const l = (...words) => words[props.language] || words[0];
 const canvas = ref(null), enabled = ref(false), error = ref(""), ready = ref(false);
 const zoom = ref(0); // Auto uses the largest whole multiple that fits.
+const controls = computed(() => enabled.value && ready.value);
+const wheelAngle = ref(0);
+const wheelLabel = () => l("Wheel", "Molette", "Rueda", "Drehregler", "Rotella");
+let drag, pendingSteps = 0, turning = false;
+let lastWheel = -Infinity, wheelDelta = 0;
+watch(controls, active => {
+  if (!active) {
+    pendingSteps = 0;
+    lastWheel = -Infinity;
+    drag = null;
+  }
+});
 let controller, timer, tapped = false;
 const locked = () => l("Enable Web access on Maclock first.", "Activez d’abord l’accès Web sur le Maclock.", "Activa el acceso web.", "Webzugriff aktivieren.", "Attiva l’accesso web.");
 function stop() {
@@ -42,8 +54,29 @@ function connect() {
   controller = new AbortController();
   refresh(controller.signal);
 }
+async function sendInput(endpoint, fields) {
+  if (!controls.value) return false;
+  const { signal } = controller;
+  try {
+    const r = await fetch("/api/plus/" + endpoint, { method: "POST",
+      headers: { "X-Maclock-Remote": "1" }, signal, body: new URLSearchParams(fields) });
+    if (signal.aborted) return false;
+    if (r.status === 403) {
+      error.value = locked();
+      stop();
+    } else if (r.status === 409) {
+      error.value = l("Control unavailable on this screen.",
+        "Commande indisponible sur cet écran.", "Control no disponible.",
+        "Steuerung nicht verfügbar.", "Comando non disponibile.");
+    } else error.value = r.ok ? "" : r.statusText;
+    return r.ok;
+  } catch (e) {
+    if (!signal.aborted) error.value = e.message;
+    return false;
+  }
+}
 async function tap(event) {
-  if (!ready.value || !enabled.value || tapped) return;
+  if (!controls.value || tapped) return;
   const box = canvas.value.getBoundingClientRect();
   // Centering in an odd-width window can leave the CSS origin on a half pixel.
   const scale = box.width / 304;
@@ -51,13 +84,56 @@ async function tap(event) {
   const y = Math.floor((event.clientY - Math.round(box.top)) / scale);
   if (x < 0 || y < 0 || x >= 304 || y >= 224) return;
   tapped = true;
-  try {
-    const r = await fetch("/api/plus/tap", {method:"POST", headers:{"X-Maclock-Remote":"1"},
-      signal:controller.signal, body:new URLSearchParams({x,y})});
-    if (!r.ok) error.value = r.status === 403 ? locked() : r.statusText;
-    else error.value = "";
-  } catch(e) { if (e.name !== "AbortError") error.value=e.message; }
+  try { await sendInput("tap", { x, y }); }
   finally { tapped=false; }
+}
+function press(command) {
+  return sendInput("control", { command });
+}
+async function turn(steps) {
+  if (!controls.value) return;
+  // Serialize detents so a drag cannot flood the device with parallel requests.
+  pendingSteps = Math.max(-12, Math.min(12, pendingSteps + steps));
+  if (turning) return;
+  turning = true;
+  try {
+    while (controls.value && pendingSteps) {
+      const direction = Math.sign(pendingSteps);
+      pendingSteps -= direction;
+      if (!await press(direction > 0 ? "right" : "left")) break;
+      wheelAngle.value += direction * 24;
+    }
+  } finally {
+    pendingSteps = 0;
+    turning = false;
+  }
+}
+function wheel(event) {
+  if (!controls.value || event.ctrlKey || !event.deltaY) return;
+  event.preventDefault();
+  // Trackpads emit many small pixel deltas for a single gesture.
+  if (event.deltaMode === 0) {
+    const first = event.timeStamp - lastWheel > 180;
+    lastWheel = event.timeStamp;
+    wheelDelta += event.deltaY;
+    if (!first && Math.abs(wheelDelta) < 24) return;
+    wheelDelta = 0;
+  }
+  turn(-Math.sign(event.deltaY));
+}
+function startDrag(event) {
+  if (!controls.value || !event.isPrimary || event.button !== 0) return;
+  event.currentTarget.setPointerCapture(event.pointerId);
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+}
+function moveDrag(event) {
+  if (event.pointerId !== drag?.id) return;
+  const dx = event.clientX - drag.x, dy = drag.y - event.clientY;
+  const steps = Math.trunc((Math.abs(dx) > Math.abs(dy) ? dx : dy) / 12);
+  if (!steps) return;
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+  turn(steps);
 }
 onMounted(connect);
 onBeforeUnmount(stop);
@@ -73,12 +149,29 @@ onBeforeUnmount(stop);
       </div>
       <label class="switch-label">
         <input type="checkbox" v-model="enabled" :disabled="!ready">
-        {{ l("Send taps","Envoyer les clics","Enviar toques","Klicks senden","Invia tocchi") }}
+        {{ l("Enable controls","Activer les commandes","Activar controles","Steuerung aktivieren","Attiva comandi") }}
       </label>
     </div>
+    <button class="hardware-key touch-key" type="button" data-control="touch"
+            :disabled="!controls" @click="press('touch')">Touch</button>
     <div class="mirror-viewport">
       <canvas ref="canvas" width="304" height="224" :class="{ interactive: enabled }"
               :style="zoom ? { width: 304 * zoom + 'px' } : null" @click="tap"></canvas>
+    </div>
+    <div class="hardware-row">
+      <button class="hardware-key" type="button" data-control="alarm"
+              :disabled="!controls" @click="press('alarm')">Alarm</button>
+      <div class="mirror-wheel" :class="{ active: controls }" role="group"
+           :aria-label="wheelLabel()" @wheel="wheel">
+        <button class="hardware-key" type="button" data-control="left" :aria-label="wheelLabel() + ' −'"
+                :disabled="!controls" @click="turn(-1)">−</button>
+        <span class="dial" aria-hidden="true" :style="{ '--angle': wheelAngle + 'deg' }"
+              @pointerdown="startDrag" @pointermove="moveDrag" @lostpointercapture="drag = null"></span>
+        <button class="hardware-key" type="button" data-control="right" :aria-label="wheelLabel() + ' +'"
+                :disabled="!controls" @click="turn(1)">+</button>
+      </div>
+      <button class="hardware-key" type="button" data-control="clock"
+              :disabled="!controls" @click="press('clock')">Clock</button>
     </div>
     <output v-if="error">{{ error }}</output>
     <button v-if="error" class="mac-button" type="button" @click="connect">{{ l("Retry","Réessayer","Reintentar","Erneut","Riprova") }}</button>
@@ -114,6 +207,53 @@ onBeforeUnmount(stop);
 }
 .zoom button + button { border-left: 1px solid black; }
 .zoom button[aria-pressed="true"] { color: white; background: black; }
+.hardware-row, .mirror-wheel {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(5px, 2vw, 18px);
+}
+.hardware-key {
+  min-width: 62px;
+  min-height: 38px;
+  padding: 3px 8px;
+  font-weight: bold;
+  border: 2px solid;
+  border-radius: 6px;
+  background: white;
+  box-shadow: 1px 2px currentColor;
+}
+.hardware-key:disabled { color: #777; cursor: default; }
+.hardware-key:not(:disabled):active {
+  color: white;
+  background: black;
+  box-shadow: none;
+  transform: translate(1px, 2px);
+}
+.touch-key { width: 124px; border-radius: 24px; }
+.mirror-wheel { gap: 5px; }
+.mirror-wheel .hardware-key { min-width: 36px; font-size: 19px; }
+.dial {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border: 2px solid;
+  border-radius: 50%;
+  background: repeating-conic-gradient(black 0 4deg, white 4deg 12deg);
+  opacity: .5;
+}
+.active .dial { touch-action: none; cursor: grab; opacity: 1; }
+.active .dial:active { cursor: grabbing; }
+.dial::before {
+  content: "";
+  width: 36px;
+  height: 36px;
+  border: 2px solid;
+  border-radius: 50%;
+  background: linear-gradient(black, black) center top / 3px 13px no-repeat, #eee;
+  transform: rotate(var(--angle));
+}
 .mirror-viewport {
   container-type: inline-size;
   width: 100%;

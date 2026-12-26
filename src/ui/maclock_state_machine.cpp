@@ -188,8 +188,8 @@ void MaclockApp::tick()
     InputSnapshot inputs = this->input().read();
     const bool remote_press = display().takeRemotePress();
     const bool screen_touch_pressed = touch_consume_press_edge() || remote_press;
-    const int observed_encoder = this->input().encoderPosition();
-    const bool rotary_activity =
+    int observed_encoder = this->input().encoderPosition();
+    bool rotary_activity =
         screensaver_last_encoder_ != INT32_MIN &&
         observed_encoder != screensaver_last_encoder_;
     if (inputs.clock || inputs.alarm || inputs.touch)
@@ -336,6 +336,27 @@ void MaclockApp::tick()
     // A just-consumed update prompt must not navigate away from an alert
     // on its first frame.
     syncUpdatePrompt(update_prompt_allowed && current_state_ == UI_STATE_NORMAL);
+
+    // The local HTTP handler runs on this loop. Inject one edge, never a
+    // held GPIO level, and discard it if a local input or alert intervened.
+    const auto control = display().takeMirrorControl();
+    if (control != MirrorControl::None && current_state_ == last_state_ &&
+        mirrorControlAllowed(control) && controlPanel().maintenanceAllowed() &&
+        !inputs.clock && !inputs.alarm && !inputs.touch && !screen_touch_pressed &&
+        !rotary_activity && !input().discreteTouchPressed() &&
+        digitalRead(GPIO_CLOCK) && digitalRead(GPIO_ALARM))
+    {
+        inputs.clock = control == MirrorControl::Clock;
+        inputs.alarm = control == MirrorControl::Alarm;
+        inputs.touch = control == MirrorControl::Touch;
+        if (control == MirrorControl::Left || control == MirrorControl::Right)
+        {
+            observed_encoder += control == MirrorControl::Right ? 1 : -1;
+            input().setEncoderPosition(observed_encoder);
+            screensaver_last_encoder_ = observed_encoder;
+            rotary_activity = true;
+        }
+    }
 
     if (!last_night_check_ms_ || now - last_night_check_ms_ >= 1000)
     {

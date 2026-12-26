@@ -121,8 +121,11 @@ Enable **Web access** on the device, then open **Screen mirror** directly from
 the web desktop (`#mirror`). It requests a
 304×224 RGB565 image twice per second. **Auto** selects the largest whole
 scale that fits the width (1×, 2× or 3×). Larger manual zooms scroll instead
-of resampling the image. Turn on **Send taps** to control the
-logical screen. Local touch wins. The preview is unavailable in Mini vMac,
+of resampling the image. Turn on **Enable controls** to tap the screen or
+send a brief **Touch**, **Alarm** or **Clock** press. Touch represents the
+top sensor, not the touchscreen. Drag the dial, scroll over it or press − / +
+to turn the encoder. Local input wins. Calibration requires the physical
+Clock button. The preview is unavailable in Mini vMac,
 the Wi-Fi access page, setup, transfers and calibration. The PSRAM buffer is
 released after five seconds without requests. Only use on a trusted LAN;
 the five-minute maintenance grant covers all connected clients.

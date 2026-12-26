@@ -109,7 +109,15 @@ reçues ne sont pas inclus dans les sauvegardes.
 | Calendrier iCal | Utiliser un flux ICS direct, avec récurrences déjà développées. Les dates UTC utilisent le décalage configuré. Les autres sont lues en heure locale. |
 | Flux RSS | Deux sources RSS ou Atom. Afficher les huit premiers titres de chacune. Comme l’agenda : flux UTF-8 direct, non compressé, 48 Kio maximum, actualisé toutes les 30 minutes. |
 | API WebSocket | Ouvrir État en direct pour suivre horloge, minuteur, disquette et Wi-Fi chaque seconde. Un client à la fois, lecture seule. |
-| Miroir de l’écran | Après déverrouillage physique, quitter la page Wi-Fi et ouvrir **Miroir de l’écran** directement sur le bureau web (`#mirror`). **Auto** choisit le plus grand zoom entier qui tient en largeur : 1× (304 × 224), 2× (608 × 448) ou 3× (912 × 672). Un zoom manuel plus large se parcourt par défilement. Cocher « Envoyer les clics » pour piloter l’écran logique. Pas de contrôle de Mini vMac ni de l’étalonnage. |
+| Miroir de l’écran | Après déverrouillage physique, quitter la page Wi-Fi et ouvrir **Miroir de l’écran** directement sur le bureau web (`#mirror`). **Auto** choisit le plus grand zoom entier qui tient en largeur : 1× (304 × 224), 2× (608 × 448) ou 3× (912 × 672). Un zoom manuel plus large se parcourt par défilement. |
+
+Cocher **Activer les commandes** pour cliquer sur l’écran et utiliser les
+commandes du boîtier. Au-dessus, **Touch** simule le capteur supérieur
+(réveil de l’écran, répétition d’alarme ou validation sans écran tactile).
+En dessous, **Alarm** et **Clock** simulent des pressions brèves. Faire glisser
+la molette, utiliser la roue de la souris en la survolant ou cliquer sur − / +.
+Elle règle la luminosité ou change d’application selon l’écran actif.
+L’étalonnage, l’autorisation Wi-Fi et Mini vMac restent hors du miroir.
 
 Détails techniques : [Maclock Plus](MACLOCK-PLUS.md), [intégrations](NETWORK-PLUS.md)
 et [autorisations](local-access.md).

@@ -15,6 +15,8 @@
 
 class MaclockApp;
 
+enum class MirrorControl : uint8_t { None, Touch, Alarm, Clock, Left, Right };
+
 class DisplayService
 {
 public:
@@ -27,6 +29,12 @@ public:
         if (display_) lv_obj_invalidate(lv_screen_active());
     }
     bool mirroring() const { return mirror_ != nullptr; }
+    MirrorControl takeMirrorControl()
+    {
+        const auto control = remote_control_;
+        remote_control_ = MirrorControl::None;
+        return control;
+    }
     lv_point_t remotePoint() const { return remote_point_; }
     void useClassicChrome(bool enabled) { classic_chrome_ = enabled; }
     void cancelHeldTouch()
@@ -80,6 +88,7 @@ private:
     uint32_t mirror_time_ = 0, remote_time_ = 0;
     bool frame_ready_ = false, physical_down_ = false;
     bool remote_press_ = false;
+    MirrorControl remote_control_ = MirrorControl::None;
     uint8_t remote_phase_ = 0;
     lv_point_t remote_point_{};
     int palette_ = 0;

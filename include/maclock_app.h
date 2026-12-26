@@ -52,6 +52,12 @@ public:
                current_state_ != UiState::WifiSetup &&
                !(current_state_ == UiState::BootOptions && ui_.boot.page == BOOT_OPTIONS_WIFI);
     }
+    bool mirrorControlAllowed(MirrorControl control) const
+    {
+        // Pressing Clock in Configuration starts physical touch calibration.
+        return mirrorAllowed() && requested_state_ == UiState::None &&
+               !(control == MirrorControl::Clock && current_state_ == UiState::BootOptions);
+    }
     bool plusNetworkAvailable() const
     {
         return !network_transfer_depth_ && requested_state_ == UiState::None &&

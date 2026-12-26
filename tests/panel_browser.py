@@ -262,6 +262,44 @@ class PanelBrowser(unittest.TestCase):
         pane.get_by_role("button", name="Auto", exact=True).click()
         expect(canvas).to_have_css("width", "304px")
 
+    def test_mirror_physical_controls(self):
+        page = self.panel(1, 320)
+        page.locator('[data-app="mirror"]').press("Enter")
+        pane = page.locator('[data-section="mirror"]')
+        allow = pane.get_by_role("checkbox")
+        expect(allow).to_be_enabled()
+        canvas = pane.locator("canvas").bounding_box()
+        touch = pane.get_by_role("button", name="Touch", exact=True)
+        expect(touch).to_be_disabled()
+        self.assertLessEqual(touch.bounding_box()["y"] + touch.bounding_box()["height"], canvas["y"])
+        for key in ("clock", "alarm", "left", "right"):
+            button = pane.locator(f'[data-control="{key}"]')
+            expect(button).to_be_disabled()
+            self.assertGreaterEqual(button.bounding_box()["y"], canvas["y"] + canvas["height"])
+        allow.check()
+
+        def command(key, action):
+            with page.expect_response(lambda r: r.url.endswith("/api/plus/control")) as reply:
+                action()
+            self.assertEqual(reply.value.request.post_data, "command=" + key)
+            self.assertTrue(reply.value.ok)
+
+        command("touch", touch.click)
+        command("left", pane.locator('[data-control="left"]').click)
+        wheel = pane.locator(".mirror-wheel")
+        wheel.hover()
+        command("right", lambda: page.mouse.wheel(0, -100))
+        dial = wheel.locator(".dial")
+        dial.hover()
+        box = dial.bounding_box()
+        page.mouse.down()
+        command("left", lambda: page.mouse.move(box["x"] + 25, box["y"] + 42))
+        page.mouse.up()
+        command("right", pane.locator('[data-control="right"]').click)
+        command("alarm", pane.locator('[data-control="alarm"]').click)
+        allow.uncheck()
+        expect(touch).to_be_disabled()
+
     def test_mirror_from_desktop(self):
         page = self.panel(1, 320)
         icon = page.locator('[data-app="mirror"]')
