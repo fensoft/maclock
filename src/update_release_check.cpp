@@ -346,10 +346,15 @@ bool perform_check(UpdateService::State &state)
     // the required UF2. Only cache a validator for an accepted release.
     state.release_etag.clear();
     state.manifest_url.clear();
+    state.firmware_url.clear();
+    state.assets_url.clear();
     state.firmware_format = FirmwareFormat::Missing;
     portENTER_CRITICAL(&state.mux);
     state.snapshot.update_available = false;
     state.snapshot.prompt_pending = false;
+    state.snapshot.latest_version[0] = '\0';
+    state.snapshot.release_url[0] = '\0';
+    state.snapshot.release_notes[0] = '\0';
     portEXIT_CRITICAL(&state.mux);
 
     JsonDocument document;
@@ -375,6 +380,23 @@ bool perform_check(UpdateService::State &state)
         return false;
     }
 
+    char current_version[sizeof(state.snapshot.current_version)] = {};
+    portENTER_CRITICAL(&state.mux);
+    copy_text(current_version, sizeof(current_version), state.snapshot.current_version);
+    portEXIT_CRITICAL(&state.mux);
+    const int comparison = compare_versions(current_version, version.c_str());
+    // Older releases may predate signed updates. Never offer their firmware
+    // or assets, even for an explicit refresh. Equal releases can still repair
+    // assets, so they must pass the usual package checks below.
+    if (comparison > 0)
+    {
+        portENTER_CRITICAL(&state.mux);
+        copy_text(state.snapshot.latest_version, sizeof(state.snapshot.latest_version), version);
+        portEXIT_CRITICAL(&state.mux);
+        set_stage(state, UpdateStage::UpToDate, "Maclock is up to date");
+        return true;
+    }
+
     String manifest_url;
     String firmware_url;
     String uf2_url;
@@ -393,13 +415,6 @@ bool perform_check(UpdateService::State &state)
         else if (strcmp(name, kAssetsName) == 0)
             assets_url = url;
     }
-    char current_version[
-        sizeof(state.snapshot.current_version)] = {};
-    portENTER_CRITICAL(&state.mux);
-    copy_text(
-        current_version, sizeof(current_version),
-        state.snapshot.current_version);
-    portEXIT_CRITICAL(&state.mux);
     const auto format = select_firmware(
         current_version, uf2_url.length(), firmware_url.length());
     if (!manifest_url.length() || format == FirmwareFormat::Missing ||
@@ -409,8 +424,7 @@ bool perform_check(UpdateService::State &state)
         return false;
     }
 
-    const bool available =
-        compare_versions(current_version, version.c_str()) < 0;
+    const bool available = comparison < 0;
     // Release URLs belong exclusively to the admitted worker.
     state.manifest_url = manifest_url;
     state.firmware_format = format;
