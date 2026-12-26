@@ -189,7 +189,7 @@ void Companion::clockTap(UiContext &ctx, int x, int y, uint32_t now)
             lv_obj_set_pos(button, 4 + 100*i, 4);
         }
     }
-    const char *labels[] = {tr("Previous"), tr("All"), tr("Next")};
+    const char *labels[] = {tr("< Prev"), tr("All"), tr("Next >")};
     for (int i = 0; i < 3; ++i)
         lv_label_set_text(lv_obj_get_child(lv_obj_get_child(overlay, i), 0), labels[i]);
     overlayStarted = now;

@@ -208,7 +208,7 @@ bool Companion::configure(const String &key, JsonDocument &data, bool write)
         if (navigation.as<JsonVariantConst>() == data.as<JsonVariantConst>()) return true;
         if (!save("navigation", data)) return false;
         navigation = std::move(data);
-        ++navigationRevision;
+        redraw = true;
         return true;
     }
     if (key == "floppy")

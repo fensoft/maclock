@@ -116,8 +116,8 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         visible(value, !reading);
         visible(detail, !reading);
     }
-    caption(3, tr("Previous"));
-    caption(5, tr("Next"));
+    caption(3, tr("< Prev"));
+    caption(5, tr("Next >"));
     if (page == Timers) return showTimers(now);
     caption(2, "");
     if (page == Outlook)
@@ -398,7 +398,7 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     }
     if (page == Focus)
     {
-        lv_label_set_text(title, "Maclock Plus   /   Pomodoro");
+        lv_label_set_text(title, "Pomodoro");
         const auto seconds = static_cast<unsigned>((focus.remaining + 999) / 1000);
         lv_label_set_text_fmt(value, "%02u:%02u", seconds / 60, seconds % 60);
         lv_label_set_text_fmt(detail, "%s   %u / %u", focus.completed == focus.goal ? "OK" :

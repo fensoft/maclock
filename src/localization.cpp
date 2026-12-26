@@ -17,7 +17,9 @@ static UiLanguage g_language = UI_LANGUAGE_ENGLISH;
 
 static const Translation g_translations[] = {
     {"All", "Tous", "Todas", "Alle", "Tutte"},
-    {"Next timer", "Suiv.", "Siguiente", "Weiter", "Successivo"},
+    {"< Prev", "< Préc.", "< Anterior", "< Zurück", "< Prec."},
+    {"Next >", "Suiv. >", "Siguiente >", "Weiter >", "Succ. >"},
+    {"Next timer", "Minuteur +", "Temporiz. +", "Timer +", "Timer +"},
     {"Resume", "Reprendre", "Continuar", "Fortsetzen", "Riprendi"},
     {"Forecast", "Prévision", "Tiempo", "Prognose", "Meteo"},
     {"Barometer", "Baromètre", "Barómetro", "Barometer", "Barometro"},

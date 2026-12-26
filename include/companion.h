@@ -52,7 +52,6 @@ private:
     enum Page { News, Agenda, Dashboard, Inbox,
         Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Month, History, Outlook, Timers, Pages };
     JsonDocument navigation;
-    uint32_t navigationRevision = 0;
     static Page pageAt(unsigned index);
     const char *pageKey(Page id) const;
     bool available(const char *key) const;

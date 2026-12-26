@@ -862,15 +862,18 @@ void BootOptionsView::init(lv_obj_t *screen)
                              boot_diagnostics_event);
     ctx.boot.diagnostics_button_label =
         lv_obj_get_child(diagnostics_button, 0);
-    lv_obj_set_size(diagnostics_button, 126, 58);
+    lv_obj_set_size(diagnostics_button, ctx.app.touchscreenAvailable() ? 260 : 126, 58);
     lv_obj_align(diagnostics_button, LV_ALIGN_TOP_LEFT, 0, 0);
-    auto *plus = create_action_button(ctx, tools_page, "Maclock Plus", [](lv_event_t *event) {
-        auto &owner = event_context(event);
-        owner.boot.page_on_show = BOOT_OPTIONS_TOOLS;
-        owner.app.requestState(UiState::Plus);
-    });
-    lv_obj_set_size(plus, 126, 58);
-    lv_obj_align(plus, LV_ALIGN_TOP_RIGHT, 0, 0);
+    // The face shortcut strip needs a touchscreen. Keep a rotary entry
+    // point for boards running without an FT6336.
+    if (!ctx.app.touchscreenAvailable())
+    {
+        auto *apps = create_action_button(ctx, tools_page, "Apps", [](lv_event_t *event) {
+            event_context(event).app.requestState(UiState::Plus);
+        });
+        lv_obj_set_size(apps, 126, 58);
+        lv_obj_align(apps, LV_ALIGN_TOP_RIGHT, 0, 0);
+    }
 
     ctx.boot.rtc_status = lv_label_create(tools_page);
     lv_label_set_text(ctx.boot.rtc_status, tr("RTC: checking..."));
