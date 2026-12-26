@@ -60,3 +60,10 @@ class CompanionTests(unittest.TestCase):
         self.assertFalse(self.api("pomodoro")["running"])
         self.api("pomodoro/reset", {})
         self.assertEqual(self.api("pomodoro")["completed"], 0)
+
+    def test_world_offsets(self):
+        plan = {"cities": [{"name": "Mumbai", "offset": 270}, {"name": "Seattle", "offset": -540}]}
+        self.api("world", plan)
+        self.api("world", {"cities": [{"name": "Asia", "offset": 2000}]}, 400)
+        self.api("world", {"cities": []}, 400)
+        self.assertEqual(self.api("world"), plan)

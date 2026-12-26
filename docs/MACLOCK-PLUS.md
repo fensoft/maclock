@@ -24,3 +24,9 @@ Open **Configuration → System → Tools → Maclock Plus**. Start, pause and
 reset a focus cycle on the clock, or configure work, rest and target count
 in the web panel. Saving resets the session. Stages advance by elapsed time,
 including while alerts take priority. Sessions do not survive restart.
+
+## World clock
+
+Set up to four city names and signed offsets in minutes from Maclock local time.
+Use **Next** to bring a city to the top. This works offline; adjust offsets when
+cities change daylight saving time on different dates.

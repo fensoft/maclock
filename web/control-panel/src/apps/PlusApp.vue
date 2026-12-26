@@ -44,6 +44,15 @@ const l = (...values) => values[props.language] || values[0];
       </label>
       <small>{{ l("Saving resets the cycle.","Enregistrer réinitialise le cycle.","Guardar reinicia el ciclo.","Speichern setzt zurück.","Salvare riavvia il ciclo.") }}</small>
     </PlusPane>
+    <PlusPane section="world" :language="language" :title="l('World clock','Horloge mondiale','Reloj mundial','Weltuhr','Orologio mondiale')" v-slot="{ data }">
+      <small>{{ l("Minutes relative to Maclock time. Update offsets for daylight saving.","Décalage en minutes par rapport à Maclock. Ajuster au changement d’heure.","Minutos respecto a Maclock. Ajustar en verano.","Minuten relativ zu Maclock. Sommerzeit anpassen.","Minuti rispetto a Maclock. Aggiorna per l’ora legale.") }}</small>
+      <div v-for="(city,i) of data.cities" :key="i" class="stack">
+        <input required maxlength="20" v-model.trim="city.name" :aria-label="l('City','Ville','Ciudad','Stadt','Città')">
+        <input required type="number" min="-1560" max="1560" v-model.number="city.offset" aria-label="± min">
+        <button type="button" :disabled="data.cities.length === 1" @click="data.cities.splice(i,1)">− {{city.name}}</button>
+      </div>
+      <button type="button" :disabled="data.cities.length >= 4" @click="data.cities.push({ name:'', offset:0 })">+ {{l('City','Ville','Ciudad','Stadt','Città')}}</button>
+    </PlusPane>
   </div>
 </template>
 <style>

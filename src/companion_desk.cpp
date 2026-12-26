@@ -60,6 +60,32 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     caption(4, tr("Back"));
     caption(5, ">");
     caption(2, "");
+    if (page == World)
+    {
+        caption(0, ""); caption(1, "");
+        auto time = app.rtc().now();
+        auto cities = world["cities"].as<JsonArrayConst>();
+        if (cities.isNull() || !cities.size()) return;
+        auto at = [&](JsonVariantConst city) {
+            return (int(time.hour()) * 60 + time.minute() + (city["offset"] | 0) + 2880) % 1440;
+        };
+        auto city = cities[cityIndex % cities.size()];
+        lv_label_set_text(title, city["name"] | "");
+        if (app.rtc().valid())
+            lv_label_set_text_fmt(value, "%02d:%02d", at(city)/60, at(city)%60);
+        else lv_label_set_text(value, "--:--");
+        char rows[150] = {};
+        for (size_t i = 1; i < cities.size(); ++i)
+        {
+            auto other = cities[(cityIndex+i) % cities.size()];
+            const size_t n = strlen(rows);
+            snprintf(rows+n, sizeof(rows)-n, "%s  %02d:%02d\n",
+                     other["name"] | "", at(other)/60, at(other)%60);
+        }
+        lv_label_set_text(detail, app.rtc().valid() ? rows : "");
+        if (cities.size() > 1) caption(0, tr("Next"));
+        return;
+    }
     if (page == Focus)
     {
         lv_label_set_text(title, "Maclock Plus   /   Pomodoro");
@@ -79,6 +105,11 @@ void Companion::press(unsigned key)
     if (key == 3 || key == 5)
     {
         page = static_cast<Page>((page + (key == 3 ? Pages - 1 : 1)) % Pages);
+        return;
+    }
+    if (page == World)
+    {
+        if (world["cities"].size()) cityIndex = (cityIndex + 1) % world["cities"].size();
         return;
     }
     if (page == Focus)

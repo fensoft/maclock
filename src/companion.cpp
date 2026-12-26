@@ -38,6 +38,8 @@ void Companion::begin()
         if (!focus.focus || !focus.rest || !focus.goal) focus = {};
         focus.reset();
     }
+    if (!writable || deserializeJson(world, store.getString("world", "").c_str()))
+        deserializeJson(world, R"({"cities":[{"name":"Local","offset":0}]})");
     auto &server = app.controlPanel().state().server;
     auto module = [this, &server](const char *key) {
         const String path = String("/api/plus/") + key;
@@ -59,6 +61,7 @@ void Companion::begin()
         server.on(path.c_str(), HTTP_POST, [serve] { serve(true); });
     };
     module("floppy");
+    module("world");
     module("pomodoro");
     for (auto *command : {"start", "pause", "reset"})
     {
@@ -138,6 +141,22 @@ bool Companion::configure(const String &key, JsonDocument &data, bool write)
         focus.goal = params["goal"];
         focus.reset();
         return true;
+    }
+    if (key == "world")
+    {
+        if (!write) return data.set(world);
+        JsonArrayConst cities = data["cities"];
+        if (!cities.size() || cities.size() > 4) return false;
+        for (auto city : cities)
+        {
+            const char *name = city["name"] | "";
+            if (!*name || strlen(name) > 24 || strpbrk(name, "\r\n") ||
+                !city["offset"].is<int>() || city["offset"].as<int>() < -1560 || city["offset"].as<int>() > 1560)
+                return false;
+        }
+        if (!save("world", data)) return false;
+        redraw = true;
+        return world.set(data);
     }
     return false;
 }
