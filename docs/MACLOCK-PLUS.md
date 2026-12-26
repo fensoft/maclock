@@ -5,6 +5,26 @@
 Open **Maclock Plus** in the local web panel. Settings are opt-in. The new
 preferences use a separate namespace and are not part of legacy backup v3.
 
+## Navigating the clock
+
+Tap the face background or its lower-right corner to reveal Previous, All and
+Next. The arrows cycle through usable favorites; All includes every usable app.
+The clock face is never part of that cycle. Close the striped Macintosh window
+with its top-left box or Clock. Alarm still opens the alarm and timer editor.
+Without touch, use Configuration → System → Tools → Apps with the rotary selector.
+
+In the web panel, Appearance → App order and favorites sets order, wheel browsing,
+the shortcut duration and idle timeout (zero disables automatic return). Missing
+data hides apps without discarding preferences. Home requires a connected MQTT
+broker and a populated tile; OFF and 0 are values. Empty feeds, an empty inbox,
+an unset countdown and empty city lists are skipped. History requires two
+consecutive samples; Forecast needs three hours of pressure measurements.
+
+In the face editor, set a layer's tap action or add an invisible zone. The
+topmost visible action wins, except in the 40 × 44 lower-right navigation area.
+Unavailable actions reveal shortcuts instead. Older faces need no migration.
+Timers run independently and support pause, resume and reset in the app.
+
 ## Smart floppy
 
 Assign independent actions to insertion and removal: play the configured
@@ -22,7 +42,7 @@ rotation never writes the changing face to flash.
 
 ## Pomodoro
 
-Open **Configuration → System → Tools → Maclock Plus**. Start, pause and
+Open **All → Pomodoro** from the face. Start, pause and
 reset a focus cycle on the clock, or configure work, rest and target count
 in the web panel. Saving resets the session. Stages advance by elapsed time,
 including while alerts take priority. Sessions do not survive restart.
@@ -35,14 +55,14 @@ cities change daylight saving time on different dates.
 
 ## Countdown
 
-Choose a label and target date in the clock’s local time. The desktop on the
-clock shows remaining days and hh:mm:ss. Invalid RTC time gives a dash, not a
-false countdown. The target persists on restart and stops at zero.
+Choose a label and target date in the clock’s local time. The app shows days
+and hh:mm:ss only with valid time. The target persists on restart and stops
+at zero. Clear both fields and save to remove the target.
 
 ## Display palettes
 
 Classic preserves RGB565. Negative, amber, green phosphor and grayscale paper
-are applied to all LVGL windows and faces at flush time. They never alter saved
+are applied at flush time except in Macintosh apps. They never alter saved
 images, calibration or the emulator's own display path.
 
 ## Pocket Arcade

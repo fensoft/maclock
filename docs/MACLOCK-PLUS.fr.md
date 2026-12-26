@@ -1,8 +1,8 @@
 # Maclock Plus · Guide de prise en main
 
-**Sur le Maclock** : Configuration → Système → Outils → Maclock Plus.
-Les flèches changent de page. Le bouton central inférieur revient aux réglages.
-Le menu peut aussi se parcourir à la molette, avec le capteur supérieur pour valider.
+**Sur le Maclock** : touchez le fond du cadran, puis **Suiv. >** pour ouvrir
+le premier favori ou **Tous** pour parcourir les applications disponibles.
+Le coin inférieur droit est réservé à cet accès, quel que soit le cadran.
 
 **Dans le navigateur** : ouvrir **Maclock Plus** depuis le bureau du panneau
 local. Ouvrir la rubrique voulue, régler les valeurs puis enregistrer.
@@ -10,30 +10,49 @@ local. Ouvrir la rubrique voulue, régler les valeurs puis enregistrer.
 restent sur l’appareil, dans un espace distinct de la sauvegarde v3. Les noter
 séparément avant de changer de carte. L’heure de référence est celle du Maclock.
 
-## Bureau Macintosh
+## Applications Macintosh
 
-Ouvrir Maclock Plus pour afficher le bureau natif. Touchez une icône pour ouvrir
-son application. Déplacez la fenêtre par sa barre de titre, fermez-la avec × ou
-Retour. Les flèches du bureau changent de page. **Fond** parcourt quatre motifs.
-Glissez une icône dans la corbeille ou choisissez **Ranger** puis l’icône.
-Dans la corbeille, touchez un raccourci pour le restaurer ou choisissez
-**Tout restaurer**. Seuls les raccourcis sont masqués, jamais les données.
-**Horloge** quitte le bureau. Sans action pendant deux minutes, le Maclock
-revient à l’heure, sauf si le jukebox joue ou qu’une notification est active.
+Le cadran conserve son thème et ne fait pas partie des 17 applications.
+Les boutons du bas changent d’application en boucle. Ceux du dessus agissent
+sur son contenu. La case de fermeture à gauche du titre ou **Clock** ramène au
+cadran. **Alarm** ouvre les alarmes et minuteurs même sans widget. La molette
+règle la luminosité sur le cadran et parcourt les applications, sauf dans
+Diagnostic où elle est testée. Sans écran tactile : **Configuration → Système
+→ Outils → Apps**, tournez la molette puis validez avec le capteur supérieur.
+
+Dans le panneau web, ouvrez **Apparence → Ordre des apps et favoris**.
+Utilisez ↑ et ↓, cochez les favoris puis enregistrez. Réglez la durée du bandeau
+(3 s par défaut), la molette et le délai de retour (120 s, 0 pour désactiver).
+La lecture, une partie en cours ou une notification suspendent le retour.
+Sans favori disponible, les flèches parcourent tous les écrans utilisables.
+
+Les applications sans données disparaissent sans perdre leur ordre ni leur
+sélection. Home exige une connexion MQTT et au moins une tuile avec une valeur
+reçue, y compris OFF ou 0. Messages, Agenda et RSS demandent respectivement un
+message conservé, un événement ou un titre. Monde, Mois et Décompte nécessitent
+une heure fiable. Retirer toutes les villes ou effacer la cible puis enregistrer
+masque l’application correspondante. Jukebox nécessite un MP3 reconnu.
+
+Dans **Éditeur de cadrans**, sélectionnez un calque puis **Action au toucher**,
+ou ajoutez une zone invisible. La dernière zone visible superposée est prioritaire.
+Si sa destination est indisponible, le bandeau s’affiche. Les cadrans existants
+sans raccourci restent utilisables. Sur les modèles fournis, la date ouvre le
+mois et les valeurs météo ouvrent l’historique quand il est disponible.
 
 ## Sur l’horloge
 
 | Fonction | Utilisation |
 | --- | --- |
+| Minuteurs | Sélectionner l’un des trois minuteurs, démarrer, suspendre, reprendre ou réinitialiser. Les autres continuent indépendamment. Régler la durée dans Alarm ou sur le web. |
 | Disquette intelligente | Choisir séparément quoi faire à l’insertion et au retrait : son, minuteur libre, économiseur sélectionné ou rien. Le contact détecte une présence, pas l’identité de la disquette. |
 | Rotation des cadrans | Créer une liste ordonnée de 16 cadrans maximum. Rotation à intervalle fixe, par jour à partir du lundi ou par météo (soleil, nuages, pluie). La désactiver pour retrouver le cadran manuel. |
 | Pomodoro | Configurer travail, pause et objectif. Sur l’appareil, démarrer, suspendre ou reprendre. La session se réinitialise à l’enregistrement des paramètres ou au redémarrage. |
 | Calendrier rétro | Parcourir les mois avec −1 et +1. Le jour courant est inversé et les événements de l’agenda sont signalés par un point. Touchez une date pour la sélectionner. Auj. revient au mois courant. |
-| Historique météo | Courbes sur 6 ou 24 h dans le bureau, et sur 6, 12 ou 24 h dans Maclock Plus sur le web. Température et pression (BMP5xx) ou humidité (HTU2x), échantillons de 10 min conservés en RAM jusqu’au redémarrage. Les lacunes restent vides. |
+| Historique météo | Courbes sur 6 ou 24 h dès deux relevés consécutifs, et sur 6, 12 ou 24 h dans Maclock Plus sur le web. Température et pression (BMP5xx) ou humidité (HTU2x), échantillons de 10 min conservés en RAM jusqu’au redémarrage. Les lacunes restent vides. |
 | Prévisions barométriques | Sans réseau, le BMP5xx donne une tendance indicative après 19 mesures consécutives, soit environ 3 heures. Une variation estimée d’au moins ±1,5 hPa suggère une amélioration ou une dégradation. Ce n’est pas une alerte météo. |
 | Horloge mondiale | Ajouter jusqu’à quatre villes avec décalage en minutes par rapport au Maclock. Ajuster les décalages au changement d’heure si nécessaire. |
-| Compte à rebours | Entrer une date et une heure locales, puis ouvrir la page du décompte. Sans heure fiable, la page affiche des tirets. |
-| Thèmes système | Choisir classique, négatif, ambre, phosphore ou papier. La palette affecte les écrans LVGL, pas les images enregistrées ni Mini vMac. |
+| Compte à rebours | Entrer une date et une heure locales, puis ouvrir la page du décompte. À échéance, il reste à zéro. |
+| Thèmes système | Choisir classique, négatif, ambre, phosphore ou papier. Les applications conservent le style Macintosh ; les images enregistrées et Mini vMac restent inchangés. |
 | Mini-jeux natifs | **Reflex** : toucher Stop après GO. **Memory** : reproduire la séquence A/B/C une fois masquée, jusqu’à neuf symboles. |
 | Animal virtuel | Nourrir Pixel, jouer ou l’endormir. Ses jauges évoluent toutes les dix minutes et se réinitialisent au démarrage. |
 | Mode terminal | Consulter la version et le temps de fonctionnement, le réseau ou la synchronisation RTC. Aucun shell distant. |
