@@ -1,6 +1,8 @@
 #include "companion.h"
 #include "maclock_app.h"
 #include "control_panel_internal.h"
+#include "project_file.h"
+#include <algorithm>
 #include <cstring>
 
 namespace
@@ -25,6 +27,8 @@ void Companion::begin()
     if (!writable || deserializeJson(rules, store.getString("floppy", "").c_str()) || !validRules(rules))
         deserializeJson(rules, R"({"insert":"none","remove":"none","minutes":5})");
 
+    if (!writable || deserializeJson(rotation, store.getString("rotation", "").c_str()))
+        deserializeJson(rotation, R"({"mode":"off","minutes":30,"faces":[]})");
     auto &server = app.controlPanel().state().server;
     auto module = [this, &server](const char *key) {
         const String path = String("/api/plus/") + key;
@@ -46,6 +50,7 @@ void Companion::begin()
         server.on(path.c_str(), HTTP_POST, [serve] { serve(true); });
     };
     module("floppy");
+    module("rotation");
 }
 
 bool Companion::save(const char *key, const JsonDocument &data)
@@ -67,6 +72,27 @@ bool Companion::configure(const String &key, JsonDocument &data, bool write)
         }
         return true;
     }
+    if (key == "rotation")
+    {
+        if (!write) return data.set(rotation);
+        const char *mode = data["mode"] | "";
+        JsonArrayConst list = data["faces"];
+        if (list.isNull() || list.size() > 16 || (!list.size() && strcmp(mode, "off")) ||
+            (strcmp(mode, "interval") && strcmp(mode, "weekday") && strcmp(mode, "weather") && strcmp(mode, "off")) ||
+            !data["minutes"].is<uint16_t>() || data["minutes"] < 1 || data["minutes"] > 1440)
+            return false;
+        for (auto item : list)
+        {
+            const char *id = item | "";
+            if (!*id || strlen(id) >= AppSettings::kCustomClockFaceNameMax ||
+                safe_clockface_name(id) != id || !LittleFS.exists((String("/clockface/") + id + "/clockface.json").c_str()))
+                return false;
+        }
+        if (!save("rotation", data)) return false;
+        rotation.set(data);
+        checkedFace = 0;
+        return true;
+    }
     return false;
 }
 
@@ -80,8 +106,37 @@ void Companion::action(const char *name)
         app.setMqttScreensaver(static_cast<uint8_t>(app.settings().screensaver_mode), true);
 }
 
+void Companion::rotate(uint32_t now)
+{
+    if (checkedFace && now - checkedFace < 5000) return;
+    checkedFace = now;
+    const char *mode = rotation["mode"] | "off";
+    JsonArrayConst list = rotation["faces"];
+    String next;
+    if (list.size() && strcmp(mode, "off") && app.rtc().valid())
+    {
+        const auto date = app.rtc().now();
+        uint32_t slot = date.unixtime() / 60 / std::max<unsigned>(1, rotation["minutes"] | 30U);
+        if (!strcmp(mode, "weekday")) slot = (date.dayOfTheWeek() + 6) % 7;
+        if (!strcmp(mode, "weather"))
+        {
+            const auto wx = app.wifi().snapshot();
+            slot = !wx.forecast_valid || wx.weather_code <= 1 ? 0 :
+                   (wx.weather_code <= 3 || wx.weather_code == 45 || wx.weather_code == 48) ? 1 : 2;
+        }
+        next = list[slot % list.size()] | "";
+        const String path = String("/clockface/") + next + "/clockface.json";
+        if (!LittleFS.exists(path.c_str()) || (next != activeFace &&
+            !ProjectContract::validFile(path, false, app.settings().language))) next = "";
+    }
+    if (activeFace == next) return;
+    activeFace = next;
+    app.refreshRotatedFace();
+}
+
 void Companion::tick(uint32_t now, bool floppy, bool available)
 {
+    if (available && !app.screenSaverVisible()) rotate(now);
     if (sensor.changedTo(now, floppy, available))
         action(rules[floppy ? "insert" : "remove"] | "none");
 }

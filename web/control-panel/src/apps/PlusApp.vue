@@ -19,6 +19,20 @@ const l = (...values) => values[props.language] || values[0];
         <input v-model.number="data.minutes" type="number" min="1" max="1440" required>
       </label>
     </PlusPane>
+    <PlusPane section="rotation" :language="language" :title="l('Face rotation','Rotation des cadrans','Rotación de esferas','Zifferblattwechsel','Rotazione quadranti')" v-slot="{ data }">
+      <select v-model="data.mode" aria-label="Mode">
+        <option value="off">{{ l("Off","Désactivée","Desactivada","Aus","Disattivata") }}</option>
+        <option value="interval">{{ l("Every N minutes","Toutes les N minutes","Cada N minutos","Alle N Minuten","Ogni N minuti") }}</option>
+        <option value="weekday">{{ l("Weekdays from Monday","Jours à partir du lundi","Desde el lunes","Ab Montag","Dal lunedì") }}</option>
+        <option value="weather">{{ l("Sun / clouds / rain","Soleil / nuages / pluie","Sol / nubes / lluvia","Sonne / Wolken / Regen","Sole / nubi / pioggia") }}</option>
+      </select>
+      <label v-if="data.mode === 'interval'">Min.<input type="number" min="1" max="1440" v-model.number="data.minutes" required></label>
+      <div v-for="(id, i) of data.faces" :key="i">
+        <select v-model="data.faces[i]" :aria-label="'#'+(i+1)"><option v-for="face in faces" :key="face.id" :value="face.id">{{ face.name }}</option></select>
+        <button type="button" @click="data.faces.splice(i,1)">−</button>
+      </div>
+      <button type="button" :disabled="!faces.length || data.faces.length >= 16" @click="data.faces.push(faces[0].id)">+ {{ l('Face','Cadran','Esfera','Zifferblatt','Quadrante') }}</button>
+    </PlusPane>
   </div>
 </template>
 <style>

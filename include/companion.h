@@ -20,6 +20,13 @@ private:
     FloppyEdge sensor;
     JsonDocument rules;
 
+    JsonDocument rotation;
+    String activeFace;
+    uint32_t checkedFace = 0;
+    void rotate(uint32_t now);
+public:
+    const char *face() const { return activeFace.c_str(); }
+private:
     bool configure(const String &key, JsonDocument &data, bool write);
     bool save(const char *key, const JsonDocument &data);
     void action(const char *name);

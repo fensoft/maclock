@@ -42,6 +42,9 @@ public:
 
     const char *localFloppyPath() const { return ui_.floppy_sound_path; }
     uint8_t localFloppyVolume() const { return ui_.floppy_sound_volume; }
+    const char *displayFace() const { return companion_.face()[0] ? companion_.face() : settings_.custom_clock_face; }
+    bool screenSaverVisible() const { return ui_.clock.screensaver_active; }
+    void refreshRotatedFace();
     void begin();
     void tick();
     unsigned idleDelayMs() const;

@@ -737,7 +737,7 @@ bool custom_face_visible(UiContext &ctx, const char *expression, const ClockRend
 
 bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
 {
-    const char *name = ctx.settings.custom_clock_face;
+    const char *name = ctx.app.displayFace();
     if (!custom_face_name_valid(name))
         return false;
     if (!custom_face)

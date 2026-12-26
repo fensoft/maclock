@@ -36,3 +36,14 @@ class CompanionTests(unittest.TestCase):
         self.device.stop()
         self.device.start()
         self.assertEqual(self.api("floppy"), rules)
+
+    def test_face_rotation(self):
+        plan = dict(mode="interval", minutes=5, faces=["mine", "macintosh"])
+        self.api("rotation", plan)
+        for change in (dict(minutes=0), dict(faces=["../a"]), dict(faces=[]), dict(mode="unknown")):
+            self.api("rotation", {**plan, **change}, 400)
+        self.assertEqual(self.api("rotation"), plan)
+        self.device.stop()
+        self.device.start()
+        self.assertEqual(self.api("rotation"), plan)
+        self.api("rotation", dict(mode="off", minutes=10, faces=[]))

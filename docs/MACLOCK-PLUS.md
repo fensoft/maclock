@@ -10,3 +10,10 @@ floppy effect, start a 1–1,440 minute timer when idle, or launch the chosen
 screensaver. Select a screensaver other than Off first. The switch cannot
 identify a particular disk. Only stable changes (80 ms) in clock mode count;
 boots, alerts, transfers and emulator handoffs do not replay old edges.
+
+## Face rotation
+
+Choose up to 16 projects, in order. Intervals align to local clock time. Weekdays
+start with Monday; weather uses sunny, cloudy, rainy (first slot when offline).
+Short lists repeat. Turning rotation off restores the manually selected face;
+rotation never writes the changing face to flash.

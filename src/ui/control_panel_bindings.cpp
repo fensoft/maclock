@@ -524,6 +524,12 @@ bool MaclockApp::previewControlSound(
     return true;
 }
 
+void MaclockApp::refreshRotatedFace()
+{
+    if (current_state_ == UiState::Normal && !ui_.clock.screensaver_active)
+        ui_.clock.showCustomFace(make_clock_snapshot(ui_, millis()));
+}
+
 void MaclockApp::clockProjectCommitted(const char *name)
 {
     // A project swap can replace multiple cached paths, even for inactive faces.
