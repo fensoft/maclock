@@ -228,6 +228,40 @@ class PanelBrowser(unittest.TestCase):
             expected = workshop.locator(".choice").filter(has_text=choice).locator("svg")
             self.assertEqual(capture(actual), capture(expected), theme)
 
+    def test_mirror_integer_zoom(self):
+        page = self.panel(1, 320)
+        page.locator('[data-app="mirror"]').press("Enter")
+        pane = page.locator('[data-section="mirror"]')
+        canvas = pane.locator("canvas")
+        expect(pane.get_by_role("checkbox")).to_be_enabled()
+        for width, scale in [(320, 1), (579, 1), (801, 2), (1121, 3)]:
+            page.set_viewport_size({"width": width, "height": 900})
+            expect(canvas).to_have_css("width", f"{304 * scale}px")
+            expect(canvas).to_have_css("height", f"{224 * scale}px")
+            expect(canvas).to_have_css("image-rendering", "pixelated")
+            self.assertLessEqual(canvas.bounding_box()["x"] + 304 * scale, width)
+
+        pane.get_by_role("checkbox").check()
+        for scale in (1, 2, 3):
+            # The device consumes each remote press and release on separate
+            # loop ticks. Wait for a fresh frame before sending another tap.
+            with page.expect_response(lambda r: r.url.endswith("/api/plus/mirror") and r.ok):
+                pane.get_by_role("button", name=f"{scale}×", exact=True).click()
+            expect(canvas).to_have_css("transition-property", "none")
+            expect(canvas).to_have_css("width", f"{304 * scale}px")
+            bounds = canvas.bounding_box()
+            self.assertEqual((bounds["width"], bounds["height"]), (304 * scale, 224 * scale))
+            with page.expect_response(lambda r: r.url.endswith("/api/plus/tap")) as response:
+                page.mouse.click(int(bounds["x"] + .5) + 52 * scale,
+                                 int(bounds["y"] + .5) + 79 * scale)
+            self.assertEqual(response.value.request.post_data, "x=52&y=79")
+            self.assertTrue(response.value.ok, (scale, response.value.status))
+        page.set_viewport_size({"width": 320, "height": 700})
+        expect(canvas).to_have_css("width", "912px")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
+        pane.get_by_role("button", name="Auto", exact=True).click()
+        expect(canvas).to_have_css("width", "304px")
+
     def test_mirror_from_desktop(self):
         page = self.panel(1, 320)
         icon = page.locator('[data-app="mirror"]')

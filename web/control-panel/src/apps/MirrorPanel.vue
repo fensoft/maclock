@@ -3,6 +3,7 @@ import { ref, onMounted, onBeforeUnmount } from "vue";
 const props = defineProps({ language: Number });
 const l = (...words) => words[props.language] || words[0];
 const canvas = ref(null), enabled = ref(false), error = ref(""), ready = ref(false);
+const zoom = ref(0); // Auto uses the largest whole multiple that fits.
 let controller, timer, tapped = false;
 const locked = () => l("Enable Web access on Maclock first.", "Activez d’abord l’accès Web sur le Maclock.", "Activa el acceso web.", "Webzugriff aktivieren.", "Attiva l’accesso web.");
 function stop() {
@@ -44,8 +45,11 @@ function connect() {
 async function tap(event) {
   if (!ready.value || !enabled.value || tapped) return;
   const box = canvas.value.getBoundingClientRect();
-  const x = Math.floor((event.clientX - box.left)*304/box.width);
-  const y = Math.floor((event.clientY - box.top)*224/box.height);
+  // Centering in an odd-width window can leave the CSS origin on a half pixel.
+  const scale = box.width / 304;
+  const x = Math.floor((event.clientX - Math.round(box.left)) / scale);
+  const y = Math.floor((event.clientY - Math.round(box.top)) / scale);
+  if (x < 0 || y < 0 || x >= 304 || y >= 224) return;
   tapped = true;
   try {
     const r = await fetch("/api/plus/tap", {method:"POST", headers:{"X-Maclock-Remote":"1"},
@@ -60,11 +64,22 @@ onBeforeUnmount(stop);
 </script>
 <template>
   <div class="mirror" data-section="mirror">
-    <canvas ref="canvas" width="304" height="224" :class="{ interactive: enabled }" @click="tap"></canvas>
-    <label class="switch-label">
-      <input type="checkbox" v-model="enabled" :disabled="!ready">
-      {{ l("Send taps","Envoyer les clics","Enviar toques","Klicks senden","Invia tocchi") }}
-    </label>
+    <div class="mirror-tools">
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button v-for="size in [0, 1, 2, 3]" :key="size" type="button"
+                :aria-pressed="zoom === size" @click="zoom = size">
+          {{ size ? size + "×" : "Auto" }}
+        </button>
+      </div>
+      <label class="switch-label">
+        <input type="checkbox" v-model="enabled" :disabled="!ready">
+        {{ l("Send taps","Envoyer les clics","Enviar toques","Klicks senden","Invia tocchi") }}
+      </label>
+    </div>
+    <div class="mirror-viewport">
+      <canvas ref="canvas" width="304" height="224" :class="{ interactive: enabled }"
+              :style="zoom ? { width: 304 * zoom + 'px' } : null" @click="tap"></canvas>
+    </div>
     <output v-if="error">{{ error }}</output>
     <button v-if="error" class="mac-button" type="button" @click="connect">{{ l("Retry","Réessayer","Reintentar","Erneut","Riprova") }}</button>
   </div>
@@ -78,11 +93,46 @@ onBeforeUnmount(stop);
   gap: 12px;
   overflow-wrap: anywhere;
 }
+.mirror-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.zoom {
+  display: flex;
+  border: 2px solid;
+  border-radius: 5px;
+}
+.zoom button {
+  min-width: 46px;
+  min-height: 34px;
+  padding: 2px 10px;
+  border: none;
+  background: white;
+}
+.zoom button + button { border-left: 1px solid black; }
+.zoom button[aria-pressed="true"] { color: white; background: black; }
+.mirror-viewport {
+  container-type: inline-size;
+  width: 100%;
+  overflow: auto;
+}
 canvas {
-  width: min(100%, 608px);
+  display: block;
+  margin-inline: auto;
+  width: 304px;
   height: auto;
+  transition-property: none;
   background: black;
   image-rendering: pixelated;
+}
+@container (min-width: 608px) {
+  canvas { width: 608px; }
+}
+@container (min-width: 912px) {
+  canvas { width: 912px; }
 }
 .interactive { cursor: crosshair; }
 </style>

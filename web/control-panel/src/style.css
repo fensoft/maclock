@@ -227,6 +227,16 @@ main {
   width: 100%;
 }
 
+/* Leave room for an exact 3× mirror plus the window border and padding. */
+.active-window-slot > #mirror {
+  width: min(960px, 100%);
+}
+
+@media (max-width: 350px) {
+  .active-window-slot:has(> #mirror) { margin-inline: -2px; }
+  #mirror .mac-window__body { padding-inline: 0; }
+}
+
 .mac-window {
   min-width: 0;
   overflow: hidden;
