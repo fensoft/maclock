@@ -40,7 +40,6 @@ struct Countdown
     char label[kTimerLabelMaxLength + 1] = "";
     uint8_t volume = kDefaultAudioVolumeIndex;
     bool active = false;
-    bool pending = false;
     uint32_t end_ms = 0;
 };
 
@@ -57,6 +56,9 @@ struct TimerService::State
 {
     Preferences *preferences = nullptr;
     Countdown slots[kTimerCount];
+    // A slot can be restarted while its last expiry is waiting behind
+    // an alarm. Preserve the earliest unacknowledged expiry per slot.
+    Countdown expired[kTimerCount];
     Countdown ringing;
     size_t finished_index = 0;
     size_t selected = 0;
@@ -468,6 +470,7 @@ void TimerService::begin(Preferences &preferences)
     {
         auto &slot = model.slots[i];
         slot = Countdown();
+        model.expired[i] = Countdown();
         const auto minutes = preferences.getUShort(keys[i].minutes, slot.minutes);
         if (minutes >= 1 && minutes <= 1440)
             slot.minutes = minutes;
@@ -483,12 +486,14 @@ void TimerService::begin(Preferences &preferences)
 
 void TimerService::update(uint32_t now_ms)
 {
-    for (auto &slot : state().slots)
+    auto &model = state();
+    for (size_t i = 0; i < kTimerCount; ++i)
     {
+        auto &slot = model.slots[i];
         if (slot.active && static_cast<int32_t>(now_ms - slot.end_ms) >= 0)
         {
+            if (!model.expired[i].active) model.expired[i] = slot;
             slot.active = false;
-            slot.pending = true;
         }
     }
 }
@@ -501,17 +506,17 @@ bool TimerService::takeFinished()
     // wrap-safe deadlines, leaving ties in ascending slot order.
     for (size_t i = 0; i < kTimerCount; ++i)
     {
-        const auto &slot = model.slots[i];
-        if (slot.pending && (next == kTimerCount ||
-            static_cast<int32_t>(slot.end_ms - model.slots[next].end_ms) < 0))
+        const auto &slot = model.expired[i];
+        if (slot.active && (next == kTimerCount ||
+            static_cast<int32_t>(slot.end_ms - model.expired[next].end_ms) < 0))
             next = i;
     }
     if (next == kTimerCount)
         return false;
-    model.slots[next].pending = false;
     model.finished_index = next;
     // Starting the same slot again must not rename or change a ringing alert.
-    model.ringing = model.slots[next];
+    model.ringing = model.expired[next];
+    model.expired[next].active = false;
     return true;
 }
 
@@ -564,7 +569,6 @@ void TimerService::start(uint16_t minutes, size_t index, uint32_t now_ms)
     slot.minutes = minutes;
     slot.end_ms = now_ms + static_cast<uint32_t>(minutes) * 60000U;
     slot.active = true;
-    slot.pending = false;
 }
 
 void TimerService::cancel(size_t index)
@@ -573,7 +577,7 @@ void TimerService::cancel(size_t index)
         return;
     auto &slot = state().slots[index];
     slot.active = false;
-    slot.pending = false;
+    state_->expired[index].active = false;
     slot.end_ms = 0;
 }
 

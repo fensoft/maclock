@@ -271,6 +271,18 @@ bool testTimerQueue(Preferences &preferences)
                  !timers.takeFinished(), "timer queue lost deadline or slot order across wrap"))
         return false;
     timers.start(1, 0, tick);
+    if (!timers.configure(1, "/quack.mp3", 1, 2, "Tea")) return false;
+    timers.start(1, 2, tick);
+    timers.update(tick + 60000);
+    if (!require(timers.takeFinished() && timers.finishedIndex() == 0,
+                 "missing first simultaneous timer")) return false;
+    if (!timers.configure(5, "/startup.mp3", 4, 2, "Rice")) return false;
+    timers.start(5, 2, tick + 60001);
+    if (!require(timers.takeFinished() && timers.finishedIndex() == 2 &&
+                 timers.finishedVolume() == 20 && timers.active(2) &&
+                 !timers.takeFinished(), "restart discarded or modified a queued timer")) return false;
+    timers.cancel(2);
+    timers.start(1, 0, tick);
     timers.start(1, 2, tick);
     timers.cancel();
     timers.update(tick + 60000);
