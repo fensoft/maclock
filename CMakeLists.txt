@@ -350,9 +350,9 @@ target_link_libraries(maclock-local PRIVATE
     Threads::Threads)
 
 if(WIN32)
-    target_compile_definitions(maclock-local PRIVATE
-        WIN32_LEAN_AND_MEAN
-        NOMINMAX)
+    # All simulator and test targets share the Arduino compatibility headers.
+    # Exclude Windows RPC's boolean typedef and the min/max macros.
+    add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX)
     target_link_libraries(maclock-local PRIVATE
         ws2_32 kernel32 shell32)
 endif()
@@ -419,10 +419,6 @@ if(BUILD_TESTING)
     target_compile_definitions(maclock-image-upload-test PRIVATE
         MACLOCK_LOCAL=1 LV_CONF_INCLUDE_SIMPLE)
     target_link_libraries(maclock-image-upload-test PRIVATE lvgl ArduinoJson)
-    if(WIN32)
-        target_compile_definitions(maclock-manual-upload-test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-        target_compile_definitions(maclock-image-upload-test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
-    endif()
     add_test(NAME maclock-image-upload COMMAND maclock-image-upload-test
         "${CMAKE_CURRENT_SOURCE_DIR}/data/clockface/macintosh/alarm_indicator.png")
 
