@@ -574,7 +574,7 @@ bool MaclockApp::acquirePlayback()
 
 bool MaclockApp::beginControlPanelNetworkTransfer()
 {
-    if (this->controlPanel().backgroundNetworkActive() || !acquirePlayback())
+    if (integrationBusy() || this->controlPanel().backgroundNetworkActive() || !acquirePlayback())
         return false;
     if (network_transfer_depth_ == 1 && !hal_.isLocal())
         this->display().stopAudioOutput();

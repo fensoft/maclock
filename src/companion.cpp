@@ -304,5 +304,9 @@ void Companion::tick(uint32_t now, bool floppy, bool available)
     app.display().expireMirror(now, app.controlPanel().running() &&
         app.controlPanel().maintenanceAllowed() && app.mirrorAllowed());
     if (sensor.changedTo(now, floppy, available))
+    {
+        network.enqueue(floppy, now);
         action(rules[floppy ? "insert" : "remove"] | "none");
+    }
+    network.tick(now, available || app.plusNetworkAvailable());
 }

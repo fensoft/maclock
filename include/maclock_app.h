@@ -52,6 +52,11 @@ public:
                current_state_ != UiState::WifiSetup &&
                !(current_state_ == UiState::BootOptions && ui_.boot.page == BOOT_OPTIONS_WIFI);
     }
+    bool plusNetworkAvailable() const
+    {
+        return !network_transfer_depth_ && requested_state_ == UiState::None &&
+               (current_state_ == UiState::BootOptions || current_state_ == UiState::Plus);
+    }
     bool plusVisible() const { return current_state_ == UiState::Plus; }
     Companion &plus() { return companion_; }
     void begin();
@@ -103,6 +108,7 @@ public:
     bool moveLoadingSelection(const char *from, const char *to) override;
     bool previewControlLoadingScreen(const char *screen) override;
     bool beginControlPanelNetworkTransfer() override;
+    bool integrationBusy() const override { return companion_.networkBusy(); }
     void serviceTransferSlice(uint32_t now) override;
     void endControlPanelNetworkTransfer() override;
     void showControlPanelDownload(

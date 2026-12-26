@@ -2,9 +2,29 @@
 import PlusPane from "./PlusPane.vue";
 const props = defineProps({ language: Number });
 const l = (...words) => words[props.language] || words[0];
+const clear = () => l('Clear saved URL','Effacer l’URL enregistrée','Borrar URL guardada','Gespeicherte URL löschen','Cancella URL salvato');
+const urlHint = () => l('Blank keeps the saved URL. Prefer HTTPS.','Vide : conserve l’URL. Préférez HTTPS.','Vacío: conserva la URL. Usa HTTPS.','Leer behält URL. HTTPS bevorzugen.','Vuoto: conserva URL. Preferisci HTTPS.');
+const status = code => code > 0 ? 'HTTP ' + code : code < 0 ? l('Failed','Échec','Error','Fehler','Errore') : '—';
 </script>
 
 <template>
+  <PlusPane section="webhooks" refresh :language="language" :live="['insertStatus','removeStatus']"
+    :title="l('Floppy webhooks','Webhooks de disquette','Webhooks de disquete','Disketten-Webhooks','Webhook dischetto')" v-slot="{ data, request, busy }">
+    <small>{{ urlHint() }} · POST JSON</small>
+    <article v-for="(key,i) in ['insert','remove']" :key="key" class="network-message">
+      <label>
+        {{ i ? l('Remove','Retrait','Retirar','Auswerfen','Rimozione') : l('Insert','Insertion','Insertar','Einlegen','Inserimento') }}
+        <input v-model.trim="data[key]" type="password" maxlength="384" autocomplete="off"
+          :placeholder="data[key+'Set'] ? '••••••' : 'https://'">
+      </label>
+      <footer v-if="data[key+'Set']">
+        <label><input type="checkbox" v-model="data[i ? 'clearRemove' : 'clearInsert']">{{ clear() }}</label>
+        <button type="button" :disabled="busy || data.insert || data.remove || data.clearInsert || data.clearRemove"
+          @click="request(key)">{{ l('Send test','Envoyer un test','Enviar prueba','Test senden','Invia test') }}</button>
+        <output>{{ status(data[key+'Status']) }}</output>
+      </footer>
+    </article>
+  </PlusPane>
   <PlusPane section="dashboard" :language="language" :live="['values', 'online', 'saved']"
     title="Home Assistant · MQTT" v-slot="{ data, request, busy }">
     <small>{{ l(

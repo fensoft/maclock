@@ -45,3 +45,23 @@ them. The left/right buttons on the first row send ON/OFF. These commands
 are QoS 0, non-retained, never queued for later delivery. A successful send
 does not confirm the appliance changed state. The Web access window must
 be open to send from the panel. Keep commands limited to noncritical devices.
+
+## Floppy webhooks
+
+Configure insert and remove URLs separately. A debounced edge queues one
+JSON POST, either `{"event":"insert"}` or `{"event":"remove"}`, in addition
+to the existing local action. The **Send test** buttons really send that
+event. Boot and return from unavailable states do not synthesize edges.
+The panel shows the last HTTP status, not a response body. There are no
+automatic retries; at most four pending edges wait up to 15 seconds for
+the worker. Changing a destination discards its pending edges, not a
+request already in flight.
+
+URLs are write-only. Leave blank to keep, or check Clear and save to remove.
+Use a DNS name or IPv4, optional port and a slash before any query, up to 384
+ASCII bytes. No userinfo, raw @, fragments or redirects. Prefer HTTPS with a
+publicly trusted certificate. Plain HTTP is for trusted LANs only; the LAN
+panel itself is HTTP, so avoid bearer secrets on shared networks. No URLs
+are included in panel responses, logs authored by this integration or backups.
+During an active request emulator launch, OTA and archive transfers wait or
+return busy; normal display, input and alert processing continue.

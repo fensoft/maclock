@@ -511,7 +511,8 @@ static void minivmac_bootstrap_task(void *context)
 static bool start_minivmac_bootstrap_impl(ControlPanelService &service)
 {
     auto &state = service.state();
-    if (!state.progress_lock || !state.provisioning.start())
+    if (!state.progress_lock || (state.events && state.events->integrationBusy()) ||
+        !state.provisioning.start())
         return false;
     if ((!LittleFS.exists("/vMac.ROM") || !LittleFS.exists("/disk1.dsk")) &&
         xTaskCreatePinnedToCore(minivmac_bootstrap_task, "minivmac_assets", 12288,

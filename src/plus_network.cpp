@@ -9,7 +9,17 @@ void PlusNetwork::begin(MaclockApp &owner, Preferences *preferences)
     store = preferences;
     module("variables", &PlusNetwork::variables);
     module("dashboard", &PlusNetwork::tiles);
+    module("webhooks", &PlusNetwork::hooks);
     auto &panel = app->controlPanel();
+    for (auto *key : {"insert", "remove"})
+    {
+        const String path = String("/api/plus/webhooks/") + key;
+        maintenance_route(panel, path.c_str(), HTTP_POST, [this, &panel, key] {
+            if (!enqueue(!strcmp(key, "insert"), millis()))
+                return send_result(panel, false, "Not configured or busy", 400);
+            send_result(panel, true, "OK");
+        });
+    }
     maintenance_route(panel, "/api/plus/dashboard/switch", HTTP_POST, [this, &panel] {
         JsonDocument data;
         const String raw = panel.state().server.arg("json");
@@ -160,4 +170,74 @@ bool PlusNetwork::variables(JsonDocument &data, bool write)
     if (!save("variables", settings)) return false;
     mqtt.setVariables(next);
     return true;
+}
+
+bool PlusNetwork::hooks(JsonDocument &data, bool write)
+{
+    if (!write)
+    {
+        data["insert"] = "";
+        data["remove"] = "";
+        data["insertSet"] = !hookUrl[0].isEmpty();
+        data["removeSet"] = !hookUrl[1].isEmpty();
+        data["insertStatus"] = hookStatus[0];
+        data["removeStatus"] = hookStatus[1];
+        return true;
+    }
+    String next[2];
+    JsonDocument settings;
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        const char *key = i ? "remove" : "insert";
+        const bool clear = data[i ? "clearRemove" : "clearInsert"] | false;
+        JsonString url = data[key].as<JsonString>();
+        if (!url.c_str() || url.size() != strlen(url.c_str()) ||
+            (url.size() && (clear || !PlusHttp::validUrl(url.c_str())))) return false;
+        next[i] = clear ? "" : url.size() ? url.c_str() : hookUrl[i].c_str();
+        settings[key] = next[i];
+    }
+    if (!save("webhooks", settings)) return false;
+    for (unsigned i = 0; i < 2; ++i)
+    {
+        if (hookUrl[i] != next[i])
+        {
+            hookUrl[i] = next[i];
+            hookStatus[i] = 0;
+            ++generation[i];
+        }
+    }
+    return true;
+}
+
+bool PlusNetwork::enqueue(bool inserted, uint32_t now)
+{
+    const unsigned i = inserted ? 0 : 1;
+    if (hookUrl[i].isEmpty()) return false;
+    if (pendingCount == 4) { hookStatus[i] = -1; return false; }
+    pending[(pendingHead + pendingCount++) % 4] = {now, generation[i], i};
+    return true;
+}
+
+void PlusNetwork::tick(uint32_t now, bool available)
+{
+    if (active)
+    {
+        if (!http.complete()) return;
+        if (current.generation == generation[current.index])
+            hookStatus[current.index] = http.status();
+        active = false;
+    }
+    if (!available || !pendingCount) return;
+    if ((!app->isLocal() && !app->wifi().snapshot().canUseServices()) ||
+        app->controlPanel().backgroundNetworkActive() || app->updates().networkOperationActive() ||
+        ConfigurationArchive::recoveryPending()) return;
+
+    current = pending[pendingHead];
+    pendingHead = (pendingHead + 1) % 4;
+    --pendingCount;
+    unsigned i = current.index;
+    if (current.generation != generation[i]) return;
+    active = now - current.time < 15000 &&
+        http.start(hookUrl[i], i ? R"({"event":"remove"})" : R"({"event":"insert"})");
+    hookStatus[i] = active ? 0 : -1;
 }

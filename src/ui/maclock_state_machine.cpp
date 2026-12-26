@@ -243,7 +243,7 @@ void MaclockApp::tick()
         !this->audio().running();
     const bool provisioning = this->controlPanel().backgroundNetworkActive();
     const bool update_network_check_allowed =
-        (update_prompt_allowed || update_page_active) && !provisioning;
+        (update_prompt_allowed || update_page_active) && !provisioning && !integrationBusy();
     if (update_network_check_allowed &&
         this->updates().needsAssetRefresh(service_wifi))
         requestAssetRefresh();
@@ -260,7 +260,7 @@ void MaclockApp::tick()
     // serving status and cancellation until the worker has released it.
     const bool update_network_active =
         this->updates().networkOperationActive() ||
-        (!provisioning && (current_state_ != UI_STATE_BOOT_OPTIONS || update_page_active) &&
+        (!provisioning && !integrationBusy() && (current_state_ != UI_STATE_BOOT_OPTIONS || update_page_active) &&
          this->updates().needsNetworkCheck(service_wifi));
 
     if (current_state_ == UI_STATE_WIFI_SETUP)

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch } from "vue";
 import { postForm } from "../api";
-const props = defineProps({ section: String, language: Number, title: String, readonly: Boolean, live: Array });
+const props = defineProps({ section: String, language: Number, title: String, readonly: Boolean, live: Array, refresh: Boolean });
 const data = ref(null), busy = ref(false), status = ref(""), open = ref(false);
 const text = (...words) => words[props.language] || words[0];
 const endpoint = () => "/api/plus/" + props.section;
@@ -14,7 +14,7 @@ async function request(action, payload = {}) {
       if (!result.ok) throw new Error(result.message);
       status.value = text("Done","Terminé","Listo","Erledigt","Fatto");
     }
-    if (action !== "save") {
+    if (action !== "save" || props.refresh) {
       const response = await fetch(endpoint(), { cache: "no-store" });
       if (!response.ok) throw new Error(response.statusText);
       data.value = await response.json();

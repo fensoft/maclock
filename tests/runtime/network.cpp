@@ -2,6 +2,7 @@
 #include "mqtt_variables.h"
 #include "mqtt_history.h"
 #include "mqtt_dashboard.h"
+#include "plus_http.h"
 #include <cassert>
 #include <cstring>
 
@@ -38,4 +39,9 @@ int main()
     assert(!tile.assign("", 1, "lamp/set"));
     assert(!tile.assign("Lamp", 7, "lamp/set"));
     assert(!tile.assign("Lamp", 2, "maclock/simulator/reboot"));
+    assert(PlusHttp::validUrl("https://home.example/api?a=123"));
+    assert(PlusHttp::validUrl("http://127.0.0.1:8080/action"));
+    for (auto bad : {"http://", "ftp://host", "https://a:b@host/", "http://host:0",
+                     "http://a:100000", "http://a\nHost:b", "https:///empty"})
+        assert(!PlusHttp::validUrl(bad));
 }

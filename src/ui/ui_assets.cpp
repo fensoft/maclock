@@ -134,7 +134,7 @@ bool MaclockApp::run_emulator()
     ui_.emulator_result = EmulatorResult::Busy;
     // The loop is the only transfer/HTTP producer. Once this check passes,
     // no new owner can start until it returns to tick().
-    if (network_transfer_depth_ || this->updates().networkOperationActive() ||
+    if (integrationBusy() || network_transfer_depth_ || this->updates().networkOperationActive() ||
         this->controlPanel().backgroundNetworkActive() ||
         ConfigurationArchive::recoveryPending() || !this->wifi().pause())
         return false;

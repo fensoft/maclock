@@ -19,6 +19,7 @@ public:
     explicit Companion(MaclockApp &owner) : app(owner) {}
     void begin();
     void tick(uint32_t now, bool floppy, bool available);
+    bool networkBusy() const { return network.busy(); }
 
 private:
     MaclockApp &app;

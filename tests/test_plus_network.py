@@ -120,3 +120,47 @@ class NetworkTests(unittest.TestCase):
         self.api("dashboard/switch", dict(**light, on=True, extra="ignored"), 400)
         self.api("dashboard/switch", dict(**light, on=True))
         self.receive_until(b"home/kitchen/setON")
+
+    def serve(self, body=b""):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+
+        received = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                received.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+                self.send_response(204)
+                self.end_headers()
+
+            def do_GET(self):
+                received.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        Thread(target=server.serve_forever, daemon=True).start()
+        return f"http://127.0.0.1:{server.server_port}/private-key", received
+
+    def test_write_only_hooks(self):
+        url, received = self.serve()
+        self.api("webhooks", dict(insert=url, remove=""))
+        self.device.stop()
+        self.device.start()
+        self.assertNotIn("private-key", json.dumps(self.api("webhooks")))
+        self.assertEqual(received, [])
+        self.api("webhooks/insert", {})
+        self.wait("webhooks", "insertStatus", 204)
+        self.assertEqual(received, [("/private-key", {"event": "insert"})])
+        self.api("webhooks/remove", {}, 400)
+        self.api("webhooks", dict(insert="", remove="", clearInsert=True))
+        self.assertFalse(self.api("webhooks")["insertSet"])
+        self.api("webhooks/insert", {}, 400)
+        self.api("webhooks", dict(insert="ftp://invalid", remove=""), 400)

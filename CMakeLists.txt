@@ -167,6 +167,7 @@ set(MACLOCK_APPLICATION_SOURCES
     src/maclock_app.cpp
     src/companion.cpp
     src/plus_network.cpp
+    src/plus_http.cpp
     src/companion_desk.cpp
     src/ui/boot_options_view_datetime.cpp
     src/ui/boot_options_view_events.cpp
