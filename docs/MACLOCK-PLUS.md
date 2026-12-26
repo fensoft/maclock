@@ -79,3 +79,12 @@ From the Diagnostics page inside Plus, move the encoder, touch the upper area
 and check the live switch levels. RGB cycles red, green, blue, white and black.
 I2C probes the known board addresses on demand. Sound plays the stock effect
 and returns to the input monitor. This does not write calibration or format storage.
+
+## Live status API
+
+Open **Live status** or GET `/api/plus/live` for a temporary TCP port and path.
+Within 30 seconds connect a WebSocket on the same host and returned port,
+path `/live`, using the web panel origin. One read-only client receives JSON
+every second: uptime in ms, local time and validity, timer seconds, floppy and
+RSSI. The simulator binds to loopback. No control commands, credentials or
+notifications are sent. The ordinary HTTP status loop remains the fallback.

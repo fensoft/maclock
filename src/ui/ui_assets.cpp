@@ -150,6 +150,7 @@ bool MaclockApp::run_emulator()
         return false;
     }
 
+    companion_.stopLive();
     this->controlPanel().stop();
     this->mqtt().stop(false);
     if (lv_is_initialized())

@@ -91,3 +91,38 @@ class CompanionTests(unittest.TestCase):
             self.api("jukebox", dict(plan, tracks=[invalid]), 400)
         self.api("jukebox", dict(plan, volume=101), 400)
         self.assertEqual(self.api("jukebox"), plan)
+
+    def test_live_socket(self):
+        import socket
+        from urllib.parse import urlsplit
+        port = self.api("live")["port"]
+        base = urlsplit(self.device.base)
+        def connect(origin):
+            peer = socket.create_connection(("127.0.0.1", port), timeout=5)
+            self.addCleanup(peer.close)
+            request = (f"GET /live HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                       f"Origin: {origin}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+                       "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
+            peer.sendall(request.encode())
+            stream = peer.makefile("rb")
+            self.addCleanup(stream.close)
+            return peer, stream
+        peer, stream = connect("http://untrusted.invalid")
+        self.assertNotIn(b"101", stream.readline())
+        peer, stream = connect("http://" + base.netloc)
+        self.assertIn(b"101 Switching", stream.readline())
+        headers = b""
+        for line in stream:
+            if line == b"\r\n": break
+            headers += line
+        self.assertIn(b"s3pPLMBiTxaQ9kYGzzhZRbK+xOo=", headers)
+        def read():
+            opcode, size = stream.read(2)
+            if size == 126:
+                size = int.from_bytes(stream.read(2), "big")
+            return opcode, stream.read(size)
+        opcode, payload = read()
+        self.assertEqual(opcode, 129)
+        self.assertIn("uptime", json.loads(payload))
+        peer.sendall(bytes([137, 129, 1, 2, 3, 4, ord("a") ^ 1]))
+        self.assertEqual(read(), (138, b"a"))

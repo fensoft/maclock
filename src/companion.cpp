@@ -70,6 +70,12 @@ void Companion::begin()
     };
     module("floppy");
     module("jukebox");
+    server.on("/api/plus/live", HTTP_GET, [this] {
+        JsonDocument response;
+        response["port"] = live.open(millis());
+        response["path"] = "/live";
+        send_json(app.controlPanel(), response);
+    });
     module("theme");
     module("countdown");
     module("world");
@@ -292,6 +298,7 @@ void Companion::tick(uint32_t now, bool floppy, bool available)
             else { track = 0; playing = false; }
         }
     }
+    live.tick(app, now);
     if (sensor.changedTo(now, floppy, available))
         action(rules[floppy ? "insert" : "remove"] | "none");
 }

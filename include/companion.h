@@ -5,6 +5,7 @@
 #include "focus_cycle.h"
 #include "pocket_arcade.h"
 #include "pixel_pet.h"
+#include "live_stream.h"
 #include <lvgl.h>
 struct UiContext;
 
@@ -43,6 +44,7 @@ public:
     void show(UiContext &ctx, uint32_t now, bool entering);
     void press(unsigned key);
     void hide();
+    void stopLive() { live.stop(); }
 #ifdef MACLOCK_LOCAL
     size_t pageCount() const { return Pages; }
 #endif
@@ -68,6 +70,7 @@ private:
     unsigned testPage = 0;
     uint8_t testColor = 0;
     char addresses[64] = {};
+    LiveStream live;
     bool configure(const String &key, JsonDocument &data, bool write);
     bool save(const char *key, const JsonDocument &data);
     void action(const char *name);
