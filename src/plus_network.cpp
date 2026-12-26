@@ -1,4 +1,5 @@
 #include "plus_network.h"
+#include "mqtt_history.h"
 #include "maclock_app.h"
 #include "control_panel_internal.h"
 
@@ -7,6 +8,32 @@ void PlusNetwork::begin(MaclockApp &owner, Preferences *preferences)
     app = &owner;
     store = preferences;
     module("variables", &PlusNetwork::variables);
+    auto &panel = app->controlPanel();
+    maintenance_route(panel, "/api/plus/notifications", HTTP_GET, [this, &panel] {
+        const auto &history = app->mqtt().history();
+        JsonDocument data;
+        auto items = data["items"].to<JsonArray>();
+        for (unsigned i = 0; i < history.size(); ++i)
+        {
+            const auto &entry = *history.at(i);
+            auto item = items.add<JsonObject>();
+            item["title"] = entry.message.title;
+            item["message"] = entry.message.message;
+            item["serial"] = entry.serial;
+            item["high"] = entry.message.high;
+            item["read"] = entry.read;
+        }
+        data["unread"] = history.unread();
+        send_json(panel, data);
+    });
+    maintenance_route(panel, "/api/plus/notifications/read", HTTP_POST, [this, &panel] {
+        JsonDocument data;
+        const String raw = panel.state().server.arg("json");
+        if (raw.length() > 64 || deserializeJson(data, raw) || !data["serial"].is<uint32_t>() ||
+            !app->mqtt().history().mark(data["serial"].as<uint32_t>()))
+            return send_result(panel, false, "Unknown message", 400);
+        send_result(panel, true, "OK");
+    });
 }
 
 void PlusNetwork::module(const char *name, Setting handler)

@@ -36,7 +36,11 @@ public:
     const char *face() const { return activeFace.c_str(); }
 private:
     FocusCycle focus;
-    enum Page { Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Pages };
+    unsigned inboxIndex = 0;
+    uint32_t displayedMessage = 0;
+    lv_obj_t *networkText = nullptr;
+    enum Page { Inbox,
+        Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Pages };
     Page page = Focus;
     bool redraw = true;
     uint32_t painted = 0;

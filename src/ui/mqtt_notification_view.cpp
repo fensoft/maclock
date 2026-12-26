@@ -47,7 +47,7 @@ void MqttNotificationView::show(const MqttMessage &incoming)
 {
     if (!panel)
         return;
-    lv_label_set_text(title, incoming.title);
+    lv_label_set_text_fmt(title, "%s%s", incoming.high ? "! " : "", incoming.title);
     lv_label_set_text(message, incoming.message);
     if (incoming.kind == MqttMessageKind::Notification)
         lv_obj_clear_flag(ok_button, LV_OBJ_FLAG_HIDDEN);

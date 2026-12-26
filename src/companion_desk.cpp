@@ -1,9 +1,16 @@
 #include "ui/view_actions.h"
 #include "maclock_version.h"
 #include <algorithm>
+#include "mqtt_history.h"
 
 namespace
 {
+const char *deskText(const char *en, const char *fr, const char *es, const char *de, const char *it)
+{
+    const char *labels[] = {en, fr, es, de, it};
+    return labels[localization_get_language()];
+}
+
 void deskEvent(lv_event_t *event)
 {
     auto &ctx = event_context(event);
@@ -90,6 +97,26 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     const auto ink = page == Terminal ? lv_color_hex(0x75ff99) : lv_color_black();
     lv_obj_set_style_bg_color(panel, paper, 0);
     for (auto *label : {title, value, detail}) lv_obj_set_style_text_color(label, ink, 0);
+    const bool reading = page == Inbox;
+    if (reading && !networkText)
+    {
+        networkText = lv_label_create(panel);
+        lv_obj_set_size(networkText, 288, 108);
+        lv_obj_set_pos(networkText, 8, 31);
+        lv_obj_set_style_text_font(networkText, &lv_font_chicago_8, 0);
+        lv_obj_set_style_text_color(networkText, lv_color_black(), 0);
+        lv_obj_set_style_text_align(networkText, LV_TEXT_ALIGN_CENTER, 0);
+    }
+    if (networkText)
+    {
+        auto visible = [](lv_obj_t *object, bool show) {
+            if (show) lv_obj_clear_flag(object, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+        };
+        visible(networkText, reading);
+        visible(value, !reading);
+        visible(detail, !reading);
+    }
     caption(3, "<");
     caption(4, tr("Back"));
     caption(5, ">");
@@ -278,6 +305,24 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         }
         return;
     }
+    if (page == Inbox)
+    {
+        const auto &history = app.mqtt().history();
+        if (inboxIndex >= history.size()) inboxIndex = 0;
+        const auto *entry = history.at(inboxIndex);
+        displayedMessage = entry ? entry->serial : 0;
+        lv_label_set_text_fmt(title, "%s   %u/%u   * %u",
+            deskText("Inbox", "Messages", "Bandeja", "Postfach", "Messaggi"),
+            entry ? inboxIndex + 1 : 0, history.size(), history.unread());
+        if (entry)
+            lv_label_set_text_fmt(networkText, "%s%s%s\n\n%s", entry->read ? "" : "* ",
+                entry->message.high ? "! " : "", entry->message.title, entry->message.message);
+        else lv_label_set_text(networkText, "--");
+        caption(0, history.size() > 1 ? "-" : "");
+        caption(1, entry && !entry->read ? deskText("Read", "Lu", "Leído", "Gelesen", "Letto") : "");
+        caption(2, history.size() > 1 ? "+" : "");
+        return;
+    }
     if (page == Focus)
     {
         lv_label_set_text(title, "Maclock Plus   /   Pomodoro");
@@ -293,6 +338,14 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
 void Companion::press(unsigned key)
 {
     redraw = true;
+    if (page == Inbox && key < 3)
+    {
+        auto &history = app.mqtt().history();
+        if (key == 1) history.mark(displayedMessage);
+        else if (history.size())
+            inboxIndex = (inboxIndex + (key == 0 ? history.size() - 1 : 1)) % history.size();
+        return;
+    }
     if (key == 4) { app.requestState(UiState::BootOptions); return; }
     if (key == 3 || key == 5)
     {

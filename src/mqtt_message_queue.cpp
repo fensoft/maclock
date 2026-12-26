@@ -63,6 +63,7 @@ void queue_message(
         state.status_dirty = true;
         return;
     }
+    state.history.add(message);
     if (state.has_pending)
     {
         set_last(
@@ -108,6 +109,8 @@ bool parse_message(
     }
 
     message.kind = kind;
+    const char *priority = document["priority"] | (data["priority"] | "");
+    message.high = !strcmp(priority, "high");
     copy_text(message.id, id);
     copy_text(
         message.title,
@@ -164,6 +167,8 @@ void finish_current(MqttService::State &state, const char *result)
     if (state.current_visible && state.events)
         state.events->hideMqttMessage();
     copy_text(state.last_completed_id, state.current.id);
+    if (strcmp(result, "auto_acknowledged"))
+        state.history.acknowledge(state.current.id);
     set_last(state, state.current.id, result);
     state.has_current = false;
     state.current_visible = false;
@@ -181,6 +186,7 @@ void clear_messages(MqttService::State &state)
     state.pending = {};
     state.beacon_shown_ms = state.beacon_remaining_ms = 0;
     state.last_completed_id[0] = 0;
+    state.history.clear();
     set_last(state, "", "");
 }
 

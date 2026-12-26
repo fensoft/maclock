@@ -321,6 +321,11 @@ const MqttVariables &MqttService::variables() const
     return state_->variables;
 }
 
+MqttHistory &MqttService::history()
+{
+    return state_->history;
+}
+
 void MqttService::setVariables(const MqttVariables &next)
 {
     if (!state_ || !memcmp(state_->variables.topics, next.topics, sizeof(next.topics))) return;

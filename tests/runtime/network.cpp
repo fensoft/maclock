@@ -1,5 +1,6 @@
 #include "face_render.h"
 #include "mqtt_variables.h"
+#include "mqtt_history.h"
 #include <cassert>
 #include <cstring>
 
@@ -16,4 +17,17 @@ int main()
     assert(!strcmp(data.value(0), "21.5") && !strcmp(data.value(1), "--"));
     data.update("house/temperature", "a\0b", 3);
     assert(!strcmp(data.value(0), "--"));
+
+    MqttHistory log;
+    MqttMessage message;
+    for (unsigned i = 1; i <= 10; ++i)
+    {
+        message.message[0] = 'a' + i;
+        log.add(message);
+    }
+    assert(log.size() == 8 && log.unread() == 8 && !log.mark(1));
+    assert(log.at(0)->message.message[0] == 'k' && !log.at(8));
+    assert(log.mark(log.at(0)->serial) && log.unread() == 7);
+    log.clear();
+    assert(!log.size() && !log.unread());
 }

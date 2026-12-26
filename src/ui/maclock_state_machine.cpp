@@ -1086,6 +1086,13 @@ void MaclockApp::tick()
         break;
     }
 
+    // A view change or face reload can raise a new sibling above an
+    // unacknowledged notification. Never cover a pending alarm or timer.
+    if (mqtt().displayActive() && current_state_ != UiState::AlarmRinging &&
+        current_state_ != UiState::TimerFinished && ui_.notification.panel &&
+        lv_obj_get_child(lv_screen_active(), -1) != ui_.notification.panel)
+        lv_obj_move_foreground(ui_.notification.panel);
+
     last_state_ = current_state_;
 
     const bool rotary_menu =

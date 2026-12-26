@@ -3,6 +3,7 @@
 #include <algorithm>
 #include "mqtt_service.h"
 #include "mqtt_inbox.h"
+#include "mqtt_history.h"
 #include "mqtt_rate.h"
 
 #ifndef MACLOCK_LOCAL
@@ -42,6 +43,7 @@ struct MqttService::State
     uint32_t discovery_due_ms = 0;
     MqttInbox inbox;
     MqttVariables variables;
+    MqttHistory history;
 };
 
 namespace mqtt_detail

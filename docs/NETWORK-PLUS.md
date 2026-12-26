@@ -18,3 +18,16 @@ broker topics and `homeassistant/status`. Values are plain printable ASCII
 up to 48 bytes. Empty or invalid updates, offline slots and slots awaiting
 their first update display `--`. Values are not templates. Topic changes
 reconnect the clean session. Publish retained state for immediate refresh.
+
+## Notification center
+
+The eight most recent accepted MQTT notifications and beacons are kept in
+RAM, newest first. Include `"priority":"high"` in the usual notification JSON
+(or in `data`) to flag an important entry with **!**. Priority is visual:
+it does not bypass quiet hours, alarms, or the existing delivery order.
+
+Open the Inbox page on Maclock Plus. Use −/+ to browse; * marks unread
+entries. Marking one read on the clock or in the panel does not dismiss a
+live alert. OK and remote dismissal also mark it read; expired beacons stay
+unread until reviewed. A restart, disabling MQTT or switching brokers
+clears history. The panel requires Web access, including for history reads.

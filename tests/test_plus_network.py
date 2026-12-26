@@ -86,3 +86,18 @@ class NetworkTests(unittest.TestCase):
         self.device.start({"MACLOCK_TEST_LOCK_PANEL": "1"})
         self.api("variables", status=403)
         self.api("variables", dict(topics=[""] * 6), 403)
+
+    def test_notification_history(self):
+        self.connect()
+        topic = "maclock/simulator/notification/set"
+        self.publish(topic, b'{"id":"a","message":"First"}')
+        self.publish(topic, b'{"id":"a","message":"Duplicate"}')
+        self.publish(topic, b'{"id":"b","message":"Second","priority":"high"}')
+        rows = self.wait("notifications", "unread", 2)["items"]
+        self.assertEqual([row["message"] for row in rows], ["Second", "First"])
+        self.assertTrue(rows[0]["high"])
+        self.api("notifications/read", {"serial": rows[0]["serial"]})
+        self.assertEqual(self.api("notifications")["unread"], 1)
+        self.api("notifications/read", {"serial": 9999}, 400)
+        self.publish("maclock/simulator/notification/dismiss", b"1")
+        self.wait("notifications", "unread", 0)

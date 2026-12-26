@@ -26,6 +26,7 @@ struct MqttMessage
     char title[kMqttMessageTitleMaxLength + 1] = "";
     char message[kMqttMessageTextMaxLength + 1] = "";
     uint16_t timeout_seconds = 0;
+    bool high = false;
 };
 
 struct MqttSettings
@@ -99,6 +100,8 @@ public:
     virtual bool mqttTimerActive() const = 0;
 };
 
+class MqttHistory;
+
 class MqttService
 {
 public:
@@ -121,6 +124,7 @@ public:
     void setVariables(const MqttVariables &variables);
     const MqttVariables &variables() const;
     const char *variable(unsigned slot) const;
+    MqttHistory &history();
 
 private:
     State *state_ = nullptr;

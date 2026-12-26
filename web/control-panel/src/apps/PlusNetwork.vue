@@ -5,6 +5,17 @@ const l = (...words) => words[props.language] || words[0];
 </script>
 
 <template>
+  <PlusPane section="notifications" readonly :language="language" :live="['items','unread']"
+    :title="l('Notification center','Centre de notifications','Centro de notificaciones','Mitteilungen','Centro notifiche')" v-slot="{ data, request, busy }">
+    <strong>{{ l("Unread","Non lus","Sin leer","Ungelesen","Non letti") }}: {{ data.unread }}</strong>
+    <article v-for="item in data.items" :key="item.serial" class="network-message">
+      <strong>{{ item.high ? '! ' : '' }}{{ item.read ? '' : '* ' }}{{ item.title }}</strong>
+      <p>{{ item.message }}</p>
+      <button v-if="!item.read" type="button" :disabled="busy" @click="request('read', { serial: item.serial })">
+        {{ l("Mark read","Marquer comme lu","Marcar como leído","Als gelesen markieren","Segna come letto") }}
+      </button>
+    </article>
+  </PlusPane>
   <PlusPane section="variables" :language="language" :live="['values']"
     :title="l('MQTT face variables','Variables MQTT des cadrans','Variables MQTT de esferas','MQTT-Zifferblattvariablen','Variabili MQTT dei quadranti')" v-slot="{ data }">
     <small>{{ l(
@@ -19,3 +30,7 @@ const l = (...words) => words[props.language] || words[0];
     </label>
   </PlusPane>
 </template>
+<style scoped>
+.network-message { overflow-wrap: anywhere; border-top: 1px dotted; padding-top: 8px; }
+.network-message p { white-space: pre-wrap; margin: 6px 0; }
+</style>
