@@ -68,6 +68,15 @@ class Visual(unittest.TestCase):
                 frames = {self.read_frame(directory / f"{language}-{page}.ppm")
                           for language in LANGUAGES.values()}
                 self.assertGreater(len(frames), 1, f"untranslated page {page}")
+                # Leave one white pixel between each title stripe and the frame.
+                for frame in frames:
+                    for y in range(14, 25):
+                        white = b"\xff" * 3
+                        stripe = (white if y % 2 else b"\x00" * 3) * 11
+                        for x, expected in ((8, white + stripe), (284, stripe + white)):
+                            offset = (y * 304 + x) * 3
+                            self.assertEqual(frame[offset:offset + len(expected)], expected,
+                                             f"Broken title stripes on page {page} at {x},{y}")
 
     def test_fault_fixtures_refuse_existing_profiles(self):
         with tempfile.TemporaryDirectory() as tmp:

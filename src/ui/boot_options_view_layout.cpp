@@ -23,8 +23,9 @@ void BootOptionsView::init(lv_obj_t *screen)
     lv_obj_remove_flag(
         ctx.boot.title_bar,
         LV_OBJ_FLAG_SCROLLABLE);
+    // Leave 1 px of white space inside the panel's 2 px border.
     lv_obj_set_size(
-        ctx.boot.title_bar, 276, 15);
+        ctx.boot.title_bar, 286, 15);
     lv_obj_align(
         ctx.boot.title_bar,
         LV_ALIGN_TOP_MID, 0, -3);
@@ -54,7 +55,7 @@ void BootOptionsView::init(lv_obj_t *screen)
     lv_obj_set_size(
         ctx.boot.title_close, 13, 11);
     lv_obj_set_pos(
-        ctx.boot.title_close, 6, 1);
+        ctx.boot.title_close, 11, 1);
     lv_obj_set_style_bg_color(
         ctx.boot.title_close,
         lv_color_white(), 0);
@@ -93,7 +94,7 @@ void BootOptionsView::init(lv_obj_t *screen)
         ctx.boot.title_zoom, 13, 11);
     lv_obj_align(
         ctx.boot.title_zoom,
-        LV_ALIGN_TOP_RIGHT, -6, 1);
+        LV_ALIGN_TOP_RIGHT, -11, 1);
     lv_obj_set_style_bg_color(
         ctx.boot.title_zoom,
         lv_color_white(), 0);
@@ -232,10 +233,14 @@ void BootOptionsView::init(lv_obj_t *screen)
 
     lv_obj_t *preferences_page =
         ctx.boot.pages[BOOT_OPTIONS_PREFERENCES];
+    lv_obj_set_flex_flow(preferences_page, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(preferences_page, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(preferences_page, 10, 0);
+
     ctx.boot.brightness_label = lv_label_create(preferences_page);
     lv_label_set_text(ctx.boot.brightness_label, tr("Brightness"));
     lv_obj_set_style_text_font(ctx.boot.brightness_label, &lv_font_chicago_8, 0);
-    lv_obj_align(ctx.boot.brightness_label, LV_ALIGN_TOP_MID, 0, 0);
 
     ctx.boot.brightness_options =
         lv_buttonmatrix_create(preferences_page);
@@ -251,9 +256,6 @@ void BootOptionsView::init(lv_obj_t *screen)
         ctx.boot.brightness_options, true);
     lv_obj_set_size(
         ctx.boot.brightness_options, 260, 48);
-    lv_obj_align(
-        ctx.boot.brightness_options,
-        LV_ALIGN_TOP_MID, 0, 13);
     style_boot_options_matrix(ctx.boot.brightness_options);
     lv_obj_add_event_cb(
         ctx.boot.brightness_options, boot_brightness_event,
@@ -282,6 +284,8 @@ void BootOptionsView::init(lv_obj_t *screen)
 
     lv_obj_t *regional_page =
         ctx.boot.pages[BOOT_OPTIONS_REGIONAL];
+    constexpr int regional_row_height = 50;
+    constexpr int regional_second_row_y = regional_row_height + 10;
     ctx.boot.date_format_options =
         lv_buttonmatrix_create(regional_page);
     lv_buttonmatrix_set_map(
@@ -296,7 +300,7 @@ void BootOptionsView::init(lv_obj_t *screen)
     lv_buttonmatrix_set_one_checked(
         ctx.boot.date_format_options, true);
     lv_obj_set_size(
-        ctx.boot.date_format_options, 260, 50);
+        ctx.boot.date_format_options, 260, regional_row_height);
     lv_obj_align(
         ctx.boot.date_format_options,
         LV_ALIGN_TOP_MID, 0, 0);
@@ -316,9 +320,9 @@ void BootOptionsView::init(lv_obj_t *screen)
                 : tr("24-hour"),
             regional_hour_event);
     lv_obj_set_size(
-        ctx.boot.regional_hour_button, 126, 30);
+        ctx.boot.regional_hour_button, 126, regional_row_height);
     lv_obj_align(ctx.boot.regional_hour_button,
-        LV_ALIGN_TOP_LEFT, 0, 48);
+        LV_ALIGN_TOP_LEFT, 8, regional_second_row_y);
     ctx.boot.regional_hour_label =
         lv_obj_get_child(
             ctx.boot.regional_hour_button, 0);
@@ -331,9 +335,9 @@ void BootOptionsView::init(lv_obj_t *screen)
                 : "°C",
             regional_temperature_event);
     lv_obj_set_size(
-        ctx.boot.regional_temperature_button, 126, 30);
+        ctx.boot.regional_temperature_button, 126, regional_row_height);
     lv_obj_align(ctx.boot.regional_temperature_button,
-        LV_ALIGN_TOP_RIGHT, 0, 48);
+        LV_ALIGN_TOP_RIGHT, -8, regional_second_row_y);
     ctx.boot.regional_temperature_label =
         lv_obj_get_child(
             ctx.boot.regional_temperature_button, 0);

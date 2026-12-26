@@ -292,6 +292,27 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
                 lv_anim_refr_now();
                 if (!save(std::to_string(language) + "-" + std::to_string(page)))
                     return false;
+                if (page == BOOT_OPTIONS_PREFERENCES)
+                {
+                    const auto &boot = app.localViews().boot;
+                    if (lv_obj_get_y(boot.brightness_options) - lv_obj_get_y2(boot.brightness_label) < 8)
+                    {
+                        std::fprintf(stderr, "Brightness label too close to buttons\n");
+                        return false;
+                    }
+                }
+                if (page == BOOT_OPTIONS_REGIONAL)
+                {
+                    const auto &boot = app.localViews().boot;
+                    for (auto *button : {boot.regional_hour_button, boot.regional_temperature_button})
+                    {
+                        if (lv_obj_get_y(button) <= lv_obj_get_y2(boot.date_format_options))
+                        {
+                            std::fprintf(stderr, "Regional button overlaps date formats\n");
+                            return false;
+                        }
+                    }
+                }
                 if (page == BOOT_OPTIONS_FACE_SETTINGS)
                 {
                     const auto &boot = app.localViews().boot;
