@@ -4,6 +4,7 @@
 #include "floppy_edge.h"
 #include "plus_network.h"
 #include "focus_cycle.h"
+#include "calendar_grid.h"
 #include "pocket_arcade.h"
 #include "pixel_pet.h"
 #include "live_stream.h"
@@ -48,7 +49,13 @@ private:
     unsigned newsIndex = 0;
     bool secondFeed = false;
     enum Page { News, Agenda, Dashboard, Inbox,
-        Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Pages };
+        Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Month, Pages };
+    CalendarGrid month;
+    lv_obj_t *calendar = nullptr;
+    int currentDay = 0, selectedDay = 0;
+    bool followToday = true;
+    static void calendarEvent(lv_event_t *event);
+    void showCalendar();
     Page page = Focus;
     static constexpr unsigned iconCount = 8;
     enum DeskKey : unsigned { Clock = iconCount, Paper, Trash, Edit, Previous, Next, Settings, Close, KeyCount };

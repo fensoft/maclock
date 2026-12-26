@@ -28,6 +28,7 @@ revient à l’heure, sauf si le jukebox joue ou qu’une notification est activ
 | Disquette intelligente | Choisir séparément quoi faire à l’insertion et au retrait : son, minuteur libre, économiseur sélectionné ou rien. Le contact détecte une présence, pas l’identité de la disquette. |
 | Rotation des cadrans | Créer une liste ordonnée de 16 cadrans maximum. Rotation à intervalle fixe, par jour à partir du lundi ou par météo (soleil, nuages, pluie). La désactiver pour retrouver le cadran manuel. |
 | Pomodoro | Configurer travail, pause et objectif. Sur l’appareil, démarrer, suspendre ou reprendre. La session se réinitialise à l’enregistrement des paramètres ou au redémarrage. |
+| Calendrier rétro | Parcourir les mois avec −1 et +1. Le jour courant est inversé et les événements de l’agenda sont signalés par un point. Touchez une date pour la sélectionner. Auj. revient au mois courant. |
 | Horloge mondiale | Ajouter jusqu’à quatre villes avec décalage en minutes par rapport au Maclock. Ajuster les décalages au changement d’heure si nécessaire. |
 | Compte à rebours | Entrer une date et une heure locales, puis ouvrir la page du décompte. Sans heure fiable, la page affiche des tirets. |
 | Thèmes système | Choisir classique, négatif, ambre, phosphore ou papier. La palette affecte les écrans LVGL, pas les images enregistrées ni Mini vMac. |

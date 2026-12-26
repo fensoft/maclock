@@ -130,6 +130,12 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     const auto ink = page == Terminal ? lv_color_hex(0x75ff99) : lv_color_black();
     lv_obj_set_style_bg_color(panel, paper, 0);
     for (auto *label : {value, detail}) lv_obj_set_style_text_color(label, ink, 0);
+    if (calendar && page != Month)
+    {
+        lv_obj_add_flag(calendar, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(value, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(detail, LV_OBJ_FLAG_HIDDEN);
+    }
     const bool reading = page == Inbox || page == Dashboard || page == Agenda || page == News;
     if (reading && !networkText)
     {
@@ -154,6 +160,12 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     caption(4, tr("Back"));
     caption(5, ">");
     caption(2, "");
+    if (page == Month)
+    {
+        showCalendar();
+        caption(0, "-1"); caption(1, tr("Today")); caption(2, "+1");
+        return;
+    }
     if (page == World)
     {
         caption(0, ""); caption(1, "");
@@ -444,6 +456,13 @@ void Companion::press(unsigned key)
         testPage = 0;
         if (page == Arcade) arcade.mode = PocketArcade::Menu;
         page = static_cast<Page>((page + (key == 3 ? Pages - 1 : 1)) % Pages);
+        return;
+    }
+    if (page == Month)
+    {
+        followToday = key == 1;
+        selectedDay = 0;
+        if (!followToday) month.step(key == 0 ? -1 : 1);
         return;
     }
     if (page == World)
