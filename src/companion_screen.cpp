@@ -164,10 +164,10 @@ void Companion::updateShortcuts(uint32_t now)
 
 void Companion::clockTap(UiContext &ctx, int x, int y, uint32_t now)
 {
-    // The bottom strip always opens navigation, even with full-screen tap zones.
+    // Keep a way out even if one custom action covers the entire dial.
     if (overlay && !lv_obj_has_flag(overlay, LV_OBJ_FLAG_HIDDEN) && y >= 180)
         return; // LVGL dispatches this tap to the visible shortcut.
-    const char *action = y < 180 ? ctx.clock.tapActionAt(x, y) : nullptr;
+    const char *action = y >= 180 && x >= 264 ? nullptr : ctx.clock.tapActionAt(x, y);
     if (action && (!strcmp(action, "alarms") || available(action)))
     {
         openAction(action);

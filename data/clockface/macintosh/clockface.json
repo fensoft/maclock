@@ -137,6 +137,7 @@
     },
     {
       "id": "alarm_indicator",
+      "tap_action": "alarms",
       "type": "image",
       "template": "alarm_indicator.png",
       "x": 270,
@@ -148,6 +149,7 @@
     },
     {
       "id": "date",
+      "tap_action": "month",
       "type": "text",
       "x": 30,
       "y": 118,
@@ -163,6 +165,7 @@
     },
     {
       "id": "weather_icon",
+      "tap_action": "forecast",
       "type": "image",
       "template": "{weather_asset}.png",
       "x": 267,
@@ -174,6 +177,7 @@
     },
     {
       "id": "weather_wifi",
+      "tap_action": "history",
       "type": "text",
       "x": 25,
       "y": 164,
@@ -189,6 +193,7 @@
     },
     {
       "id": "weather_local",
+      "tap_action": "history",
       "type": "text",
       "x": 25,
       "y": 164,

@@ -117,6 +117,7 @@
     },
     {
       "id": "date",
+      "tap_action": "month",
       "type": "text",
       "x": 30,
       "y": 118,
@@ -134,6 +135,7 @@
     },
     {
       "id": "weather_icon",
+      "tap_action": "forecast",
       "type": "image",
       "template": "macos8_{weather_asset}.png",
       "x": 262,
@@ -145,6 +147,7 @@
     },
     {
       "id": "weather_wifi",
+      "tap_action": "history",
       "type": "text",
       "x": 31,
       "y": 159,
@@ -162,6 +165,7 @@
     },
     {
       "id": "weather_local",
+      "tap_action": "history",
       "type": "text",
       "x": 31,
       "y": 159,

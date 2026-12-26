@@ -373,6 +373,9 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     if (!appearance("macintosh", UI_LANGUAGE_ENGLISH) || !save("return") ||
         !appearance("macintosh", UI_LANGUAGE_GERMAN) || !save("german"))
         return false;
+    const auto *dateAction = clock.tapActionAt(142, 128);
+    if (!dateAction || strcmp(dateAction, "month") || clock.tapActionAt(142, 100))
+        return false;
 
     NightModeSettings night;
     night.enabled = true;

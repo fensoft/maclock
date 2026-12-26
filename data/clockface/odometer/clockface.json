@@ -20,6 +20,6 @@
     { "id": "colon_minute", "type": "colon", "x": 194, "y": 43, "width": 10, "height": 52, "stroke": "#ffffff", "fill": "transparent", "stroke_width": 0, "blink": true, "visible_if": "rtc_available" },
     { "id": "second_tens", "type": "odometer", "x": 208, "y": 43, "width": 36, "height": 52, "stroke": "#ffffff", "fill": "#080808", "stroke_width": 1, "template": "{second_tens}", "font_family": "lv_font_chicago_48", "font_size": 48, "align": "center", "visible_if": "rtc_available" },
     { "id": "second_ones", "type": "odometer", "x": 248, "y": 43, "width": 36, "height": 52, "stroke": "#ffffff", "fill": "#080808", "stroke_width": 1, "template": "{second_ones}", "font_family": "lv_font_chicago_48", "font_size": 48, "align": "center", "visible_if": "rtc_available" },
-    { "id": "date", "type": "text", "x": 12, "y": 178, "width": 280, "height": 24, "stroke": "#ffffff", "template": "{weekday_short} {date}", "font_family": "lv_font_chicago_24", "font_size": 24, "align": "center", "visible_if": "rtc_available", "random": [] }
+    { "id": "date", "tap_action": "month", "type": "text", "x": 12, "y": 178, "width": 280, "height": 24, "stroke": "#ffffff", "template": "{weekday_short} {date}", "font_family": "lv_font_chicago_24", "font_size": 24, "align": "center", "visible_if": "rtc_available", "random": [] }
   ]
 }

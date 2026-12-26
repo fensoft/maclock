@@ -24,6 +24,7 @@
     },
     {
       "id": "date",
+      "tap_action": "month",
       "type": "text",
       "x": 58,
       "y": 182,
