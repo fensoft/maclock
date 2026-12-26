@@ -410,13 +410,20 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     if (!editMinute() || !click(lv_obj_get_parent(model.editor.save_label)) ||
         app.alarms().settings(0).minute != 43 || !checkPreviewOwners()) return false;
     app.requestState(UiState::Plus);
+    app.tick();
+    auto &desk = app.plus();
+    auto select = [&](unsigned key) { return click(desk.desktopButton(key)); };
+    if (!save("desk") || !select(13) || !save("desk-next") || !select(12) ||
+        !select(9) || !save("desk-paper") || !select(11) || !select(0) ||
+        !select(10) || !save("desk-bin") || !select(0) || !select(0) || !desk.windowOpen())
+        return false;
     for (size_t i = 0; i < app.plus().pageCount(); ++i)
     {
         app.tick();
         if (app.localState() != UiState::Plus || !save("plus-" + std::to_string(i))) return false;
         app.plus().press(5);
     }
-    app.plus().press(4);
+    if (!select(15) || desk.windowOpen() || !select(14)) return false;
     app.tick();
     return app.localState() == UiState::BootOptions && checkPanelWindow(hal, out);
 }

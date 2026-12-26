@@ -50,6 +50,25 @@ private:
     enum Page { News, Agenda, Dashboard, Inbox,
         Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Pages };
     Page page = Focus;
+    static constexpr unsigned iconCount = 8;
+    enum DeskKey : unsigned { Clock = iconCount, Paper, Trash, Edit, Previous, Next, Settings, Close, KeyCount };
+    lv_obj_t *desktop = nullptr, *dock = nullptr, *counter = nullptr;
+    lv_obj_t *keys[KeyCount] = {};
+    uint32_t removed = 0;
+    uint8_t paper = 0, sheet = 0;
+    bool browsingTrash = false, removing = false, opened = false;
+    bool dragging = false;
+    lv_point_t dragStart{};
+    void buildDesktop();
+    void refreshDesktop();
+    void desktopCommand(unsigned key);
+    void showWindow(bool visible);
+    static void desktopEvent(lv_event_t *event);
+    static void drawPaper(lv_event_t *event);
+    static void drawIcon(lv_event_t *event);
+    const char *pageName(Page id) const;
+    unsigned iconAt(unsigned slot) const;
+    unsigned sheets() const;
     bool redraw = true;
     uint32_t painted = 0;
     lv_obj_t *panel = nullptr, *title = nullptr, *value = nullptr, *detail = nullptr;
@@ -57,10 +76,12 @@ private:
 public:
     void show(UiContext &ctx, uint32_t now, bool entering);
     void press(unsigned key);
-    void hide();
+    void hide(bool suspended);
     void stopLive() { live.stop(); }
 #ifdef MACLOCK_LOCAL
     size_t pageCount() const { return Pages; }
+    lv_obj_t *desktopButton(unsigned key) { return key < KeyCount ? keys[key] : nullptr; }
+    bool windowOpen() const { return opened; }
 #endif
 private:
     size_t cityIndex = 0;

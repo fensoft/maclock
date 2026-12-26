@@ -16,6 +16,15 @@ struct Translation
 static UiLanguage g_language = UI_LANGUAGE_ENGLISH;
 
 static const Translation g_translations[] = {
+    {"Pattern", "Fond", "Fondo", "Muster", "Sfondo"},
+    {"Arrange", "Ranger", "Ordenar", "Ordnen", "Ordina"},
+    {"Trash", "Corbeille", "Papelera", "Papierkorb", "Cestino"},
+    {"Restore all", "Tout restaurer", "Restaurar", "Alle zurück", "Ripristina"},
+    {"Inbox", "Messages", "Bandeja", "Post", "Posta"},
+    {"World", "Monde", "Mundo", "Welt", "Mondo"},
+    {"Countdown", "Décompte", "Cuenta", "Countdown", "Conto"},
+    {"Parody", "Parodie", "Parodia", "Parodie", "Parodia"},
+    {"Agenda", "Agenda", "Agenda", "Kalender", "Agenda"},
     {"Food", "Faim", "Comida", "Futter", "Cibo"},
     {"Fun", "Joie", "Ánimo", "Spaß", "Svago"},
     {"Feed", "Nourrir", "Alimentar", "Füttern", "Nutri"},

@@ -10,6 +10,17 @@ local. Ouvrir la rubrique voulue, régler les valeurs puis enregistrer.
 restent sur l’appareil, dans un espace distinct de la sauvegarde v3. Les noter
 séparément avant de changer de carte. L’heure de référence est celle du Maclock.
 
+## Bureau Macintosh
+
+Ouvrir Maclock Plus pour afficher le bureau natif. Touchez une icône pour ouvrir
+son application. Déplacez la fenêtre par sa barre de titre, fermez-la avec × ou
+Retour. Les flèches du bureau changent de page. **Fond** parcourt quatre motifs.
+Glissez une icône dans la corbeille ou choisissez **Ranger** puis l’icône.
+Dans la corbeille, touchez un raccourci pour le restaurer ou choisissez
+**Tout restaurer**. Seuls les raccourcis sont masqués, jamais les données.
+**Horloge** quitte le bureau. Sans action pendant deux minutes, le Maclock
+revient à l’heure, sauf si le jukebox joue ou qu’une notification est active.
+
 ## Sur l’horloge
 
 | Fonction | Utilisation |

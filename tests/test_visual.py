@@ -112,6 +112,10 @@ class Visual(unittest.TestCase):
             capture(SIMULATOR, directory, "legacy")
             frames = {p.stem: self.read_frame(p) for p in directory.glob("*.ppm")}
 
+        self.assertNotEqual(frames["desk"], frames["desk-next"])
+        self.assertNotEqual(frames["desk"], frames["desk-paper"])
+        self.assertNotEqual(frames["desk"], frames["desk-bin"])
+        self.assertNotEqual(frames["desk"], frames["plus-0"])
         plus = [frame for name, frame in frames.items() if name.startswith("plus-")]
         self.assertGreaterEqual(len(plus), 8)
         self.assertEqual(len(set(plus)), len(plus), "repeated or blank Maclock Plus page")

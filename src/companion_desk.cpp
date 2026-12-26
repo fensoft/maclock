@@ -29,8 +29,8 @@ void Companion::drawPet(lv_event_t *event)
     lv_draw_rect_dsc_init(&ink);
     ink.bg_color = lv_color_black();
     auto block = [&](int x, int y, int w, int h) {
-        const int left = box.x1 + 4*x, top = box.y1 + 4*y;
-        lv_area_t area = {left, top, left+4*w-1, top+4*h-1};
+        const int left = box.x1 + 3*x, top = box.y1 + 3*y;
+        lv_area_t area = {left, top, left+3*w-1, top+3*h-1};
         lv_draw_rect(layer, &ink, &area);
     };
     const int beat = pet.asleep ? 0 : (lv_tick_get()/240)%2;
@@ -50,40 +50,73 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
 {
     if (!panel)
     {
-        panel = lv_obj_create(lv_screen_active());
+        buildDesktop();
+        panel = lv_obj_create(desktop);
         lv_obj_remove_style_all(panel);
         lv_obj_remove_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_size(panel, 304, 224);
+        lv_obj_set_size(panel, 272, 180);
+        lv_obj_set_pos(panel, 16, 32);
+        lv_obj_set_style_border_width(panel, 2, 0);
+        lv_obj_set_style_border_color(panel, lv_color_black(), 0);
+        lv_obj_set_style_shadow_width(panel, 1, 0);
+        lv_obj_set_style_shadow_spread(panel, 1, 0);
+        lv_obj_set_style_shadow_offset_x(panel, 2, 0);
+        lv_obj_set_style_shadow_offset_y(panel, 2, 0);
+        lv_obj_set_style_shadow_color(panel, lv_color_black(), 0);
+        lv_obj_set_style_shadow_opa(panel, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(panel, lv_color_white(), 0);
         lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
         auto label = [&](int y, int height, const lv_font_t *font) {
             auto *item = lv_label_create(panel);
-            lv_obj_set_size(item, 296, height);
+            lv_obj_set_size(item, 260, height);
             lv_obj_set_pos(item, 4, y);
             lv_obj_set_style_text_font(item, font, 0);
             lv_obj_set_style_text_color(item, lv_color_black(), 0);
             lv_obj_set_style_text_align(item, LV_TEXT_ALIGN_CENTER, 0);
             return item;
         };
-        title = label(9, 18, &lv_font_chicago_8);
-        value = label(55, 42, &lv_font_chicago_32);
-        detail = label(100, 43, &lv_font_chicago_8);
+        title = label(0, 23, &lv_font_chicago_8);
+        lv_obj_set_pos(title, 0, 0);
+        lv_obj_set_width(title, 268);
+        lv_obj_set_style_pad_top(title, 5, 0);
+        lv_obj_set_style_pad_hor(title, 26, 0);
+        lv_obj_set_style_border_side(title, LV_BORDER_SIDE_BOTTOM, 0);
+        lv_obj_set_style_border_width(title, 1, 0);
+        lv_obj_set_style_bg_color(title, lv_color_white(), 0);
+        lv_obj_set_style_bg_opa(title, LV_OPA_COVER, 0);
+        lv_obj_add_flag(title, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_flag(title, LV_OBJ_FLAG_PRESS_LOCK);
+        lv_obj_add_event_cb(title, desktopEvent, LV_EVENT_PRESSING, this);
+        keys[Close] = create_action_button(ctx, panel, "x", [](lv_event_t *e) {
+            event_context(e).app.plus().press(4);
+        });
+        lv_obj_set_size(keys[Close], 20, 18);
+        lv_obj_set_pos(keys[Close], 3, 2);
+        value = label(31, 40, &lv_font_chicago_32);
+        detail = label(73, 36, &lv_font_chicago_8);
         for (uintptr_t i = 0; i < 6; ++i)
         {
             auto *item = create_action_button(ctx, panel, "", deskEvent);
             lv_obj_set_user_data(item, reinterpret_cast<void *>(i));
-            lv_obj_set_size(item, 94, 33);
-            lv_obj_set_pos(item, 5 + (i % 3) * 100, i < 3 ? 146 : 185);
+            lv_obj_set_size(item, 84, 29);
+            lv_obj_set_pos(item, 4 + (i % 3) * 88, i < 3 ? 111 : 144);
             buttons[i] = item;
         }
     }
     if (entering)
     {
         ctx.shell.hideAll();
-        lv_obj_clear_flag(panel, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_move_foreground(panel);
-        redraw = true;
+        lv_obj_clear_flag(desktop, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(desktop);
+        lv_display_trigger_activity(nullptr);
+        showWindow(opened);
     }
+    if (!playing && !app.mqtt().displayActive() && lv_display_get_inactive_time(nullptr) >= 120000)
+    {
+        app.requestState(UiState::Normal);
+        return;
+    }
+    if (!opened) return;
     if (!redraw && now - painted < (page == Arcade ? 32U : 200U)) return;
     painted = now;
     redraw = false;
@@ -96,13 +129,13 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     const auto paper = page == Terminal ? lv_color_black() : lv_color_white();
     const auto ink = page == Terminal ? lv_color_hex(0x75ff99) : lv_color_black();
     lv_obj_set_style_bg_color(panel, paper, 0);
-    for (auto *label : {title, value, detail}) lv_obj_set_style_text_color(label, ink, 0);
+    for (auto *label : {value, detail}) lv_obj_set_style_text_color(label, ink, 0);
     const bool reading = page == Inbox || page == Dashboard || page == Agenda || page == News;
     if (reading && !networkText)
     {
         networkText = lv_label_create(panel);
-        lv_obj_set_size(networkText, 288, 108);
-        lv_obj_set_pos(networkText, 8, 31);
+        lv_obj_set_size(networkText, 256, 80);
+        lv_obj_set_pos(networkText, 6, 27);
         lv_obj_set_style_text_font(networkText, &lv_font_chicago_8, 0);
         lv_obj_set_style_text_color(networkText, lv_color_black(), 0);
         lv_obj_set_style_text_align(networkText, LV_TEXT_ALIGN_CENTER, 0);
@@ -207,12 +240,12 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
             lv_obj_remove_style_all(petSprite);
             lv_obj_remove_flag(petSprite, LV_OBJ_FLAG_SCROLLABLE);
             lv_obj_remove_flag(petSprite, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_set_size(petSprite, 88, 65);
+            lv_obj_set_size(petSprite, 62, 46);
             lv_obj_add_event_cb(petSprite, drawPet, LV_EVENT_DRAW_MAIN, this);
         }
         lv_obj_clear_flag(petSprite, LV_OBJ_FLAG_HIDDEN);
         const int step = (now / 120) % 66;
-        lv_obj_set_pos(petSprite, pet.asleep ? 108 : 12 + (step > 33 ? 66-step : step)*6, 28);
+        lv_obj_set_pos(petSprite, pet.asleep ? 104 : 4 + (step > 33 ? 66-step : step)*6, 24);
         lv_obj_invalidate(petSprite);
         lv_label_set_text_fmt(detail, "%s: %d / 10      %s: %d / 10", tr("Food"), pet.food, tr("Fun"), pet.fun);
         caption(0, tr("Feed")); caption(1, tr("Pet play")); caption(2, pet.asleep ? tr("Wake") : tr("Sleep"));
@@ -397,7 +430,14 @@ void Companion::press(unsigned key)
             inboxIndex = (inboxIndex + (key == 0 ? history.size() - 1 : 1)) % history.size();
         return;
     }
-    if (key == 4) { app.requestState(UiState::BootOptions); return; }
+    if (key == 4)
+    {
+        stopPlaylist();
+        testPage = 0;
+        arcade.mode = PocketArcade::Menu;
+        showWindow(false);
+        return;
+    }
     if (key == 3 || key == 5)
     {
         if (page == Jukebox) stopPlaylist();
@@ -474,8 +514,15 @@ void Companion::press(unsigned key)
     }
 }
 
-void Companion::hide()
+void Companion::hide(bool suspended)
 {
     stopPlaylist();
-    if (panel) lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
+    if (!suspended)
+    {
+        opened = browsingTrash = removing = false;
+        sheet = 0;
+        testPage = 0;
+        arcade.mode = PocketArcade::Menu;
+    }
+    if (desktop) lv_obj_add_flag(desktop, LV_OBJ_FLAG_HIDDEN);
 }

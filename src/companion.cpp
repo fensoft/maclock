@@ -26,6 +26,11 @@ bool validRules(const JsonDocument &data)
 void Companion::begin()
 {
     writable = store.begin("maclock-plus", false);
+    if (writable)
+    {
+        removed = store.getInt("deskTrash", 0);
+        paper = store.getUChar("deskPaper", 0) % 4;
+    }
     if (!writable || deserializeJson(rules, store.getString("floppy", "").c_str()) || !validRules(rules))
         deserializeJson(rules, R"({"insert":"none","remove":"none","minutes":5})");
 

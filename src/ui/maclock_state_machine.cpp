@@ -386,12 +386,14 @@ void MaclockApp::tick()
         }
     }
 
-    if (last_state_ == UiState::Plus && current_state_ != UiState::Plus) companion_.hide();
+    if (last_state_ == UiState::Plus && current_state_ != UiState::Plus)
+        companion_.hide(current_state_ == UiState::AlarmRinging || current_state_ == UiState::TimerFinished);
     companion_.tick(now, inputs.floppy, current_state_ == UiState::Normal &&
                     requested_state_ == UiState::None && !network_transfer_depth_);
     switch (current_state_)
     {
     case UiState::Plus:
+        if (rotary_activity || inputs.touch || screen_touch_pressed) lv_display_trigger_activity(nullptr);
         companion_.show(ui_, now, last_state_ != current_state_);
         lv_timer_handler();
         break;
