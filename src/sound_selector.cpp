@@ -16,6 +16,7 @@ namespace
 {
 static char g_paths[SOUND_SELECTOR_MAX_FILES]
                    [SOUND_SELECTOR_PATH_MAX] = {};
+static bool g_playable[SOUND_SELECTOR_MAX_FILES] = {};
 static size_t g_path_count = 0;
 static bool g_scanned = false;
 static constexpr lv_coord_t kSelectorHeight = 124;
@@ -33,8 +34,33 @@ static bool is_mp3_path(const char *path)
            strcasecmp(path + length - 4, ".mp3") == 0;
 }
 
-static void add_path(const char *path)
+// Probe once during the existing library scan, not on every navigation tick.
+// Check the first Layer III frame after any ID3v2 tag; decoding stays in audio.
+static bool has_mp3_frame(fs::File &file)
 {
+    uint8_t header[10];
+    if (file.read(header, sizeof(header)) != sizeof(header)) return false;
+    uint32_t offset = 0;
+    if (!memcmp(header, "ID3", 3))
+    {
+        for (unsigned i = 6; i < 10; ++i)
+        {
+            if (header[i] & 0x80) return false;
+            offset = (offset << 7) | header[i];
+        }
+        offset += 10;
+        if (header[3] == 4 && (header[5] & 0x10)) offset += 10; // v2.4 footer
+        if (offset >= file.size() || !file.seek(offset) || file.read(header, 4) != 4)
+            return false;
+    }
+    return file.size() - offset >= 24 && header[0] == 0xff &&
+           (header[1] & 0xe6) == 0xe2 && (header[1] & 0x18) != 0x08 &&
+           (header[2] & 0xf0) != 0xf0 && (header[2] & 0x0c) != 0x0c;
+}
+
+static void add_path(fs::File &entry)
+{
+    const char *path = entry.path();
     if (!path || !path[0] ||
         g_path_count >= SOUND_SELECTOR_MAX_FILES)
     {
@@ -52,6 +78,7 @@ static void add_path(const char *path)
         if (strcasecmp(g_paths[i], normalized) == 0)
             return;
     }
+    g_playable[g_path_count] = has_mp3_frame(entry);
     strlcpy(
         g_paths[g_path_count++], normalized,
         SOUND_SELECTOR_PATH_MAX);
@@ -68,7 +95,7 @@ static void scan_directory(fs::File &directory)
         }
         else if (is_mp3_path(entry.path()))
         {
-            add_path(entry.path());
+            add_path(entry);
         }
         entry.close();
         entry = directory.openNextFile();
@@ -80,6 +107,7 @@ static void sort_paths()
     for (size_t i = 1; i < g_path_count; ++i)
     {
         char current[SOUND_SELECTOR_PATH_MAX];
+        const bool playable = g_playable[i];
         strlcpy(current, g_paths[i], sizeof(current));
         size_t destination = i;
         while (destination > 0 &&
@@ -90,11 +118,13 @@ static void sort_paths()
                 g_paths[destination],
                 g_paths[destination - 1],
                 SOUND_SELECTOR_PATH_MAX);
+            g_playable[destination] = g_playable[destination - 1];
             --destination;
         }
         strlcpy(
             g_paths[destination], current,
             SOUND_SELECTOR_PATH_MAX);
+        g_playable[destination] = playable;
     }
 }
 
@@ -482,4 +512,10 @@ const char *SoundSelector::pathAt(size_t index)
     if (!g_scanned)
         scan();
     return index < g_path_count ? g_paths[index] : nullptr;
+}
+
+const char *SoundSelector::playablePathAt(size_t index)
+{
+    const char *path = pathAt(index);
+    return path && g_playable[index] ? path : nullptr;
 }

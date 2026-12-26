@@ -14,7 +14,7 @@ void Companion::showCalendar()
         lv_obj_remove_style_all(calendar);
         lv_obj_remove_flag(calendar, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_size(calendar, 7 * cellWidth, 7 * cellHeight);
-        lv_obj_set_pos(calendar, 4, 25);
+        lv_obj_set_pos(calendar, 14, 29);
         lv_obj_add_event_cb(calendar, calendarEvent, LV_EVENT_DRAW_MAIN, this);
         lv_obj_add_event_cb(calendar, calendarEvent, LV_EVENT_CLICKED, this);
     }

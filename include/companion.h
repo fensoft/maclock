@@ -50,7 +50,18 @@ private:
     unsigned newsIndex = 0;
     bool secondFeed = false;
     enum Page { News, Agenda, Dashboard, Inbox,
-        Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Month, History, Outlook, Pages };
+        Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Month, History, Outlook, Timers, Pages };
+    JsonDocument navigation;
+    uint32_t navigationRevision = 0;
+    static Page pageAt(unsigned index);
+    const char *pageKey(Page id) const;
+    bool available(const char *key) const;
+    bool available(Page id) const;
+    unsigned sequence(Page *out, bool all) const;
+    unsigned tileCount() const;
+    const DashboardTile *tileAt(unsigned index) const;
+    size_t trackCount() const;
+    const char *trackAt(size_t index) const;
     WeatherHistory history;
     bool shortChart = false, showGauge = false;
     lv_obj_t *chart = nullptr;
@@ -63,39 +74,37 @@ private:
     bool followToday = true;
     static void calendarEvent(lv_event_t *event);
     void showCalendar();
-    Page page = Focus;
-    static constexpr unsigned iconCount = 8;
-    enum DeskKey : unsigned { Clock = iconCount, Paper, Trash, Edit, Previous, Next, Settings, Close, KeyCount };
-    lv_obj_t *desktop = nullptr, *dock = nullptr, *counter = nullptr;
-    lv_obj_t *keys[KeyCount] = {};
-    uint32_t removed = 0;
-    uint8_t paper = 0, sheet = 0;
-    bool browsingTrash = false, removing = false, opened = false;
-    bool dragging = false;
-    lv_point_t dragStart{};
-    void buildDesktop();
-    void refreshDesktop();
-    void desktopCommand(unsigned key);
-    void showWindow(bool visible);
-    static void desktopEvent(lv_event_t *event);
-    static void drawPaper(lv_event_t *event);
-    static void drawIcon(lv_event_t *event);
-    const char *pageName(Page id) const;
-    unsigned iconAt(unsigned slot) const;
-    unsigned sheets() const;
+    Page page = Pages;
+    bool allApps = true;
+    size_t timerIndex = 0;
+    lv_obj_t *desktop = nullptr, *menuTime = nullptr, *counter = nullptr;
+    lv_obj_t *overlay = nullptr;
+    uint32_t overlayStarted = 0;
+    void buildScreen(UiContext &ctx);
+    void switchPage(Page next);
+    void navigate(int direction);
+    void openSequence(bool all, bool last);
+    void openAction(const char *action);
+    void showTimers(uint32_t now);
     bool redraw = true;
     uint32_t painted = 0;
     lv_obj_t *panel = nullptr, *title = nullptr, *value = nullptr, *detail = nullptr;
     lv_obj_t *buttons[6] = {};
 public:
+    void clockTap(UiContext &ctx, int x, int y, uint32_t now);
+    void dismissShortcuts();
+    void updateShortcuts(uint32_t now);
+    bool rotaryEnabled() const { return navigation["rotary"] | true; }
+    void turn(int delta);
     void show(UiContext &ctx, uint32_t now, bool entering);
     void press(unsigned key);
     void hide(bool suspended);
     void stopLive() { live.stop(); }
 #ifdef MACLOCK_LOCAL
-    size_t pageCount() const { return Pages; }
-    lv_obj_t *desktopButton(unsigned key) { return key < KeyCount ? keys[key] : nullptr; }
-    bool windowOpen() const { return opened; }
+    unsigned pageCount() const { Page ids[Pages]; return sequence(ids, allApps); }
+    const char *currentKey() const { return pageKey(page); }
+    lv_obj_t *shortcut(unsigned key) { return lv_obj_get_child(overlay, key); }
+    lv_obj_t *navButton(unsigned key) { return buttons[key]; }
 #endif
 private:
     size_t cityIndex = 0;

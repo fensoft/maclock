@@ -112,12 +112,13 @@ class Visual(unittest.TestCase):
             capture(SIMULATOR, directory, "legacy")
             frames = {p.stem: self.read_frame(p) for p in directory.glob("*.ppm")}
 
-        self.assertNotEqual(frames["desk"], frames["desk-next"])
-        self.assertNotEqual(frames["desk"], frames["desk-paper"])
-        self.assertNotEqual(frames["desk"], frames["desk-bin"])
-        self.assertNotEqual(frames["desk"], frames["plus-0"])
+        for key in ("timer", "pomodoro", "month", "arcade", "pixel", "terminal", "parody", "diagnostic"):
+            self.assertIn("plus-" + key, frames.keys())
+        for key in ("home", "rss", "agenda", "inbox", "forecast", "countdown"):
+            self.assertNotIn("plus-" + key, frames.keys())
+        self.assertNotEqual(frames["shortcuts"], frames["plus-timer"])
         plus = [frame for name, frame in frames.items() if name.startswith("plus-")]
-        self.assertGreaterEqual(len(plus), 16)
+        self.assertGreaterEqual(len(plus), 8)
         self.assertEqual(len(set(plus)), len(plus), "repeated or blank Maclock Plus page")
 
         # Physical rotation 3: active area x=0..303, y=16..239. The entire

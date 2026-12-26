@@ -16,6 +16,9 @@ struct Translation
 static UiLanguage g_language = UI_LANGUAGE_ENGLISH;
 
 static const Translation g_translations[] = {
+    {"All", "Tous", "Todas", "Alle", "Tutte"},
+    {"Next timer", "Suiv.", "Siguiente", "Weiter", "Successivo"},
+    {"Resume", "Reprendre", "Continuar", "Fortsetzen", "Riprendi"},
     {"Forecast", "Prévision", "Tiempo", "Prognose", "Meteo"},
     {"Barometer", "Baromètre", "Barómetro", "Barometer", "Barometro"},
     {"Collecting data", "Mesures en cours", "Recogiendo datos", "Daten sammeln", "Raccolta dati"},

@@ -17,7 +17,7 @@ void Companion::showHistory()
         lv_obj_remove_style_all(chart);
         lv_obj_remove_flag(chart, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_size(chart, 252, 81);
-        lv_obj_set_pos(chart, 8, 26);
+        lv_obj_set_pos(chart, 18, 30);
         lv_obj_add_event_cb(chart, drawHistory, LV_EVENT_DRAW_MAIN, this);
     }
     lv_obj_add_flag(value, LV_OBJ_FLAG_HIDDEN);

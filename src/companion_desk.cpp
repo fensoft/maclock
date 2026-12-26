@@ -12,12 +12,6 @@ const char *deskText(const char *en, const char *fr, const char *es, const char 
     return labels[localization_get_language()];
 }
 
-void deskEvent(lv_event_t *event)
-{
-    auto &ctx = event_context(event);
-    auto *button = static_cast<lv_obj_t *>(lv_event_get_current_target(event));
-    ctx.app.plus().press(reinterpret_cast<uintptr_t>(lv_obj_get_user_data(button)));
-}
 }
 
 void Companion::drawPet(lv_event_t *event)
@@ -49,76 +43,34 @@ void Companion::drawPet(lv_event_t *event)
 
 void Companion::show(UiContext &ctx, uint32_t now, bool entering)
 {
-    if (!panel)
-    {
-        buildDesktop();
-        panel = lv_obj_create(desktop);
-        lv_obj_remove_style_all(panel);
-        lv_obj_remove_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_size(panel, 272, 180);
-        lv_obj_set_pos(panel, 16, 32);
-        lv_obj_set_style_border_width(panel, 2, 0);
-        lv_obj_set_style_border_color(panel, lv_color_black(), 0);
-        lv_obj_set_style_shadow_width(panel, 1, 0);
-        lv_obj_set_style_shadow_spread(panel, 1, 0);
-        lv_obj_set_style_shadow_offset_x(panel, 2, 0);
-        lv_obj_set_style_shadow_offset_y(panel, 2, 0);
-        lv_obj_set_style_shadow_color(panel, lv_color_black(), 0);
-        lv_obj_set_style_shadow_opa(panel, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(panel, lv_color_white(), 0);
-        lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
-        auto label = [&](int y, int height, const lv_font_t *font) {
-            auto *item = lv_label_create(panel);
-            lv_obj_set_size(item, 260, height);
-            lv_obj_set_pos(item, 4, y);
-            lv_obj_set_style_text_font(item, font, 0);
-            lv_obj_set_style_text_color(item, lv_color_black(), 0);
-            lv_obj_set_style_text_align(item, LV_TEXT_ALIGN_CENTER, 0);
-            return item;
-        };
-        title = label(0, 23, &lv_font_chicago_8);
-        lv_obj_set_pos(title, 0, 0);
-        lv_obj_set_width(title, 268);
-        lv_obj_set_style_pad_top(title, 5, 0);
-        lv_obj_set_style_pad_hor(title, 26, 0);
-        lv_obj_set_style_border_side(title, LV_BORDER_SIDE_BOTTOM, 0);
-        lv_obj_set_style_border_width(title, 1, 0);
-        lv_obj_set_style_bg_color(title, lv_color_white(), 0);
-        lv_obj_set_style_bg_opa(title, LV_OPA_COVER, 0);
-        lv_obj_add_flag(title, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_flag(title, LV_OBJ_FLAG_PRESS_LOCK);
-        lv_obj_add_event_cb(title, desktopEvent, LV_EVENT_PRESSING, this);
-        keys[Close] = create_action_button(ctx, panel, "x", [](lv_event_t *e) {
-            event_context(e).app.plus().press(4);
-        });
-        lv_obj_set_size(keys[Close], 20, 18);
-        lv_obj_set_pos(keys[Close], 3, 2);
-        value = label(31, 40, &lv_font_chicago_32);
-        detail = label(73, 36, &lv_font_chicago_8);
-        for (uintptr_t i = 0; i < 6; ++i)
-        {
-            auto *item = create_action_button(ctx, panel, "", deskEvent);
-            lv_obj_set_user_data(item, reinterpret_cast<void *>(i));
-            lv_obj_set_size(item, 84, 29);
-            lv_obj_set_pos(item, 4 + (i % 3) * 88, i < 3 ? 111 : 144);
-            buttons[i] = item;
-        }
-    }
+    if (!panel) buildScreen(ctx);
     if (entering)
     {
         ctx.shell.hideAll();
         lv_obj_clear_flag(desktop, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(desktop);
         lv_display_trigger_activity(nullptr);
-        showWindow(opened);
+        redraw = true;
     }
-    if (!playing && !app.mqtt().displayActive() && lv_display_get_inactive_time(nullptr) >= 120000)
+    const uint32_t timeout = navigation["timeout"] | 120U;
+    const bool game = page == Arcade && (arcade.mode == PocketArcade::Waiting ||
+        arcade.mode == PocketArcade::Go || arcade.mode == PocketArcade::Reveal || arcade.mode == PocketArcade::Recall);
+    if (timeout && !game && !playing && !app.mqtt().displayActive() &&
+        lv_display_get_inactive_time(nullptr) >= timeout * 1000U)
     {
         app.requestState(UiState::Normal);
         return;
     }
-    if (!opened) return;
+
     if (!redraw && now - painted < (page == Arcade ? 32U : 200U)) return;
+    navigate(0);
+    if (page == Pages) return;
+    if (app.rtc().valid())
+    {
+        const auto time = app.rtc().now();
+        lv_label_set_text_fmt(menuTime, "%02u:%02u", unsigned(time.hour()), unsigned(time.minute()));
+    }
+    else lv_label_set_text(menuTime, "--:--");
     painted = now;
     redraw = false;
     auto caption = [&](int i, const char *text) {
@@ -128,8 +80,9 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     };
     if (petSprite && page != Pet) lv_obj_add_flag(petSprite, LV_OBJ_FLAG_HIDDEN);
     const auto paper = page == Terminal ? lv_color_black() : lv_color_white();
-    const auto ink = page == Terminal ? lv_color_hex(0x75ff99) : lv_color_black();
+    const auto ink = page == Terminal ? lv_color_white() : lv_color_black();
     lv_obj_set_style_bg_color(panel, paper, 0);
+    lv_obj_set_style_text_color(counter, ink, 0);
     for (auto *label : {value, detail}) lv_obj_set_style_text_color(label, ink, 0);
     if (chart && page != History)
     {
@@ -148,7 +101,7 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     {
         networkText = lv_label_create(panel);
         lv_obj_set_size(networkText, 256, 80);
-        lv_obj_set_pos(networkText, 6, 27);
+        lv_obj_set_pos(networkText, 16, 29);
         lv_obj_set_style_text_font(networkText, &lv_font_chicago_8, 0);
         lv_obj_set_style_text_color(networkText, lv_color_black(), 0);
         lv_obj_set_style_text_align(networkText, LV_TEXT_ALIGN_CENTER, 0);
@@ -163,9 +116,9 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         visible(value, !reading);
         visible(detail, !reading);
     }
-    caption(3, "<");
-    caption(4, tr("Back"));
-    caption(5, ">");
+    caption(3, tr("Previous"));
+    caption(5, tr("Next"));
+    if (page == Timers) return showTimers(now);
     caption(2, "");
     if (page == Outlook)
     {
@@ -345,10 +298,9 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     if (page == Jukebox)
     {
         caption(0, ""); caption(1, "");
-        auto list = jukebox["tracks"].as<JsonArrayConst>();
-        const size_t count = list.size() ? list.size() : SoundSelector::count();
+        const size_t count = trackCount();
         if (track >= count) track = 0;
-        const char *path = list.size() ? (list[track] | "") : SoundSelector::pathAt(track);
+        const char *path = trackAt(track);
         lv_label_set_text_fmt(title, "Jukebox   %u / %u", count ? unsigned(track+1) : 0U, unsigned(count));
         const int bars = playing ? std::min<unsigned>(14, app.display().takePeak() / 2048) : 0;
         char meter[15] = {};
@@ -390,6 +342,7 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     }
     if (page == Agenda || page == News)
     {
+        if (page == News && !network.news(secondFeed).items.count) secondFeed = !secondFeed;
         const auto &feed = page == Agenda ? network.calendar() : network.news(secondFeed);
         auto &index = page == Agenda ? agendaIndex : newsIndex;
         const unsigned count = feed.items.count;
@@ -402,25 +355,26 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         if (count) lv_label_set_text_fmt(networkText, "\n%s\n\n%s", row.detail, row.title);
         else lv_label_set_text(networkText, feed.url.length() ? "--" : "Maclock Plus / Web");
         caption(0, count > 1 ? "-" : "");
-        caption(1, page == Agenda ? "" : (secondFeed ? "RSS 1" : "RSS 2"));
+        caption(1, page == Agenda ? tr("Month") : network.news(!secondFeed).items.count ? (secondFeed ? "RSS 1" : "RSS 2") : "");
         caption(2, count > 1 ? "+" : "");
         return;
     }
     if (page == Dashboard)
     {
-        const auto &board = network.dashboard();
-        if (tileIndex >= board.count) tileIndex = 0;
-        shownTile = board.count ? board.tiles[tileIndex] : DashboardTile{};
-        lv_label_set_text_fmt(title, "Home Assistant   %u/%u", board.count ? tileIndex + 1 : 0, board.count);
+        const auto count = tileCount();
+        if (tileIndex >= count) tileIndex = 0;
+        const auto *tile = tileAt(tileIndex);
+        shownTile = tile ? *tile : DashboardTile{};
+        lv_label_set_text_fmt(title, "Home Assistant   %u/%u", count ? tileIndex + 1 : 0, count);
         const bool online = app.mqtt().brokerOnline();
         const bool control = online && shownTile.command[0];
         const char *feedback = !online ? "MQTT --" : sentAt && now - sentAt < 2000 ?
             (sent ? "OK" : "!") : "";
         lv_label_set_text_fmt(networkText, "\n%s\n\n%s\n\n%s",
-            board.count ? shownTile.name : "Maclock Plus / Web",
-            board.count ? app.mqtt().variable(shownTile.slot - 1) : "--", feedback);
+            count ? shownTile.name : "Maclock Plus / Web",
+            count ? app.mqtt().variable(shownTile.slot - 1) : "--", feedback);
         caption(0, control ? "ON" : "");
-        caption(1, board.count > 1 ? tr("Next") : "");
+        caption(1, count > 1 ? tr("Next") : "");
         caption(2, control ? "OFF" : "");
         return;
     }
@@ -457,8 +411,21 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
 void Companion::press(unsigned key)
 {
     redraw = true;
-    if ((page == Agenda || page == News) && key < 3)
+    if (key == 4) { app.requestState(UiState::Normal); return; }
+    if (key == 3 || key == 5) { navigate(key == 3 ? -1 : 1); return; }
+    if (key >= 3 || !available(page)) return;
+    if (page == Timers)
     {
+        auto &timer = app.timer();
+        if (key == 0) timerIndex = (timerIndex + 1) % kTimerCount;
+        else if (key == 2) timer.cancel(timerIndex);
+        else if (timer.active(timerIndex)) timer.togglePause(timerIndex, millis());
+        else timer.start(timer.selectedMinutes(timerIndex), timerIndex);
+        return;
+    }
+    if (page == Agenda || page == News)
+    {
+        if (page == Agenda && key == 1) { openAction("month"); return; }
         if (page == News && key == 1) { secondFeed = !secondFeed; newsIndex = 0; return; }
         const auto &feed = page == Agenda ? network.calendar() : network.news(secondFeed);
         auto &index = page == Agenda ? agendaIndex : newsIndex;
@@ -480,23 +447,7 @@ void Companion::press(unsigned key)
             inboxIndex = (inboxIndex + (key == 0 ? history.size() - 1 : 1)) % history.size();
         return;
     }
-    if (key == 4)
-    {
-        stopPlaylist();
-        testPage = 0;
-        arcade.mode = PocketArcade::Menu;
-        showWindow(false);
-        return;
-    }
-    if (key == 3 || key == 5)
-    {
-        if (page == Jukebox) stopPlaylist();
-        testPage = 0;
-        if (page == Arcade) arcade.mode = PocketArcade::Menu;
-        page = static_cast<Page>((page + (key == 3 ? Pages - 1 : 1)) % Pages);
-        return;
-    }
-    if (page == Outlook) { page = History; showGauge = true; return; }
+    if (page == Outlook) { showGauge = true; openAction("history"); return; }
     if (page == History)
     {
         if (key == 2) shortChart = !shortChart;
@@ -538,7 +489,7 @@ void Companion::press(unsigned key)
     }
     if (page == Jukebox)
     {
-        const size_t count = jukebox["tracks"].size() ? jukebox["tracks"].size() : SoundSelector::count();
+        const size_t count = trackCount();
         if (!count) return;
         if (key == 1 && playing) { stopPlaylist(); return; }
         if (key != 1) track = (track + (key == 0 ? count - 1 : 1)) % count;
@@ -583,8 +534,8 @@ void Companion::hide(bool suspended)
     stopPlaylist();
     if (!suspended)
     {
-        opened = browsingTrash = removing = false;
-        sheet = 0;
+        page = Pages;
+        allApps = true;
         testPage = 0;
         arcade.mode = PocketArcade::Menu;
     }

@@ -460,21 +460,28 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
         model.selected_alarm != 7 || !editMinute() || !click(lv_obj_get_parent(model.editor.save_label)) ||
         app.alarms().settings(0).minute != 43 || app.alarms().settings(7).minute != 1 ||
         !checkPreviewOwners()) return false;
-    app.requestState(UiState::Plus);
-    app.tick();
     auto &desk = app.plus();
-    auto select = [&](unsigned key) { return click(desk.desktopButton(key)); };
-    if (!save("desk") || !select(13) || !save("desk-next") || !select(12) ||
-        !select(9) || !save("desk-paper") || !select(11) || !select(0) ||
-        !select(10) || !save("desk-bin") || !select(0) || !select(0) || !desk.windowOpen())
-        return false;
-    for (size_t i = 0; i < app.plus().pageCount(); ++i)
+    app.requestState(UiState::Normal);
+    app.tick();
+    desk.clockTap(app.localViews(), 152, 210, millis());
+    if (!save("shortcuts") || !click(desk.shortcut(1))) return false;
+    app.tick();
+    if (app.localState() != UiState::Plus || strcmp(desk.currentKey(), "timer")) return false;
+    const unsigned count = desk.pageCount();
+    if (count < 8 || count >= 17) return false;
+    for (unsigned i = 0; i < count; ++i)
     {
         app.tick();
-        if (app.localState() != UiState::Plus || !save("plus-" + std::to_string(i))) return false;
-        app.plus().press(5);
+        if (app.localState() != UiState::Plus || !save(std::string("plus-") + desk.currentKey())) return false;
+        if (!click(desk.navButton(5))) return false;
     }
-    if (!select(15) || desk.windowOpen() || !select(14)) return false;
     app.tick();
-    return app.localState() == UiState::BootOptions && checkPanelWindow(hal, out);
+    if (strcmp(desk.currentKey(), "timer") || !click(desk.navButton(3))) return false;
+    app.tick();
+    if (!strcmp(desk.currentKey(), "timer") || !click(desk.navButton(4))) return false;
+    app.tick();
+    if (app.localState() != UiState::Normal) return false;
+    app.requestState(UiState::BootOptions);
+    app.tick();
+    return checkPanelWindow(hal, out);
 }

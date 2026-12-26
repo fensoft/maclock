@@ -171,7 +171,8 @@ set(MACLOCK_APPLICATION_SOURCES
     src/plus_calendar.cpp
     src/plus_headlines.cpp
     src/companion_desk.cpp
-    src/companion_desktop.cpp
+    src/companion_screen.cpp
+    src/companion_navigation.cpp
     src/companion_calendar.cpp
     src/companion_history.cpp
     src/ui/boot_options_view_datetime.cpp
@@ -378,7 +379,7 @@ if(BUILD_TESTING)
     target_include_directories(maclock-wifi-readiness-test PRIVATE desktop/compat/include include)
     add_test(NAME maclock-wifi-readiness COMMAND maclock-wifi-readiness-test)
 
-    foreach(check navigation update_admission update_transaction asset_health boot_health)
+    foreach(check navigation companion_navigation update_admission update_transaction asset_health boot_health)
         add_executable(maclock-${check}-test tests/${check}_test.cpp)
         target_include_directories(maclock-${check}-test PRIVATE include)
         add_test(NAME maclock-${check} COMMAND maclock-${check}-test)

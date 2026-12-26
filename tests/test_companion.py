@@ -37,6 +37,48 @@ class CompanionTests(unittest.TestCase):
         self.device.start()
         self.assertEqual(self.api("floppy"), rules)
 
+    def test_navigation(self):
+        state = self.api("navigation")
+        order = ["timer", "pomodoro", "agenda", "month", "forecast", "history",
+                 "world", "countdown", "inbox", "home", "rss", "jukebox",
+                 "arcade", "pixel", "terminal", "parody", "diagnostic"]
+        available = state.pop("available")
+        self.assertIn("timer", available)
+        self.assertNotIn("rss", available)
+        self.assertEqual(state, dict(order=order, favorites=order, timeout=120, overlay=3, rotary=True))
+
+        # An unavailable favorite retains its position. Client-supplied
+        # availability must not override the live device's capabilities.
+        plan = dict(order=order[::-1], favorites=["rss", "timer"], timeout=0, overlay=30, rotary=False)
+        self.api("navigation", dict(plan, available=["rss"]))
+        for change in (dict(order=order[1:]), dict(order=["month"] + order[1:]),
+                       dict(order=["bogus"] + order[1:]), dict(favorites=["timer", "timer"]),
+                       dict(favorites=["invalid"]), dict(favorites=None), dict(timeout=-1),
+                       dict(timeout=3601), dict(overlay=0), dict(overlay=31), dict(rotary=1)):
+            self.api("navigation", {**plan, **change}, 400)
+        self.device.stop()
+        self.device.start()
+        saved = self.api("navigation")
+        self.assertNotIn("rss", saved.pop("available"))
+        self.assertEqual(saved, plan)
+        self.api("navigation", dict(plan, favorites=[]))
+        self.assertEqual(self.api("navigation")["favorites"], [])
+
+    def test_navigation_migrates_hidden_shortcuts_if_settings_missing_or_invalid(self):
+        import struct
+        self.device.stop()
+        # Legacy page numbers 0 and 4 were RSS and Pomodoro, not Timer or Forecast.
+        entries = [(b"maclock-plus/deskTrash", struct.pack("<I", 0x11)),
+                   (b"maclock-plus/navigation", b'{"order":["unknown"]}')]
+        prefs = b"MLPREF1\0" + struct.pack("<I", len(entries))
+        for key, value in entries:
+            prefs += struct.pack("<II", len(key), len(value)) + key + value
+        (self.device.live.parent / "preferences.bin").write_bytes(prefs)
+        self.device.start()
+        state = self.api("navigation")
+        self.assertEqual(set(state["order"]) - set(state["favorites"]), {"rss", "pomodoro"})
+        self.assertIn("timer", state["favorites"])
+
     def test_face_rotation(self):
         plan = dict(mode="interval", minutes=5, faces=["mine", "macintosh"])
         self.api("rotation", plan)
@@ -73,11 +115,17 @@ class CompanionTests(unittest.TestCase):
         self.assertTrue(8000 < pressure < 12000)
 
     def test_world_offsets(self):
+        self.assertEqual(self.api("world"), {"cities": []})
         plan = {"cities": [{"name": "Mumbai", "offset": 270}, {"name": "Seattle", "offset": -540}]}
         self.api("world", plan)
         self.api("world", {"cities": [{"name": "Asia", "offset": 2000}]}, 400)
-        self.api("world", {"cities": []}, 400)
+        self.api("world", {"cities": None}, 400)
         self.assertEqual(self.api("world"), plan)
+        self.api("world", {"cities": []})
+        self.device.stop()
+        self.device.start()
+        self.assertEqual(self.api("world"), {"cities": []})
+        self.assertNotIn("world", self.api("navigation")["available"])
 
     def test_countdown_date(self):
         plan = dict(title="Rome", target="2028-02-29T04:05")
@@ -102,6 +150,22 @@ class CompanionTests(unittest.TestCase):
             self.api("jukebox", dict(plan, tracks=[invalid]), 400)
         self.api("jukebox", dict(plan, volume=101), 400)
         self.assertEqual(self.api("jukebox"), plan)
+
+    def test_jukebox_only_offers_readable_tracks(self):
+        # The backup fixture's test.mp3 is arbitrary text, not an MPEG stream.
+        self.assertNotIn("jukebox", self.api("navigation")["available"])
+        self.device.upload_file("sound/upload", "tag.mp3", b"ID3\x04" + bytes(10), 201)
+        self.assertNotIn("jukebox", self.api("navigation")["available"])
+        # Synthetic ID3v2 tag followed by a silent MPEG-1 Layer III frame.
+        payload = b"ID3\x04\x00\x00\x00\x00\x00\x02xx\xff\xfb\x90\x64" + bytes(413)
+        sound = self.device.upload_file("sound/upload", "tone.mp3", payload, 201)
+        self.assertIn("jukebox", self.api("navigation")["available"])
+        playlist = dict(tracks=["/downloaded/test.mp3"], volume=40)
+        self.api("jukebox", playlist)
+        self.assertNotIn("jukebox", self.api("navigation")["available"])
+        playlist["tracks"].append(sound["path"])
+        self.api("jukebox", playlist)
+        self.assertIn("jukebox", self.api("navigation")["available"])
 
     def test_live_socket(self):
         import socket

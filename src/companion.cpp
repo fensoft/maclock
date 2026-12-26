@@ -1,9 +1,11 @@
 #include "companion.h"
+#include "companion_navigation.h"
 #include "maclock_app.h"
 #include "control_panel_internal.h"
 #include "project_file.h"
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 #include "palette.h"
 #include "pressure_outlook.h"
@@ -22,16 +24,74 @@ bool validRules(const JsonDocument &data)
            validAction(data["remove"] | "") && data["minutes"].is<uint16_t>() &&
            data["minutes"] >= 1 && data["minutes"] <= 1440;
 }
+
+bool validWorld(const JsonDocument &data)
+{
+    JsonArrayConst cities = data["cities"];
+    if (cities.isNull() || cities.size() > 4) return false;
+    for (auto city : cities)
+    {
+        const char *name = city["name"] | "";
+        if (!*name || strlen(name) > 24 || strpbrk(name, "\r\n") ||
+            !city["offset"].is<int>() || city["offset"].as<int>() < -1560 || city["offset"].as<int>() > 1560)
+            return false;
+    }
+    return true;
+}
+
+bool validPageList(JsonArrayConst pages)
+{
+    if (pages.isNull() || pages.size() > companion_navigation::count) return false;
+    bool seen[companion_navigation::count] = {};
+    for (auto item : pages)
+    {
+        const char *key = item | "";
+        const int index = companion_navigation::indexOf(key);
+        if (index < 0 || seen[index] || item.as<JsonString>().size() != strlen(key)) return false;
+        seen[index] = true;
+    }
+    return true;
+}
+
+bool validNavigation(const JsonDocument &data)
+{
+    return data.size() == 5 && data["order"].size() == companion_navigation::count &&
+           validPageList(data["order"]) && validPageList(data["favorites"]) &&
+           data["timeout"].is<uint16_t>() && data["timeout"] <= 3600 &&
+           data["overlay"].is<uint8_t>() && data["overlay"] >= 1 && data["overlay"] <= 30 &&
+           data["rotary"].is<bool>();
+}
+
+void defaultNavigation(JsonDocument &data, uint32_t removed)
+{
+    // Bits in old deskTrash values refer to the original desktop's page enum.
+    static constexpr const char *legacy[] = {
+        "rss", "agenda", "home", "inbox", "pomodoro", "world", "countdown", "arcade",
+        "pixel", "terminal", "parody", "jukebox", "diagnostic", "month", "history", "forecast"
+    };
+    data.clear();
+    auto order = data["order"].to<JsonArray>();
+    auto favorites = data["favorites"].to<JsonArray>();
+    for (const char *key : companion_navigation::keys)
+    {
+        order.add(key);
+        bool hidden = false;
+        for (size_t i = 0; i < sizeof(legacy) / sizeof(*legacy); ++i)
+            if ((removed & (1UL << i)) && !strcmp(legacy[i], key)) hidden = true;
+        if (!hidden) favorites.add(key);
+    }
+    data["timeout"] = 120;
+    data["overlay"] = 3;
+    data["rotary"] = true;
+}
 }
 
 void Companion::begin()
 {
     writable = store.begin("maclock-plus", false);
-    if (writable)
-    {
-        removed = store.getInt("deskTrash", 0);
-        paper = store.getUChar("deskPaper", 0) % 4;
-    }
+    if (!writable || deserializeJson(navigation, store.getString("navigation", "").c_str()) ||
+        !validNavigation(navigation))
+        defaultNavigation(navigation, writable ? store.getInt("deskTrash", 0) : 0);
     if (!writable || deserializeJson(rules, store.getString("floppy", "").c_str()) || !validRules(rules))
         deserializeJson(rules, R"({"insert":"none","remove":"none","minutes":5})");
 
@@ -46,8 +106,8 @@ void Companion::begin()
         if (!focus.focus || !focus.rest || !focus.goal) focus = {};
         focus.reset();
     }
-    if (!writable || deserializeJson(world, store.getString("world", "").c_str()))
-        deserializeJson(world, R"({"cities":[{"name":"Local","offset":0}]})");
+    if (!writable || deserializeJson(world, store.getString("world", "").c_str()) || !validWorld(world))
+        deserializeJson(world, R"({"cities":[]})");
     if (!writable || deserializeJson(countdown, store.getString("countdown", "").c_str()))
         deserializeJson(countdown, R"({"title":"","target":""})");
     if (!writable || deserializeJson(theme, store.getString("theme", "").c_str()))
@@ -95,6 +155,7 @@ void Companion::begin()
         if (response.overflowed()) return send_result(app.controlPanel(), false, "History unavailable", 503);
         send_json(app.controlPanel(), response);
     });
+    module("navigation");
     module("floppy");
     app.display().registerMirror(app);
     module("jukebox");
@@ -132,6 +193,24 @@ bool Companion::save(const char *key, const JsonDocument &data)
 
 bool Companion::configure(const String &key, JsonDocument &data, bool write)
 {
+    if (key == "navigation")
+    {
+        if (!write)
+        {
+            if (!data.set(navigation)) return false;
+            auto list = data["available"].to<JsonArray>();
+            for (const char *name : companion_navigation::keys)
+                if (available(name)) list.add(name);
+            return !data.overflowed();
+        }
+        data.remove("available"); // Live capabilities are never client settings.
+        if (!validNavigation(data)) return false;
+        if (navigation.as<JsonVariantConst>() == data.as<JsonVariantConst>()) return true;
+        if (!save("navigation", data)) return false;
+        navigation = std::move(data);
+        ++navigationRevision;
+        return true;
+    }
     if (key == "floppy")
     {
         if (!write) data.set(rules);
@@ -192,16 +271,8 @@ bool Companion::configure(const String &key, JsonDocument &data, bool write)
     if (key == "world")
     {
         if (!write) return data.set(world);
-        JsonArrayConst cities = data["cities"];
-        if (!cities.size() || cities.size() > 4) return false;
-        for (auto city : cities)
-        {
-            const char *name = city["name"] | "";
-            if (!*name || strlen(name) > 24 || strpbrk(name, "\r\n") ||
-                !city["offset"].is<int>() || city["offset"].as<int>() < -1560 || city["offset"].as<int>() > 1560)
-                return false;
-        }
-        if (!save("world", data)) return false;
+        if (!validWorld(data) || !save("world", data)) return false;
+        cityIndex = 0;
         redraw = true;
         return world.set(data);
     }
@@ -303,8 +374,7 @@ void Companion::stopPlaylist()
 
 void Companion::playTrack()
 {
-    auto list = jukebox["tracks"].as<JsonArrayConst>();
-    const char *path = list.size() ? (list[track % list.size()] | "") : SoundSelector::pathAt(track);
+    const char *path = trackAt(track);
     stopPlaylist();
     app.display().takePeak();
     playing = path && LittleFS.exists(path) && app.audio().play(path, jukebox["volume"] | 40);
@@ -324,8 +394,7 @@ void Companion::tick(uint32_t now, bool floppy, bool available)
         if (app.audio().playbackId() != playback) playing = false;
         else if (app.audio().takeFinished())
         {
-            const size_t count = jukebox["tracks"].size() ? jukebox["tracks"].size() : SoundSelector::count();
-            if (++track < count) playTrack();
+            if (++track < trackCount()) playTrack();
             else { track = 0; playing = false; }
         }
     }

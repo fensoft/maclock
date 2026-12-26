@@ -89,6 +89,7 @@ class NetworkTests(unittest.TestCase):
 
     def test_notification_history(self):
         self.connect()
+        self.assertNotIn("inbox", self.api("navigation")["available"])
         topic = "maclock/simulator/notification/set"
         self.publish(topic, b'{"id":"a","message":"First"}')
         self.publish(topic, b'{"id":"a","message":"Duplicate"}')
@@ -101,6 +102,7 @@ class NetworkTests(unittest.TestCase):
         self.api("notifications/read", {"serial": 9999}, 400)
         self.publish("maclock/simulator/notification/dismiss", b"1")
         self.wait("notifications", "unread", 0)
+        self.assertIn("inbox", self.api("navigation")["available"])
 
     def test_dashboard_commands(self):
         slots = ["home/kitchen/state"] + [""] * 5
@@ -113,13 +115,18 @@ class NetworkTests(unittest.TestCase):
         self.api("dashboard", dict(tiles=[light] * 5), 400)
         self.api("dashboard/switch", dict(**light, on=True), 400)
         self.connect()
+        self.assertNotIn("home", self.api("navigation")["available"])
         self.publish(slots[0], b"OFF")
         self.wait("dashboard", "values", ["OFF"] + ["--"] * 5)
+        self.assertIn("home", self.api("navigation")["available"])
         self.api("dashboard/switch", dict(**sensor, on=True), 400)
         self.api("dashboard/switch", dict(**light, on=1), 400)
         self.api("dashboard/switch", dict(**light, on=True, extra="ignored"), 400)
         self.api("dashboard/switch", dict(**light, on=True))
         self.receive_until(b"home/kitchen/setON")
+        self.client.close()
+        self.wait("dashboard", "online", False)
+        self.assertNotIn("home", self.api("navigation")["available"])
 
     def serve(self, body=b""):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -173,11 +180,14 @@ class NetworkTests(unittest.TestCase):
         result = self.wait("calendar", "status", 200)
         self.assertNotIn("private-key", json.dumps(result))
         self.assertEqual(result["items"], [dict(title="Team, sync", detail="2099-08-21 10:00")])
+        self.assertIn("agenda", self.api("navigation")["available"])
         self.assertEqual(received, ["/private-key"])
         self.api("calendar", dict(url="", offset=900), 400)
         self.api("calendar", dict(url="", offset=0, clear=True))
         self.assertFalse(self.api("calendar")["configured"])
         self.assertFalse(self.api("calendar")["items"])
+        self.assertNotIn("agenda", self.api("navigation")["available"])
+        self.assertIn("month", self.api("navigation")["available"])
 
     def test_rss_and_atom(self):
         rss = b"<rss><channel><title>Channel</title><item><title>A &amp; B</title></item></channel></rss>"
@@ -193,3 +203,6 @@ class NetworkTests(unittest.TestCase):
         url, _ = self.serve(b"x" * 50000)
         self.api("rss", dict(url=url))
         self.assertFalse(self.wait("rss", "status", -1)["items"])
+        self.assertIn("rss", self.api("navigation")["available"])  # Only the second feed remains.
+        self.api("rss2", dict(url="", clear=True))
+        self.assertNotIn("rss", self.api("navigation")["available"])
