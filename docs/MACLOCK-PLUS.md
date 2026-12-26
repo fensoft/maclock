@@ -42,3 +42,9 @@ false countdown. The target persists on restart and stops at zero.
 Classic preserves RGB565. Negative, amber, green phosphor and grayscale paper
 are applied to all LVGL windows and faces at flush time. They never alter saved
 images, calibration or the emulator's own display path.
+
+## Pocket Arcade
+
+Use the arrows on Maclock Plus to find two native games. In Reflex, hit Stop
+after GO; an early press loses the round. In Memory, repeat the A/B/C sequence
+after it disappears. Each round adds one symbol up to nine. No ROM or Wi-Fi required.

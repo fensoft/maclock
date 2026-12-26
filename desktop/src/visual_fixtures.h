@@ -407,6 +407,16 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     if (app.alarms().settings(0).minute != 42) return false;
     app.requestState(UiState::AlarmEditor);
     app.tick();
-    return editMinute() && click(lv_obj_get_parent(model.editor.save_label)) &&
-           app.alarms().settings(0).minute == 43 && checkPreviewOwners() && checkPanelWindow(hal, out);
+    if (!editMinute() || !click(lv_obj_get_parent(model.editor.save_label)) ||
+        app.alarms().settings(0).minute != 43 || !checkPreviewOwners()) return false;
+    app.requestState(UiState::Plus);
+    for (size_t i = 0; i < app.plus().pageCount(); ++i)
+    {
+        app.tick();
+        if (app.localState() != UiState::Plus || !save("plus-" + std::to_string(i))) return false;
+        app.plus().press(5);
+    }
+    app.plus().press(4);
+    app.tick();
+    return app.localState() == UiState::BootOptions && checkPanelWindow(hal, out);
 }

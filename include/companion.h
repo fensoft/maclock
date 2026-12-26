@@ -3,6 +3,7 @@
 #include <Preferences.h>
 #include "floppy_edge.h"
 #include "focus_cycle.h"
+#include "pocket_arcade.h"
 #include <lvgl.h>
 struct UiContext;
 
@@ -31,7 +32,7 @@ public:
     const char *face() const { return activeFace.c_str(); }
 private:
     FocusCycle focus;
-    enum Page { Focus, World, Countdown, Pages };
+    enum Page { Focus, World, Countdown, Arcade, Pages };
     Page page = Focus;
     bool redraw = true;
     uint32_t painted = 0;
@@ -41,6 +42,9 @@ public:
     void show(UiContext &ctx, uint32_t now, bool entering);
     void press(unsigned key);
     void hide();
+#ifdef MACLOCK_LOCAL
+    size_t pageCount() const { return Pages; }
+#endif
 private:
     size_t cityIndex = 0;
     JsonDocument world;
@@ -48,6 +52,7 @@ private:
     JsonDocument countdown;
 
     JsonDocument theme;
+    PocketArcade arcade;
     bool configure(const String &key, JsonDocument &data, bool write);
     bool save(const char *key, const JsonDocument &data);
     void action(const char *name);

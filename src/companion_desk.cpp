@@ -48,7 +48,7 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         lv_obj_move_foreground(panel);
         redraw = true;
     }
-    if (!redraw && now - painted < 200) return;
+    if (!redraw && now - painted < (page == Arcade ? 32U : 200U)) return;
     painted = now;
     redraw = false;
     auto caption = [&](int i, const char *text) {
@@ -91,7 +91,7 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         caption(0, ""); caption(1, "");
         auto target = deadline(countdown["target"] | "");
         auto current = app.rtc().now().unixtime();
-        lv_label_set_text(title, countdown["title"] | "");
+        lv_label_set_text(title, target ? (countdown["title"] | "") : "Maclock Plus   /   Countdown");
         lv_label_set_text(detail, countdown["target"] | "");
         if (!target || !app.rtc().valid()) lv_label_set_text(value, "--:--");
         else if (target <= current) lv_label_set_text(value, "00:00:00");
@@ -100,6 +100,38 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
             unsigned seconds = target - current;
             lv_label_set_text_fmt(value, "%02u:%02u:%02u", seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
             lv_label_set_text_fmt(detail, "%u d   /   %s", seconds / 86400, countdown["target"] | "");
+        }
+        return;
+    }
+    if (page == Arcade)
+    {
+        caption(0, ""); caption(1, "");
+        using A = PocketArcade;
+        arcade.advance(now);
+        const auto mode = arcade.mode;
+        lv_label_set_text(title, "Maclock   /   Pocket Arcade");
+        if (mode == A::Waiting || mode == A::Go)
+        {
+            lv_label_set_text(value, mode == A::Waiting ? "..." : "GO!");
+            lv_label_set_text(detail, "GO!  ->  STOP");
+            caption(1, "STOP");
+        }
+        else if (mode == A::Reveal || mode == A::Recall)
+        {
+            char text[10] = {};
+            for (unsigned i = 0; i < arcade.level; ++i)
+                text[i] = mode == A::Reveal ? "ABC"[arcade.pattern[i]] : (i < arcade.cursor ? '+' : '?');
+            lv_label_set_text(value, text);
+            lv_label_set_text_fmt(detail, "%u / 9", unsigned(arcade.level));
+            if (mode == A::Recall) { caption(0, "A"); caption(1, "B"); caption(2, "C"); }
+        }
+        else
+        {
+            caption(0, "Reflex"); caption(2, "Memory");
+            if (mode == A::Result) lv_label_set_text_fmt(value, "%u ms", unsigned(arcade.time));
+            else lv_label_set_text(value, mode == A::Early ? "Too soon!" : mode == A::Lost ?
+                "Game over" : mode == A::Won ? "9 / 9 !" : "Play");
+            lv_label_set_text_fmt(detail, "Reflex: %u ms    /    Memory: %u", unsigned(arcade.best), unsigned(arcade.level));
         }
         return;
     }
@@ -121,12 +153,18 @@ void Companion::press(unsigned key)
     if (key == 4) { app.requestState(UiState::BootOptions); return; }
     if (key == 3 || key == 5)
     {
+        if (page == Arcade) arcade.mode = PocketArcade::Menu;
         page = static_cast<Page>((page + (key == 3 ? Pages - 1 : 1)) % Pages);
         return;
     }
     if (page == World)
     {
         if (world["cities"].size()) cityIndex = (cityIndex + 1) % world["cities"].size();
+        return;
+    }
+    if (page == Arcade)
+    {
+        arcade.press(key, millis(), random(30000));
         return;
     }
     if (page == Focus)
