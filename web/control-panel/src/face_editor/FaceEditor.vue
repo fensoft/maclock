@@ -1,4 +1,5 @@
 <script setup>
+import LetteringTool from "./LetteringTool.vue";
 import { maxArchive, readProjectArchive, zipEntries } from "./archive";
 import { uploadSound } from "../api";
 import { editorHistory } from "./history";
@@ -298,6 +299,23 @@ function pointer(event) { const rect = canvas.value.getBoundingClientRect(); ret
 function beginDrag(event) { if (!object.value || object.value.editor?.locked) return; const p = pointer(event), item = object.value; if (p.x < item.x || p.x > item.x + item.width || p.y < item.y || p.y > item.y + item.height) return; drag.value = { p, x: Number(item.x), y: Number(item.y) }; canvas.value.setPointerCapture(event.pointerId); }
 function moveDrag(event) { if (!drag.value || !object.value) return; const p = pointer(event); object.value.x = Math.round(drag.value.x + p.x - drag.value.p.x); object.value.y = Math.round(drag.value.y + p.y - drag.value.p.y); render(); }
 function endDrag() { drag.value = null; render(); }
+async function addLettering(data) {
+  const draft = project.value;
+  try {
+    const image = await loadImage(data);
+    if (draft !== project.value || lifecycle.signal.aborted) return;
+    const id = nextLayerId(draft.objects, "lettering");
+    const width = image.naturalWidth, height = image.naturalHeight;
+    const layer = { id, type: "image", template: id + ".png", width, height,
+      x: Math.floor((W - width) / 2), y: Math.floor((H - height) / 2),
+      ratio: width / height, keep_ratio: true };
+    const error = projectError({ ...draft, objects: [...draft.objects, layer] }, isLoading.value);
+    if (error) { status.value = error; return; }
+    imageCache.setLocal(layer, image);
+    draft.objects.push(layer);
+    selected.value = draft.objects.length - 1;
+  } catch { status.value = t("editorFontError"); }
+}
 async function addImage(event) {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -788,6 +806,7 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
       <aside class="face-editor__properties">
         <details><summary>{{ projectLabel }}</summary><div class="face-editor__section"><p v-if="isLoading" class="face-editor__hint">{{ t('faceEditorBootRenderingHelp') }}</p><label>{{ t('faceEditorName') }} <input v-model="project.name"></label><label>{{ t('faceEditorId') }} <input :value="selectedFace" readonly></label><label>{{ t('faceEditorBackground') }} <input v-model="project.background"></label><label v-if="isLoading">{{ t('sound') }} <select v-model="project.sound"><option value="">{{ t('faceEditorNone') }}</option><option v-for="sound in sounds" :key="sound.path" :value="sound.path">{{ sound.name }}</option></select></label><label v-if="isLoading">{{ t('faceEditorSoundVolume') }} <input v-model.number="project.sound_volume" type="number" min="10" max="100"></label><label>{{ t('faceEditorRandomEvery') }} <input v-model.number="project.random_interval_seconds" type="number" min="1"></label></div></details>
         <details><summary>{{ t('faceEditorTranslations') }}</summary><div class="face-editor__section"><p class="face-editor__hint">{{ t('faceEditorTranslationsHelp') }}</p><div v-for="([key, entry]) in translationEntries" :key="key" class="face-editor__translation"><strong>{{ key }}</strong><button type="button" :title="t('faceEditorRemoveTranslation')" @click="removeTranslation(key)">−</button><label>EN <input v-model="entry.en"></label><label>FR <input v-model="entry.fr"></label><label>ES <input v-model="entry.es"></label><label>DE <input v-model="entry.de"></label><label>IT <input v-model="entry.it"></label></div><button type="button" @click="addTranslation">{{ t('faceEditorAddTranslation') }}</button></div></details>
+        <LetteringTool :t="t" @insert="addLettering" />
         <template v-if="object">
             <details><summary>{{ t('faceEditorObject') }} · {{ object.id }}</summary><div class="face-editor__section"><label>{{ t('faceEditorId') }} <input v-model="object.id"></label><label>{{ t('faceEditorType') }} <select v-model="object.type"><option v-for="type in objectTypes" :key="type">{{ objectTypeLabel(type) }}</option></select></label><label>{{ t('faceEditorX') }} <input v-model.number="object.x" type="number"></label><label>{{ t('faceEditorY') }} <input v-model.number="object.y" type="number"></label><label>{{ t('faceEditorWidth') }} <input v-model.number="object.width" type="number" @change="resizeImage('width')"></label><label>{{ t('faceEditorHeight') }} <input v-model.number="object.height" type="number" @change="resizeImage('height')"></label><template v-if="object.id.startsWith('module')"><p class="face-editor__hint">{{ t('faceEditorNextModuleHelp') }}</p><label>{{ t('faceEditorNextModuleX') }} <input v-model.number="object.next_module_x" type="number"></label><label>{{ t('faceEditorNextModuleY') }} <input v-model.number="object.next_module_y" type="number"></label></template><label v-if="object.type === 'line'">{{ t('faceEditorAngle') }} <input v-model="object.angle" placeholder="{hour}" @input="render"></label><label v-if="object.type === 'line'">{{ t('faceEditorMax') }} <input v-model.number="object.max" type="number" min="1" @input="render"></label><label v-if="object.type === 'colon'"><input v-model="object.blink" type="checkbox"> {{ t('faceEditorBlink') }}</label></div></details>
             <details><summary>{{ t('faceEditorAppearance') }}</summary><div class="face-editor__section"><label>{{ t('faceEditorStroke') }} <input v-model="object.stroke" placeholder="#000000"></label><label>{{ t('faceEditorFill') }} <select v-model="object.fill"><option value="transparent">{{ t('faceEditorTransparent') }}</option><option value="#ffffff">{{ t('faceEditorWhite') }}</option><option value="#000000">{{ t('faceEditorBlack') }}</option></select></label><label>{{ t('faceEditorStrokeWidth') }} <input v-model.number="object.stroke_width" type="number" min="0"></label><label v-if="!['line', 'text', 'image', 'colon'].includes(object.type)">{{ t('faceEditorBorderRadius') }} <input v-model.number="object.border_radius" type="number" min="0"></label></div></details>
@@ -804,6 +823,10 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
 </template>
 
 <style scoped>
+.face-editor__properties :deep(.face-editor__section) { display:grid; gap:7px; padding:7px; border-top:1px solid; }
+.face-editor__properties :deep(.face-editor__hint) { margin:0; font-size:.9em; }
+.face-editor__properties :deep(label) { display:grid; gap:2px; min-width:0; }
+.face-editor__properties :deep(button) { font:inherit; cursor:pointer; }
 .face-editor { width: 100%; font-family: monospace; }
 .face-editor__layout { display: grid; grid-template-columns: max-content minmax(280px, 1fr); gap: 16px; align-items: start; }
 .face-editor aside { display: grid; gap: 6px; }

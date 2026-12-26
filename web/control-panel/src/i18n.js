@@ -1760,6 +1760,9 @@ const loadingTranslations = [
 
 // Face Editor strings are kept together because the editor is a self-contained tool.
 export const faceEditorTranslations = {
+  editorLettering: ["Bitmap text · TTF / OTF","Texte bitmap · TTF / OTF","Texto de mapa de bits · TTF / OTF","Bitmap-Text · TTF / OTF","Testo bitmap · TTF / OTF"],
+  editorLetteringHint: ["Static text only. The font stays in this browser; the clock receives a PNG.","Texte fixe uniquement. La police reste dans ce navigateur ; l’horloge reçoit un PNG.","Solo texto fijo. La fuente se queda en el navegador; el reloj recibe un PNG.","Nur statischer Text. Die Schrift bleibt im Browser; die Uhr erhält ein PNG.","Solo testo fisso. Il font resta nel browser; l’orologio riceve un PNG."],
+  editorFontError: ["Unable to read this font (8 MB max).","Police illisible (8 Mo max.).","No se puede leer esta fuente (máx. 8 MB).","Schrift nicht lesbar (max. 8 MB).","Font non leggibile (max 8 MB)."],
   editorArchiveSound: ["Choose the original MP3 for {path} to include it in the ZIP.","Sélectionnez le MP3 original de {path} pour l’inclure dans le ZIP.","Elige el MP3 original de {path} para incluirlo en el ZIP.","Original-MP3 für {path} auswählen und ins ZIP aufnehmen.","Seleziona l’MP3 originale di {path} per includerlo nello ZIP."],
   editorUndo: ["Undo","Annuler","Deshacer","Rückgängig","Annulla"],
   editorRedo: ["Redo","Rétablir","Rehacer","Wiederholen","Ripristina"],
