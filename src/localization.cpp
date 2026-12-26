@@ -16,6 +16,7 @@ struct Translation
 static UiLanguage g_language = UI_LANGUAGE_ENGLISH;
 
 static const Translation g_translations[] = {
+    {"History", "Historique", "Historial", "Verlauf", "Storico"},
     {"Pattern", "Fond", "Fondo", "Muster", "Sfondo"},
     {"Arrange", "Ranger", "Ordenar", "Ordnen", "Ordina"},
     {"Trash", "Corbeille", "Papelera", "Papierkorb", "Cestino"},

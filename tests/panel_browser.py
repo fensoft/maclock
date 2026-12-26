@@ -130,7 +130,7 @@ class PanelBrowser(unittest.TestCase):
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.locator('[data-app="plus"]').press("Enter")
         expect(page.locator(".plus-app")).to_be_visible()
-        for name in ("floppy", "rotation", "pomodoro", "world", "countdown", "theme", "jukebox",
+        for name in ("floppy", "rotation", "pomodoro", "history", "world", "countdown", "theme", "jukebox",
                      "live", "mirror", "variables", "dashboard", "webhooks", "notifications",
                      "calendar", "rss", "rss2"):
             with self.subTest(section=name):

@@ -173,6 +173,7 @@ set(MACLOCK_APPLICATION_SOURCES
     src/companion_desk.cpp
     src/companion_desktop.cpp
     src/companion_calendar.cpp
+    src/companion_history.cpp
     src/ui/boot_options_view_datetime.cpp
     src/ui/boot_options_view_events.cpp
     src/ui/boot_options_view_layout.cpp

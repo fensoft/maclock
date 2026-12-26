@@ -61,6 +61,15 @@ class CompanionTests(unittest.TestCase):
         self.api("pomodoro/reset", {})
         self.assertEqual(self.api("pomodoro")["completed"], 0)
 
+    def test_weather_history(self):
+        data = self.api("history")
+        self.assertTrue(data["pressure"])
+        self.assertFalse(data["fahrenheit"])
+        self.assertEqual(len(data["points"]), 1)
+        temp, pressure = data["points"][0]
+        self.assertTrue(-1000 < temp < 1500)
+        self.assertTrue(8000 < pressure < 12000)
+
     def test_world_offsets(self):
         plan = {"cities": [{"name": "Mumbai", "offset": 270}, {"name": "Seattle", "offset": -540}]}
         self.api("world", plan)

@@ -1,4 +1,5 @@
 <script setup>
+import WeatherChart from "./WeatherChart.vue";
 import PlusNetwork from "./PlusNetwork.vue";
 import PlusPane from "./PlusPane.vue";
 const props = defineProps({ language: Number, faces: Array, sounds: Array });
@@ -47,6 +48,10 @@ import MirrorPanel from "./MirrorPanel.vue";
         {{ label }}<input type="number" v-model.number="data[key]" min="1" max="120" required>
       </label>
       <small>{{ l("Saving resets the cycle.","Enregistrer réinitialise le cycle.","Guardar reinicia el ciclo.","Speichern setzt zurück.","Salvare riavvia il ciclo.") }}</small>
+    </PlusPane>
+    <PlusPane readonly section="history" :language="language"
+        :title="l('Weather history','Historique météo','Historial meteorológico','Wetterverlauf','Storico meteo')" v-slot="{ data }">
+      <WeatherChart :data="data" :language="language" />
     </PlusPane>
     <PlusPane section="world" :language="language" :title="l('World clock','Horloge mondiale','Reloj mundial','Weltuhr','Orologio mondiale')" v-slot="{ data }">
       <small>{{ l("Minutes relative to Maclock time. Update offsets for daylight saving.","Décalage en minutes par rapport à Maclock. Ajuster au changement d’heure.","Minutos respecto a Maclock. Ajustar en verano.","Minuten relativ zu Maclock. Sommerzeit anpassen.","Minuti rispetto a Maclock. Aggiorna per l’ora legale.") }}</small>

@@ -73,6 +73,22 @@ void Companion::begin()
         server.on(path.c_str(), HTTP_GET, [serve] { serve(false); });
         server.on(path.c_str(), HTTP_POST, [serve] { serve(true); });
     };
+    server.on("/api/plus/history", HTTP_GET, [this] {
+        JsonDocument response;
+        response["pressure"] = app.weather().type() == WeatherSensorType::Bmp5xx;
+        response["fahrenheit"] = app.settings().temperature_unit == UI_TEMPERATURE_FAHRENHEIT;
+        auto rows = response["points"].to<JsonArray>();
+        for (unsigned i = history.size(); i > 0; --i)
+        {
+            const auto point = history.ago(i-1);
+            if (!point.valid()) { rows.add(nullptr); continue; }
+            auto row = rows.add<JsonArray>();
+            row.add(point.temperature);
+            row.add(point.gauge);
+        }
+        if (response.overflowed()) return send_result(app.controlPanel(), false, "History unavailable", 503);
+        send_json(app.controlPanel(), response);
+    });
     module("floppy");
     app.display().registerMirror(app);
     module("jukebox");
@@ -294,6 +310,8 @@ void Companion::tick(uint32_t now, bool floppy, bool available)
     if (available && !app.screenSaverVisible() && !app.mqtt().displayActive()) rotate(now);
     if (focus.advance(now) && (available || app.plusVisible()) && !app.audio().running())
         app.audio().play("/quack.mp3", 40);
+    const auto &sample = app.weather().read();
+    history.sample(now, sample.valid, sample.temperature, sample.gauge_value);
     pet.update(now);
     if (playing)
     {

@@ -130,6 +130,12 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     const auto ink = page == Terminal ? lv_color_hex(0x75ff99) : lv_color_black();
     lv_obj_set_style_bg_color(panel, paper, 0);
     for (auto *label : {value, detail}) lv_obj_set_style_text_color(label, ink, 0);
+    if (chart && page != History)
+    {
+        lv_obj_add_flag(chart, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(value, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(detail, LV_OBJ_FLAG_HIDDEN);
+    }
     if (calendar && page != Month)
     {
         lv_obj_add_flag(calendar, LV_OBJ_FLAG_HIDDEN);
@@ -160,6 +166,14 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
     caption(4, tr("Back"));
     caption(5, ">");
     caption(2, "");
+    if (page == History)
+    {
+        showHistory();
+        caption(0, app.settings().temperature_unit == UI_TEMPERATURE_FAHRENHEIT ? "F" : "C");
+        caption(1, app.weather().type() == WeatherSensorType::Htu2x ? "%" : "hPa");
+        caption(2, shortChart ? "24h" : "6h");
+        return;
+    }
     if (page == Month)
     {
         showCalendar();
@@ -456,6 +470,12 @@ void Companion::press(unsigned key)
         testPage = 0;
         if (page == Arcade) arcade.mode = PocketArcade::Menu;
         page = static_cast<Page>((page + (key == 3 ? Pages - 1 : 1)) % Pages);
+        return;
+    }
+    if (page == History)
+    {
+        if (key == 2) shortChart = !shortChart;
+        else showGauge = key == 1;
         return;
     }
     if (page == Month)

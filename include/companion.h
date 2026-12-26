@@ -5,6 +5,7 @@
 #include "plus_network.h"
 #include "focus_cycle.h"
 #include "calendar_grid.h"
+#include "weather_history.h"
 #include "pocket_arcade.h"
 #include "pixel_pet.h"
 #include "live_stream.h"
@@ -49,7 +50,13 @@ private:
     unsigned newsIndex = 0;
     bool secondFeed = false;
     enum Page { News, Agenda, Dashboard, Inbox,
-        Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Month, Pages };
+        Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Checkup, Month, History, Pages };
+    WeatherHistory history;
+    bool shortChart = false, showGauge = false;
+    lv_obj_t *chart = nullptr;
+    int measurement(WeatherHistory::Point point) const;
+    static void drawHistory(lv_event_t *event);
+    void showHistory();
     CalendarGrid month;
     lv_obj_t *calendar = nullptr;
     int currentDay = 0, selectedDay = 0;
