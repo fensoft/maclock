@@ -437,10 +437,10 @@ bool deserialize_configuration(
 
     {
         JsonArrayConst alarms = document["alarms"];
-        if (alarms.isNull() ||
-            alarms.size() != kControlPanelAlarmCount)
+        if (alarms.isNull() || (alarms.size() != kControlPanelAlarmCount &&
+                                alarms.size() != kLegacyAlarmCount))
         {
-            error = "The backup must contain three alarms";
+            error = "The backup must contain three or eight alarms";
             return false;
         }
         size_t index = 0;
@@ -479,6 +479,13 @@ bool deserialize_configuration(
             {
                 goto invalid_alarms;
             }
+        }
+        // Three-slot v2/v3 backups replace the whole schedule. Do not
+        // retain enabled alarms that were not present in the backup.
+        for (; index < kControlPanelAlarmCount; ++index)
+        {
+            configuration.alarms[index] = ControlPanelAlarm();
+            configuration.alarms[index].hour = static_cast<uint8_t>(7 + index);
         }
     }
 

@@ -14,11 +14,26 @@ static const char *g_volume_map[] = {
     "10%", "20%", "40%", "\n",
     "60%", "80%", "100%", ""};
 
+static void UpdateAlarmSlots(AlarmService::State &model)
+{
+    size_t entry = 0;
+    for (size_t i = 0; i < kAlarmCount; ++i)
+    {
+        if (i == kAlarmCount / 2)
+            model.slot_map[entry++] = "\n";
+        const auto &alarm = model.edit_alarms[i];
+        snprintf(model.slot_labels[i], sizeof(model.slot_labels[i]),
+                 "%s %u\n%02u:%02u", tr("Alarm"), unsigned(i + 1),
+                 unsigned(alarm.hour), unsigned(alarm.minute));
+        model.slot_map[entry++] = model.slot_labels[i];
+    }
+    model.slot_map[entry] = "";
+}
+
 static void UpdateLanguageMaps(AlarmService &owner)
 {
     auto &model = owner.state();
-    model.slot_map[0] = tr("Alarm 1"); model.slot_map[1] = tr("Alarm 2");
-    model.slot_map[2] = tr("Alarm 3"); model.slot_map[3] = "";
+    UpdateAlarmSlots(model);
     model.enabled_map[0] = tr("Disabled"); model.enabled_map[1] = tr("Enabled"); model.enabled_map[2] = "";
     model.time_map[0] = tr("Hour -"); model.time_map[1] = tr("Hour +"); model.time_map[2] = tr("Minute -"); model.time_map[3] = tr("Minute +"); model.time_map[4] = "";
     model.days_map[0] = tr("Mon"); model.days_map[1] = tr("Tue"); model.days_map[2] = tr("Wed"); model.days_map[3] = tr("Thu"); model.days_map[4] = "\n"; model.days_map[5] = tr("Fri"); model.days_map[6] = tr("Sat"); model.days_map[7] = tr("Sun"); model.days_map[8] = "";
@@ -533,6 +548,8 @@ static void SetEditorPage(AlarmService &owner, AlarmEditorPage page)
         return;
 
     model.editor_page = page;
+    if (page == ALARM_PAGE_SELECT)
+        UpdateAlarmSlots(model);
     for (size_t i = 0; i < ALARM_PAGE_COUNT; ++i)
         lv_obj_add_flag(model.editor.pages[i], LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(model.editor.pages[page], LV_OBJ_FLAG_HIDDEN);
@@ -666,7 +683,7 @@ static void InitEditorUi(AlarmService &owner, lv_obj_t *screen)
         model.editor.slot_matrix, LV_BUTTONMATRIX_CTRL_CHECKABLE);
     lv_buttonmatrix_set_one_checked(model.editor.slot_matrix, true);
     SetClickOnRelease(model.editor.slot_matrix);
-    lv_obj_set_size(model.editor.slot_matrix, 260, 58);
+    lv_obj_set_size(model.editor.slot_matrix, 268, 80);
     lv_obj_align(model.editor.slot_matrix, LV_ALIGN_TOP_MID, 0, 0);
     StyleMatrix(model.editor.slot_matrix);
     lv_obj_add_event_cb(
@@ -678,7 +695,7 @@ static void InitEditorUi(AlarmService &owner, lv_obj_t *screen)
         model.editor.enabled_matrix, LV_BUTTONMATRIX_CTRL_CHECKABLE);
     lv_buttonmatrix_set_one_checked(model.editor.enabled_matrix, true);
     SetClickOnRelease(model.editor.enabled_matrix);
-    lv_obj_set_size(model.editor.enabled_matrix, 260, 58);
+    lv_obj_set_size(model.editor.enabled_matrix, 268, 42);
     lv_obj_align(model.editor.enabled_matrix, LV_ALIGN_BOTTOM_MID, 0, 0);
     StyleMatrix(model.editor.enabled_matrix);
     lv_obj_add_event_cb(

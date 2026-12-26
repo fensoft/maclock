@@ -147,7 +147,7 @@ schermo o il sensore, oppure premi un tasto frontale, per riattivarlo.
 
 ## 8. Allarmi
 
-Premi **Allarme**, scegli **Allarme** e uno dei tre elementi. Imposta ora,
+Premi **Allarme**, scegli **Allarme** e uno degli otto elementi. Imposta ora,
 ripetizione settimanale o singola, etichetta, suono e volume. Volume graduale e
 schermata alba sono facoltativi. Premi **Salva**.
 

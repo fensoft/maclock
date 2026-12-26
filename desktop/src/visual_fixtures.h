@@ -407,8 +407,12 @@ static bool captureVisualFixtures(MaclockApp &app, LocalMaclockHal &hal, const s
     if (app.alarms().settings(0).minute != 42) return false;
     app.requestState(UiState::AlarmEditor);
     app.tick();
-    if (!editMinute() || !click(lv_obj_get_parent(model.editor.save_label)) ||
-        app.alarms().settings(0).minute != 43 || !checkPreviewOwners()) return false;
+    if (!editMinute() || !click(lv_obj_get_parent(model.editor.home_alarm_label))) return false;
+    lv_buttonmatrix_set_selected_button(model.editor.slot_matrix, 7);
+    if (lv_obj_send_event(model.editor.slot_matrix, LV_EVENT_VALUE_CHANGED, nullptr) != LV_RESULT_OK ||
+        model.selected_alarm != 7 || !editMinute() || !click(lv_obj_get_parent(model.editor.save_label)) ||
+        app.alarms().settings(0).minute != 43 || app.alarms().settings(7).minute != 1 ||
+        !checkPreviewOwners()) return false;
     app.requestState(UiState::Plus);
     app.tick();
     auto &desk = app.plus();

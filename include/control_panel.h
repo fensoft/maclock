@@ -11,7 +11,7 @@
 #include "update_service.h"
 #include "wifi_mode.h"
 
-static constexpr size_t kControlPanelAlarmCount = 3;
+static constexpr size_t kControlPanelAlarmCount = kAlarmCount;
 
 struct ControlPanelAlarm
 {

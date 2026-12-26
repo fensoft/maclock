@@ -75,7 +75,8 @@ struct AlarmService::State
     AlarmEditorUi editor = {};
     AlarmRingingUi ringing = {};
     AppEventSink *events = nullptr;
-    const char *slot_map[4] = {};
+    char slot_labels[kAlarmCount][24] = {};
+    const char *slot_map[kAlarmCount + 2] = {}; // two rows and terminator
     const char *enabled_map[3] = {};
     const char *time_map[5] = {};
     const char *days_map[9] = {};

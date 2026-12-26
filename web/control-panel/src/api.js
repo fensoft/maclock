@@ -102,6 +102,11 @@ const demoState = {
       sunrise: false,
       label: "",
     },
+    ...Array.from({ length: 5 }, (_, i) => ({
+      enabled: false, hour: 10 + i, minute: 0, weekdays: 127,
+      sound: "/quack.mp3", volume: 4, oneTime: false,
+      gradualVolume: false, sunrise: false, label: "",
+    })),
   ],
   upcomingAlarm: {
     valid: true,

@@ -145,7 +145,7 @@ oder eine Fronttaste wecken die Anzeige vorübergehend.
 
 ## 8. Alarme
 
-**Alarm** drücken, **Alarm** und einen der drei Einträge wählen. Uhrzeit,
+**Alarm** drücken, **Alarm** und einen der acht Einträge wählen. Uhrzeit,
 Wiederholung oder einmaligen Alarm, Bezeichnung, Klang und Lautstärke einstellen.
 Ansteigende Lautstärke und Sonnenaufgangsanzeige sind optional. Mit
 **Speichern** abschließen.

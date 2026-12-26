@@ -158,7 +158,7 @@ bouton frontal, pour réveiller temporairement l’affichage.
 
 ## 8. Alarmes
 
-Appuyez sur **Alarme**, choisissez **Alarme** puis l’une des trois alarmes.
+Appuyez sur **Alarme**, choisissez **Alarme** puis l’une des huit alarmes.
 Réglez l’heure, la répétition hebdomadaire ou unique, le libellé, le son et le
 volume. Le volume progressif et l’écran lever de soleil sont facultatifs.
 Terminez avec **Enregistrer**.

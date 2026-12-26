@@ -445,6 +445,35 @@ class BackupTests(unittest.TestCase):
         self.start()
         self.assertEqual(json.loads(self.archive["configuration.json"]), config)
 
+    def test_eighth_alarm_and_three_slot_backup_migration(self):
+        api = self.base.split("configuration/")[0]
+        fields = dict(index=7, enabled=1, hour=14, minute=39, weekdays=0x1F,
+                      volume=3, oneTime=0, gradualVolume=1, sunrise=1,
+                      label="Réveil", sound="/downloaded/test.mp3")
+        with urlopen(api + "alarm", urlencode(fields).encode(), timeout=5) as response:
+            self.assertTrue(json.load(response)["ok"])
+        self.stop()
+        self.start()
+        config = json.loads(self.archive["configuration.json"])
+        with urlopen(self.base.split("configuration/")[0] + "state", timeout=5) as response:
+            alarms = json.load(response)["alarms"]
+        self.assertEqual(len(alarms), 8)
+        self.assertEqual(alarms[7], {k: v for k, v in fields.items() if k != "index"})
+        self.assertEqual(config["alarms"][7], alarms[7])
+        config["alarms"] = config["alarms"][:4]
+        self.restore({"configuration.json": json.dumps(config)}, 400)
+        config["alarms"] = config["alarms"][:3]
+        config["alarms"][2]["label"] = "Legacy"
+        for version in (3, 2):
+            config["version"] = version
+            self.restore({"configuration.json": json.dumps(config)})
+            self.stop()
+            self.start()
+            migrated = json.loads(self.archive["configuration.json"])["alarms"]
+            self.assertEqual(migrated[:3], config["alarms"])
+            self.assertEqual([a["hour"] for a in migrated[3:]], [10, 11, 12, 13, 14])
+            self.assertFalse(any(a["enabled"] for a in migrated[3:]))
+
     def test_blank_profile_round_trip(self):
         config = json.loads(self.archive["configuration.json"])
         config["settings"].update(customClockFace="mine", loadingScreen="custom",

@@ -3,6 +3,8 @@
 #include "update_transaction.h"
 #include "sound_selector.h"
 #include <algorithm>
+#include <memory>
+#include <new>
 
 using namespace archive_detail;
 
@@ -65,7 +67,16 @@ void ConfigurationArchive::finishUpload(WebServer &server)
         send_result(server, false, kProjectUpdatePending, warnings, false, 409);
         return;
     }
-    ControlPanelConfiguration configuration;
+    // Both schedules remain live while preparing the rollback journal.
+    // Keep these larger snapshots off the Arduino loop's stack.
+    std::unique_ptr<ControlPanelConfiguration> incoming(new (std::nothrow) ControlPanelConfiguration);
+    if (!incoming)
+    {
+        cancelUpload();
+        send_result(server, false, "Cannot allocate restore settings", warnings, false, 503);
+        return;
+    }
+    auto &configuration = *incoming;
     auto &upload = state_->upload;
     auto &restore = upload.restore;
     String error = upload.error;
@@ -81,7 +92,15 @@ void ConfigurationArchive::finishUpload(WebServer &server)
 
     ControlPanelEventSink &events = *state_->events;
     const auto &media = restore.media();
-    const auto previous = events.controlPanelConfiguration();
+    std::unique_ptr<ControlPanelConfiguration> saved(
+        new (std::nothrow) ControlPanelConfiguration(events.controlPanelConfiguration()));
+    if (!saved)
+    {
+        cancelUpload();
+        send_result(server, false, "Cannot allocate rollback settings", warnings, false, 503);
+        return;
+    }
+    const auto &previous = *saved;
     const bool settings = restore.settingsSelected();
     const bool conflict = settings && configuration.mqtt.conflictsWith(previous.mqtt);
     std::vector<String> missing_projects;

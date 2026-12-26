@@ -206,7 +206,7 @@ display temporarily. Alarms and completed timers wake it automatically.
 ### Set an alarm
 
 1. Press **Alarm** on the clock.
-2. Select **Alarm**, then choose one of the three alarms.
+2. Select **Alarm**, choose one of the eight numbered alarms, then select **Enabled**.
 3. Set the hour and minute.
 4. Choose a repeating schedule or a one-time alarm.
 5. Optionally add a label.

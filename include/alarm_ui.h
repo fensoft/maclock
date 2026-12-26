@@ -10,7 +10,8 @@
 #include "alarm_schedule.h"
 #include "app_event_sink.h"
 
-static constexpr size_t kAlarmCount = 3;
+static constexpr size_t kLegacyAlarmCount = 3;
+static constexpr size_t kAlarmCount = 8;
 static constexpr uint32_t kAlarmSnoozeSeconds = 9 * 60;
 
 struct UpcomingAlarm

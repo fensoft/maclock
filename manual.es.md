@@ -148,7 +148,7 @@ pantalla o el sensor, o pulsa un botón frontal, para despertarla temporalmente.
 
 ## 8. Alarmas
 
-Pulsa **Alarma**, elige **Alarma** y una de las tres alarmas. Ajusta hora,
+Pulsa **Alarma**, elige **Alarma** y una de las ocho alarmas. Ajusta hora,
 repetición semanal o única, etiqueta, sonido y volumen. El volumen gradual y
 la pantalla de amanecer son opcionales. Pulsa **Guardar**.
 

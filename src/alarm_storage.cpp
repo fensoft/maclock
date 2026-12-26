@@ -8,7 +8,8 @@
 namespace
 {
 constexpr uint32_t kAlarmStorageMagic = 0x414C524D;
-constexpr uint8_t kAlarmStorageVersion = 3;
+constexpr uint8_t kAlarmStorageVersion = 4;
+constexpr uint8_t kAlarmStorageVersionV3 = 3;
 constexpr uint8_t kAlarmStorageVersionV2 = 2;
 constexpr uint8_t kAlarmStorageVersionV1 = 1;
 constexpr uint8_t kAllWeekdays = 0x7F;
@@ -25,19 +26,24 @@ struct LegacyAlarmConfig
 };
 static_assert(sizeof(LegacyAlarmConfig) == 6, "Legacy alarm storage layout changed");
 
-struct AlarmStorage
+template <size_t Count>
+struct AlarmRecord
 {
     uint32_t magic;
     uint8_t version;
-    AlarmSettings alarms[kAlarmCount];
+    AlarmSettings alarms[Count];
 };
+using AlarmStorage = AlarmRecord<kAlarmCount>;
+using AlarmStorageV3 = AlarmRecord<kLegacyAlarmCount>;
+static_assert(sizeof(AlarmStorageV3) == 108, "V3 alarm storage layout changed");
 
 struct LegacyAlarmStorage
 {
     uint32_t magic;
     uint8_t version;
-    LegacyAlarmConfig alarms[kAlarmCount];
+    LegacyAlarmConfig alarms[kLegacyAlarmCount];
 };
+static_assert(sizeof(LegacyAlarmStorage) == 24, "Legacy alarm storage layout changed");
 
 const char *const kLegacySoundPaths[kLegacyAlarmSoundCount] = {
     "/quack.mp3", "/startup.mp3", "/floppy.mp3"};
@@ -75,10 +81,10 @@ void set_defaults(AlarmService &owner)
     }
 }
 
-void load_sound_paths(AlarmService &owner, Preferences &preferences)
+void load_sound_paths(AlarmService &owner, Preferences &preferences, size_t count)
 {
     auto &model = owner.state();
-    for (size_t i = 0; i < kAlarmCount; ++i)
+    for (size_t i = 0; i < count; ++i)
     {
         char key[20];
         snprintf(key, sizeof(key), "alarm_sound_%u", static_cast<unsigned>(i));
@@ -134,15 +140,23 @@ void alarm_storage_begin(AlarmService &service, Preferences &preferences)
     bool storage_valid = false;
     bool migrated = false;
     const size_t storage_length = preferences.getBytesLength("alarms_v1");
-    if (storage_length == sizeof(AlarmStorage))
+    if (storage_length == sizeof(AlarmStorage) || storage_length == sizeof(AlarmStorageV3))
     {
+        // The v3 prefix has the same layout, including its original three
+        // settings. Never copy its trailing padding into the fourth slot.
+        const bool v3 = storage_length == sizeof(AlarmStorageV3);
+        const size_t count = v3 ? kLegacyAlarmCount : kAlarmCount;
         AlarmStorage storage = {};
-        storage_valid = preferences.getBytes("alarms_v1", &storage, sizeof(storage)) == sizeof(storage) &&
-                        storage.magic == kAlarmStorageMagic && storage.version == kAlarmStorageVersion;
-        for (size_t i = 0; storage_valid && i < kAlarmCount; ++i)
+        storage_valid = preferences.getBytes("alarms_v1", &storage, storage_length) == storage_length &&
+                        storage.magic == kAlarmStorageMagic &&
+                        storage.version == (v3 ? kAlarmStorageVersionV3 : kAlarmStorageVersion);
+        for (size_t i = 0; storage_valid && i < count; ++i)
             storage_valid = alarm_config_is_valid(storage.alarms[i]);
         if (storage_valid)
-            memcpy(model.alarms, storage.alarms, sizeof(model.alarms));
+        {
+            memcpy(model.alarms, storage.alarms, count * sizeof(AlarmSettings));
+            migrated = v3;
+        }
     }
     else if (storage_length == sizeof(LegacyAlarmStorage))
     {
@@ -151,16 +165,16 @@ void alarm_storage_begin(AlarmService &service, Preferences &preferences)
                         storage.magic == kAlarmStorageMagic &&
                         (storage.version == kAlarmStorageVersionV1 || storage.version == kAlarmStorageVersionV2);
         const bool version_one = storage.version == kAlarmStorageVersionV1;
-        for (size_t i = 0; storage_valid && i < kAlarmCount; ++i)
+        for (size_t i = 0; storage_valid && i < kLegacyAlarmCount; ++i)
             storage_valid = legacy_alarm_config_is_valid(storage.alarms[i], version_one);
         if (storage_valid)
         {
-            for (size_t i = 0; i < kAlarmCount; ++i)
+            for (size_t i = 0; i < kLegacyAlarmCount; ++i)
                 migrate_legacy_alarm(model.alarms[i], storage.alarms[i], version_one);
             migrated = true;
         }
     }
-    load_sound_paths(service, preferences);
+    load_sound_paths(service, preferences, migrated ? kLegacyAlarmCount : kAlarmCount);
     if (storage_valid && migrated)
         alarm_storage_save(service);
 }

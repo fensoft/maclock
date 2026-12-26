@@ -190,6 +190,54 @@ bool testAlarmDelivery(Preferences &preferences)
                    "autumn suppression blocked the next weekly occurrence");
 }
 
+bool testAlarmMigration(Preferences &preferences)
+{
+    AlarmService alarms;
+    // Historical records include padding to a 4-byte boundary.
+    uint8_t legacy[24] = {0x4D, 0x52, 0x4C, 0x41, 1};
+    legacy[17] = 1;
+    legacy[18] = 13;
+    legacy[20] = 0x7F;
+    legacy[22] = 2;
+    for (uint8_t version : {1, 2})
+    {
+        legacy[4] = version;
+        preferences.putBytes("alarms_v1", legacy, sizeof(legacy));
+        alarms.begin(preferences);
+        alarms.begin(preferences);
+        if (!require(alarms.settings(2).enabled && alarms.settings(2).hour == 13 &&
+                     alarms.volume(2) == (version == 1 ? 80 : 40) && !alarms.settings(7).enabled,
+                     "migration lost the legacy alarm or its volume"))
+            return false;
+    }
+
+    uint8_t v3[108] = {0x4D, 0x52, 0x4C, 0x41, 3};
+    v3[73] = 1;
+    v3[74] = 6;
+    v3[76] = 0x7F;
+    v3[79] = 1;
+    strcpy(reinterpret_cast<char *>(v3 + 82), "Morning");
+    preferences.putBytes("alarms_v1", v3, sizeof(v3));
+    preferences.putString("alarm_sound_2", "/startup.mp3");
+    alarms.begin(preferences);
+    const auto once = alarms.settings(2);
+    if (!require(once.enabled && once.one_time && !strcmp(once.label, "Morning") &&
+                 !strcmp(alarms.soundPreference(2), "/startup.mp3") &&
+                 alarms.configure(7, once, "/floppy.mp3"), "v3 migration or eighth alarm failed"))
+        return false;
+    alarms.begin(preferences);
+    const DateTime six(2027, 1, 1, 6, 0);
+    alarms.poll(six, 100);
+    if (!require(alarms.takeDue() == 2 && alarms.takeDue() == 7 &&
+                 alarms.takeDue() == -1 && !strcmp(alarms.soundPreference(7), "/floppy.mp3"),
+                 "simultaneous migrated alarms were lost or reordered"))
+        return false;
+    alarms.snooze(7, 100);
+    alarms.poll(DateTime(six.unixtime() + 540), 540100);
+    return require(alarms.takeDue() == 7 && alarms.takeDue() == -1,
+                   "snoozed eighth alarm was lost");
+}
+
 bool testSecondsPersistence(bool write)
 {
     SettingsStore store;
@@ -288,6 +336,7 @@ bool writePersistence()
     if (!require(LittleFS.begin(), "LittleFS mount failed") ||
         !preferences.begin("hal-test", false) ||
         !testAlarmDelivery(preferences) ||
+        !testAlarmMigration(preferences) ||
         !require(
             LittleFS.exists("/startup.mp3"),
             "LittleFS base layer is unavailable") ||
