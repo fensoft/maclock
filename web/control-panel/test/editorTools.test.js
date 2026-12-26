@@ -22,3 +22,35 @@ test("font import checks file and sfnt signature before decoding", async () => {
   await assert.rejects(readFont(new File(["not a font"], "bad.ttf")));
   await assert.rejects(readFont(new File(["OTTO"], "wrong.svg")));
 });
+
+import { generateFace, designFace } from "../src/face_editor/generator.js";
+import { projectError } from "../src/face_editor/projectContract.js";
+
+test("generator is offline by default and understands localized intent", async t => {
+  t.mock.method(globalThis, "fetch", () => assert.fail("unexpected network"));
+  const face = await generateFace("Cadran sombre bleu avec météo, date et secondes");
+  assert.equal(projectError(face, false), "");
+  assert.equal(face.background, "#101820");
+  assert.ok(face.objects.some(layer => layer.template === "{time_seconds}"));
+  assert.ok(face.objects.some(layer => layer.template === "{weather}"));
+  assert.ok(face.objects.some(layer => layer.template === "{date}"));
+  const analog = await generateFace("analogico con temperatura");
+  assert.equal(analog.objects.filter(layer => layer.angle).length, 2);
+});
+
+test("generator endpoint gets only the request and a constrained design vocabulary", async t => {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://example.test/generate");
+    assert.equal(options.credentials, "omit");
+    assert.equal(options.redirect, "error");
+    assert.equal(JSON.parse(options.body).prompt, "morning");
+    return Response.json({ layout: "digital", background: "#001122", fields: ["date"] });
+  });
+  const result = await generateFace("morning", "https://example.test/generate");
+  assert.equal(result.background, "#001122");
+  await assert.rejects(generateFace("test", "https://user:pass@example.test"));
+  await assert.rejects(generateFace("test", "javascript:void(0)"));
+  assert.throws(() => designFace({ layout: "evil", fields: [] }));
+  assert.throws(() => designFace({ layout: "digital", fields: ["{x}"] }));
+  assert.throws(() => designFace({ layout: "digital", objects: [{ type: "image" }] }));
+});

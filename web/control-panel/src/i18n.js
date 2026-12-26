@@ -1760,6 +1760,14 @@ const loadingTranslations = [
 
 // Face Editor strings are kept together because the editor is a self-contained tool.
 export const faceEditorTranslations = {
+  editorDesign: ["Design from a description","Créer à partir d’une description","Crear a partir de una descripción","Entwurf per Beschreibung","Crea da una descrizione"],
+  editorPrompt: ["Dark blue analog clock with seconds and weather","Horloge sombre bleue à aiguilles avec secondes et météo","Reloj analógico oscuro azul con segundos y clima","Dunkle blaue Analoguhr mit Sekunden und Wetter","Orologio analogico scuro blu con secondi e meteo"],
+  editorEndpoint: ["Optional AI endpoint","URL d’IA facultative","URL de IA opcional","Optionale KI-URL","URL IA facoltativo"],
+  editorOfflineHint: ["Offline · Try analog, LED, date, city or temperature.","Hors ligne · Essayez aiguilles, LED, date, ville ou température.","Sin conexión · Prueba analógico, LED, fecha, ciudad o temperatura.","Offline · Analog, LED, Datum, Stadt oder Temperatur ausprobieren.","Offline · Prova analogico, LED, data, città o temperatura."],
+  editorRemoteHint: ["Sends only this description and design options to this URL. No keys are saved.","Seuls cette description et les choix de design sont envoyés à cette URL. Aucune clé enregistrée.","Solo se envían la descripción y opciones a esta URL. No se guardan claves.","Nur Beschreibung und Optionen werden an diese URL gesendet. Keine Schlüssel gespeichert.","Solo descrizione e opzioni sono inviate a questo URL. Nessuna chiave salvata."],
+  editorDesignError: ["Check the endpoint and design format.","Vérifiez l’URL et le format du cadran.","Comprueba la URL y el formato.","URL und Format prüfen.","Verifica URL e formato."],
+  editorGenerate: ["Create draft","Créer un brouillon","Crear borrador","Entwurf erstellen","Crea bozza"],
+  editorReplace: ["Replace the current draft? Unsaved edits will be lost.","Remplacer le brouillon ? Les modifications non enregistrées seront perdues.","¿Sustituir el borrador? Se perderán los cambios sin guardar.","Entwurf ersetzen? Ungespeicherte Änderungen gehen verloren.","Sostituire la bozza? Le modifiche non salvate andranno perse."],
   editorLettering: ["Bitmap text · TTF / OTF","Texte bitmap · TTF / OTF","Texto de mapa de bits · TTF / OTF","Bitmap-Text · TTF / OTF","Testo bitmap · TTF / OTF"],
   editorLetteringHint: ["Static text only. The font stays in this browser; the clock receives a PNG.","Texte fixe uniquement. La police reste dans ce navigateur ; l’horloge reçoit un PNG.","Solo texto fijo. La fuente se queda en el navegador; el reloj recibe un PNG.","Nur statischer Text. Die Schrift bleibt im Browser; die Uhr erhält ein PNG.","Solo testo fisso. Il font resta nel browser; l’orologio riceve un PNG."],
   editorFontError: ["Unable to read this font (8 MB max).","Police illisible (8 Mo max.).","No se puede leer esta fuente (máx. 8 MB).","Schrift nicht lesbar (max. 8 MB).","Font non leggibile (max 8 MB)."],

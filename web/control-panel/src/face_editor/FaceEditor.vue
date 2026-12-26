@@ -1,4 +1,5 @@
 <script setup>
+import GeneratorTool from "./GeneratorTool.vue";
 import LetteringTool from "./LetteringTool.vue";
 import { maxArchive, readProjectArchive, zipEntries } from "./archive";
 import { uploadSound } from "../api";
@@ -501,6 +502,14 @@ async function openFromMaclock(name = selectedFace.value) {
   }
 }
 function safeFaceName(name) { return String(name || "").toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "clock_face"; }
+function adoptDesign(design) {
+  if (isLoading.value || projectError(design, false)) return;
+  if ((selectedFace.value || project.value.objects.length) && !window.confirm(t("editorReplace"))) return;
+  newProject();
+  project.value = design;
+  selected.value = design.objects.findIndex(layer => layer.type === "text");
+  resetHistory();
+}
 function newProject() {
   ++openGeneration;
   project.value = {
@@ -806,6 +815,7 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
       <aside class="face-editor__properties">
         <details><summary>{{ projectLabel }}</summary><div class="face-editor__section"><p v-if="isLoading" class="face-editor__hint">{{ t('faceEditorBootRenderingHelp') }}</p><label>{{ t('faceEditorName') }} <input v-model="project.name"></label><label>{{ t('faceEditorId') }} <input :value="selectedFace" readonly></label><label>{{ t('faceEditorBackground') }} <input v-model="project.background"></label><label v-if="isLoading">{{ t('sound') }} <select v-model="project.sound"><option value="">{{ t('faceEditorNone') }}</option><option v-for="sound in sounds" :key="sound.path" :value="sound.path">{{ sound.name }}</option></select></label><label v-if="isLoading">{{ t('faceEditorSoundVolume') }} <input v-model.number="project.sound_volume" type="number" min="10" max="100"></label><label>{{ t('faceEditorRandomEvery') }} <input v-model.number="project.random_interval_seconds" type="number" min="1"></label></div></details>
         <details><summary>{{ t('faceEditorTranslations') }}</summary><div class="face-editor__section"><p class="face-editor__hint">{{ t('faceEditorTranslationsHelp') }}</p><div v-for="([key, entry]) in translationEntries" :key="key" class="face-editor__translation"><strong>{{ key }}</strong><button type="button" :title="t('faceEditorRemoveTranslation')" @click="removeTranslation(key)">−</button><label>EN <input v-model="entry.en"></label><label>FR <input v-model="entry.fr"></label><label>ES <input v-model="entry.es"></label><label>DE <input v-model="entry.de"></label><label>IT <input v-model="entry.it"></label></div><button type="button" @click="addTranslation">{{ t('faceEditorAddTranslation') }}</button></div></details>
+        <GeneratorTool v-if="!isLoading" :t="t" @design="adoptDesign" />
         <LetteringTool :t="t" @insert="addLettering" />
         <template v-if="object">
             <details><summary>{{ t('faceEditorObject') }} · {{ object.id }}</summary><div class="face-editor__section"><label>{{ t('faceEditorId') }} <input v-model="object.id"></label><label>{{ t('faceEditorType') }} <select v-model="object.type"><option v-for="type in objectTypes" :key="type">{{ objectTypeLabel(type) }}</option></select></label><label>{{ t('faceEditorX') }} <input v-model.number="object.x" type="number"></label><label>{{ t('faceEditorY') }} <input v-model.number="object.y" type="number"></label><label>{{ t('faceEditorWidth') }} <input v-model.number="object.width" type="number" @change="resizeImage('width')"></label><label>{{ t('faceEditorHeight') }} <input v-model.number="object.height" type="number" @change="resizeImage('height')"></label><template v-if="object.id.startsWith('module')"><p class="face-editor__hint">{{ t('faceEditorNextModuleHelp') }}</p><label>{{ t('faceEditorNextModuleX') }} <input v-model.number="object.next_module_x" type="number"></label><label>{{ t('faceEditorNextModuleY') }} <input v-model.number="object.next_module_y" type="number"></label></template><label v-if="object.type === 'line'">{{ t('faceEditorAngle') }} <input v-model="object.angle" placeholder="{hour}" @input="render"></label><label v-if="object.type === 'line'">{{ t('faceEditorMax') }} <input v-model.number="object.max" type="number" min="1" @input="render"></label><label v-if="object.type === 'colon'"><input v-model="object.blink" type="checkbox"> {{ t('faceEditorBlink') }}</label></div></details>
