@@ -7,6 +7,21 @@
 namespace ProjectContract {
 constexpr size_t MaxBytes = 32768, MaxObjects = 64, MaxTexts = 32, MaxImages = 8;
 
+// Return a stable string, never a pointer into the temporary project document.
+inline const char *tapAction(JsonVariantConst value)
+{
+    static const char *const names[] = {
+        "timer", "pomodoro", "agenda", "month", "forecast", "history", "world",
+        "countdown", "inbox", "home", "rss", "jukebox", "arcade", "pixel",
+        "terminal", "parody", "diagnostic", "alarms"};
+    const JsonString action = value.as<JsonString>();
+    if (action)
+        for (const char *name : names)
+            if (action.size() == strlen(name) && !strcmp(action.c_str(), name))
+                return name;
+    return nullptr;
+}
+
 inline bool valid(const JsonDocument &doc, bool loading, size_t bytes,
                   UiLanguage language = AllLanguages)
 {
@@ -28,6 +43,8 @@ inline bool valid(const JsonDocument &doc, bool loading, size_t bytes,
     bool module = false;
     for (JsonObjectConst item : objects) {
         const char *type = item["type"] | "";
+        if (!item["tap_action"].isNull() && (loading || !tapAction(item["tap_action"])))
+            return false;
         if (!item["animation"].isNull()) {
             JsonObjectConst animation = item["animation"];
             const char *effect = animation["effect"] | "";

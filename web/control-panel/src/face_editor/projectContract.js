@@ -1,3 +1,5 @@
+import { tapActions } from "./tapActions.js";
+
 const encoder = new TextEncoder();
 
 // Measure the intermediate localized program, not JavaScript UTF-16 units.
@@ -43,6 +45,8 @@ export function projectError(project, loading, json = JSON.stringify(project)) {
   for (const [index, layer] of project.objects.entries()) {
     const at = (layer?.id || "#" + (index + 1)) + ": ";
     if (!layer) return at + "type";
+    if (layer.tap_action != null && (loading || typeof layer.tap_action !== "string" ||
+        !Object.hasOwn(tapActions, layer.tap_action))) return at + "tap_action";
     if (layer.animation != null) {
       const { effect, period_ms, distance } = layer.animation;
       if (loading || ++motions > 8 || !["slide", "float", "bounce"].includes(effect) ||

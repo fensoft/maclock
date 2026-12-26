@@ -854,6 +854,34 @@ test("editor history restores local images, groups drags and branches after undo
   assert.equal(editor.canUndo, false);
 });
 
+test("tap zones are undoable and do not paint into the clock face preview", async t => {
+  const editor = await mount(t, Editor, undefined, undefined, "face");
+  editor.addTapZone();
+  await nextTick();
+  const zone = editor.object;
+  assert.equal(zone.tap_action, "timer");
+  const painted = [];
+  const ctx = {
+    beginPath() {}, rect() {}, fillRect(...rect) { painted.push(rect); },
+    strokeRect(...rect) { painted.push(rect); }, save() {}, restore() {}, setLineDash() {},
+  };
+  const canvas = { getContext: () => ctx };
+  editor.drawProject(canvas, editor.project, false);
+  assert.deepEqual(painted, [[0, 0, 304, 224]]);
+  editor.drawProject(canvas, editor.project, true);
+  assert.deepEqual(painted[2], [zone.x, zone.y, zone.width, zone.height]);
+  editor.undo();
+  assert.equal(editor.project.objects.length, 0);
+  editor.redo();
+  assert.equal(editor.object.tap_action, "timer");
+});
+
+test("the tap preview includes both endpoints and the stroke of a reversed line", async t => {
+  const editor = await mount(t, Editor, undefined, undefined, "face");
+  const layer = { type: "line", x: 25, y: 30, width: -15, height: 0, stroke_width: 3, tap_action: "world" };
+  assert.deepEqual(editor.objectBounds(layer), { x: 9, y: 29, w: 18, h: 3 });
+});
+
 test("widget presets create editable, undoable layers with valid firmware tokens", async t => {
   const editor = await mount(t, Editor, undefined, undefined, "face");
   for (const key of ["time", "date", "weather", "internal_temp", "timer_remaining"]) {

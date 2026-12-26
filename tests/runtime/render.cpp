@@ -4,6 +4,20 @@
 
 int main()
 {
+    face_render::TapTarget targets[] = {
+        {"timer", -2, 0, 20, 30}, {"agenda", 10, 10, 10, 10}, {"world", 303, 223, 4, 4}};
+    auto action = [&](int x, int y) {
+        return face_render::tapActionAt(x, y, 3, [&](size_t i) { return targets[i]; });
+    };
+    assert(!strcmp(action(0, 0), "timer"));
+    assert(!strcmp(action(10, 10), "agenda"));
+    assert(!strcmp(action(19, 19), "agenda"));
+    assert(!action(20, 19) && !action(19, 20));
+    targets[1].action = nullptr; // A hidden layer must not intercept the layer beneath it.
+    assert(!strcmp(action(10, 10), "timer"));
+    assert(!strcmp(action(303, 223), "world"));
+    assert(!action(-1, 0) && !action(304, 223) && !action(303, 224));
+
     int probes = 0;
     auto exists = [&](const char *name) {
         ++probes;

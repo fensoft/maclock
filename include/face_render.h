@@ -5,6 +5,28 @@
 
 namespace face_render
 {
+struct TapTarget
+{
+    const char *action;
+    int32_t x, y, width, height;
+};
+
+// Project layers are painted back to front. Only an actionable, currently
+// visible layer can take a tap, so decorations never mask shortcuts below.
+template <typename TargetAt>
+inline const char *tapActionAt(int32_t x, int32_t y, size_t count, TargetAt targetAt)
+{
+    if (x < 0 || y < 0 || x >= 304 || y >= 224) return nullptr;
+    while (count)
+    {
+        const auto target = targetAt(--count);
+        if (target.action && x >= target.x && y >= target.y &&
+            x < target.x + target.width && y < target.y + target.height)
+            return target.action;
+    }
+    return nullptr;
+}
+
 inline size_t spriteFrame(uint32_t elapsed, const uint16_t *delays, size_t count)
 {
     uint32_t duration = 0;

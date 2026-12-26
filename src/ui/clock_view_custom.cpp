@@ -769,6 +769,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
         custom_text_count = 0;
         custom_image_count = 0;
         custom_visibility_count = 0;
+        custom_tap_count = 0;
         custom_motion_count = 0;
         custom_sprite_count = 0;
         custom_random_interval_seconds = 0;
@@ -1119,6 +1120,16 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                     }
                     else
                     { valid = false; break; }
+                    if (const char *action = ProjectContract::tapAction(item["tap_action"]))
+                    {
+                        if (!custom_taps)
+                            custom_taps = static_cast<CustomFaceTap *>(heap_caps_calloc(
+                                kCustomFaceMaxObjects, sizeof(CustomFaceTap),
+                                MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+                        if (!custom_taps) { valid = false; break; }
+                        // ProjectContract limits all layers together to MaxObjects.
+                        custom_taps[custom_tap_count++] = {object, {action, x, y, width, height}};
+                    }
                     const bool visible = custom_face_visible(ctx, visible_if, snapshot);
                     if (!strcmp(type, "text"))
                     {
@@ -1176,6 +1187,45 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
     lv_obj_clear_flag(custom_face, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(custom_face);
     return true;
+}
+
+const char *ClockView::tapActionAt(int32_t x, int32_t y) const
+{
+    if (!custom_loaded || !custom_tap_count || !custom_face ||
+        lv_obj_has_flag(custom_face, LV_OBJ_FLAG_HIDDEN))
+        return nullptr;
+    lv_obj_update_layout(custom_face);
+    return face_render::tapActionAt(x, y, custom_tap_count, [&](size_t i) -> face_render::TapTarget {
+        const auto &tap = custom_taps[i];
+        auto *object = tap.object;
+        if (lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN)) return {};
+        auto bounds = tap.bounds;
+        if (lv_obj_check_type(object, &lv_line_class))
+        {
+            // Rotating hands use a square LVGL canvas. Use the actual endpoints
+            // rather than allowing a hand to capture the entire dial.
+            lv_area_t area;
+            lv_obj_get_coords(object, &area);
+            const auto *points = lv_line_get_points(object);
+            lv_point_t ends[2];
+            for (size_t j = 0; j < 2; ++j)
+                ends[j] = {area.x1 + int32_t(points[j].x), area.y1 + int32_t(points[j].y)};
+            lv_obj_transform_point_array(object, ends, 2, LV_OBJ_POINT_TRANSFORM_FLAG_NONE);
+            const int pad = lv_obj_get_style_line_width(object, LV_PART_MAIN) / 2;
+            bounds.x = min(ends[0].x, ends[1].x) - pad;
+            bounds.y = min(ends[0].y, ends[1].y) - pad;
+            bounds.width = abs(ends[1].x - ends[0].x) + 1 + pad * 2;
+            bounds.height = abs(ends[1].y - ends[0].y) + 1 + pad * 2;
+        }
+        else
+        {
+            // Use the entire authored box, including split blinking text and
+            // transparent zones, offset by the most recently rendered motion.
+            bounds.x += lv_obj_get_style_translate_x(object, LV_PART_MAIN);
+            bounds.y += lv_obj_get_style_translate_y(object, LV_PART_MAIN);
+        }
+        return bounds;
+    });
 }
 
 void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)

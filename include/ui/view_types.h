@@ -406,6 +406,12 @@ struct CustomFaceVisibility
     face_render::Condition expression = {};
 };
 
+struct CustomFaceTap
+{
+    lv_obj_t *object;
+    face_render::TapTarget bounds;
+};
+
 struct ClockRenderSnapshot
 {
     DateTime current;
@@ -453,6 +459,7 @@ public:
     void refreshCustomFaceWidgets(const ClockRenderSnapshot &snapshot);
     void refreshCustomFaceLines(const ClockRenderSnapshot &snapshot);
     void hideCustomFace();
+    const char *tapActionAt(int32_t x, int32_t y) const;
 
     lv_obj_t *custom_face;
     lv_obj_t *custom_error;
@@ -471,6 +478,8 @@ public:
     size_t custom_image_count = 0;
     CustomFaceVisibility *custom_visibility = nullptr;
     size_t custom_visibility_count = 0;
+    CustomFaceTap *custom_taps = nullptr;
+    size_t custom_tap_count = 0;
     CustomFaceSprite custom_sprites[2] = {};
     size_t custom_sprite_count = 0;
     CustomFaceMotion custom_motions[8] = {};

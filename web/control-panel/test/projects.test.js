@@ -23,6 +23,14 @@ test("tracked projects and boundary fixtures match the firmware contract", () =>
     }
   }
   const base = { format: "maclock-clock-face", version: 1, width: 304, height: 224, objects: [] };
+  const zone = { type: "rectangle", x: 8, y: 12, width: 48, height: 36, fill: "transparent", stroke_width: 0 };
+  for (const tap_action of ["timer", "pomodoro", "agenda", "month", "forecast", "history", "world",
+    "countdown", "inbox", "home", "rss", "jukebox", "arcade", "pixel", "terminal", "parody", "diagnostic", "alarms"])
+    check({ ...base, objects: [{ ...zone, tap_action }] }, true);
+  for (const tap_action of [false, 0, {}, "", "Timer", "unknown", "timer\u0000more", "constructor"])
+    check({ ...base, objects: [{ ...zone, tap_action }] }, false);
+  check({ ...base, format: "maclock-loading-screen", objects: [{ ...zone, tap_action: "world" }] }, false, true);
+  check({ ...base, objects: [{ ...zone, type: "text", tap_action: "world" }] }, true);
   const sprite = { columns: 2, delays_ms: [100, 200, 300] };
   const gif = { type: "image", x: 0, y: 0, width: 100, height: 100, template: "atlas.png", sprite };
   check({ ...base, objects: [gif, gif] }, true);
@@ -72,6 +80,23 @@ test("tracked projects and boundary fixtures match the firmware contract", () =>
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.stdout.trim().split("\n").map(Number), fixtures.map(f => f[2]));
   }
+});
+
+test("invisible tap zones round-trip without editor decorations and actions can be cleared", async () => {
+  const { createTapZone, setTapAction } = await import("../src/face_editor/tapActions.js");
+  const { serializeProject } = await import("../src/face_editor/projectAssets.js");
+  const layer = createTapZone([]);
+  const second = createTapZone([layer]);
+  assert.notEqual(layer.id, second.id);
+  assert.equal(layer.type, "rectangle");
+  assert.equal(layer.fill, "transparent");
+  assert.equal(layer.stroke_width, 0);
+  assert.ok(layer.width > 0 && layer.height > 0);
+  setTapAction(layer, "agenda");
+  const saved = JSON.parse(serializeProject({ objects: [layer] })).objects[0];
+  assert.equal(saved.tap_action, "agenda");
+  setTapAction(saved, "");
+  assert.ok(!("tap_action" in saved));
 });
 
 test("failed replacement at either image or manifest leaves the old revision readable after reopen", async () => {

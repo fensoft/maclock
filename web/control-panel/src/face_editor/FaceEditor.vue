@@ -12,6 +12,7 @@ import { createImageCache, encodeChanges, missingModuleImage, nextLayerId, planP
 import { projectOptions } from "./projectOptions";
 import { publishRevision } from "./projectRevision";
 import { projectError } from "./projectContract";
+import { createTapZone, setTapAction, tapActions } from "./tapActions.js";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { clockFaceAssetUrl, deleteLoadingScreen, fetchClockFaceFonts, fetchClockFaceGlyph, fetchClockFaces, fetchLoadingScreens, fetchState, listClockFaceAssets, listLoadingScreenAssets, loadClockFace, loadLoadingScreen, loadingScreenAssetUrl, previewLoadingScreen, renameLoadingScreen, saveClockFace, saveLoadingScreen, selectClockFace, uploadClockFaceAsset, uploadLoadingScreenAsset } from "../api";
 import { previewUnusedImages, removeUnusedImage } from "../api";
@@ -49,6 +50,7 @@ const sounds = ref([]);
 const freeStorage = ref(Infinity);
 const language = ref(0);
 const t = (key, replacements = {}) => translate(language.value, key, replacements);
+const local = (labels) => labels[language.value] || labels[0];
 const tick = ref(0);
 const previewScale = ref(2);
 const drag = ref(null);
@@ -143,6 +145,14 @@ function makeObject(type) {
   if (type === "flip" || type === "odometer") Object.assign(base, { template: "{hour}:{minute}:{second}", font_family: "lv_font_chicago_48", font_size: 48, align: "center" });
   if (type === "text") Object.assign(base, { template: "{time_min}", font_family: "lv_font_chicago_8", font_size: 8, align: "left", random: [] });
   project.value.objects.push(base); selected.value = project.value.objects.length - 1; render();
+}
+function addTapZone() {
+  const draft = project.value;
+  const zone = createTapZone(draft.objects);
+  const error = projectError({ ...draft, objects: [...draft.objects, zone] }, false);
+  if (error) { status.value = error; return; }
+  draft.objects.push(zone);
+  selected.value = draft.objects.length - 1;
 }
 function assetUrl(projectName, asset) { return isLoading.value ? loadingScreenAssetUrl(projectName, asset) : clockFaceAssetUrl(projectName, asset); }
 function listAssets(projectName) { return isLoading.value ? listLoadingScreenAssets(projectName) : listClockFaceAssets(projectName); }
@@ -259,17 +269,20 @@ function pixelText(ctx, item) {
 function objectBounds(item) {
   const x = Number(item.x) || 0, y = Number(item.y) || 0;
   const w = Number(item.width) || 0, h = Number(item.height) || 0;
-  if (item.type === "line" && item.angle && Number(item.max) > 0) {
+  if (item.type === "line") {
+    let endX = x + w, endY = y + h;
     const value = Number(format(String(item.angle)));
-    if (Number.isFinite(value)) {
+    if (item.angle && Number(item.max) > 0 && Number.isFinite(value)) {
       const radians = value / Number(item.max) * Math.PI * 2;
       const length = Math.abs(h || w);
-      const endX = x + Math.round(Math.sin(radians) * length);
-      const endY = y - Math.round(Math.cos(radians) * length);
-      return { x: Math.min(x, endX), y: Math.min(y, endY), w: Math.abs(endX - x), h: Math.abs(endY - y) };
+      endX = x + Math.round(Math.sin(radians) * length);
+      endY = y - Math.round(Math.cos(radians) * length);
     }
+    const pad = Math.floor((Number(item.stroke_width) || 1) / 2);
+    return { x: Math.min(x, endX) - pad, y: Math.min(y, endY) - pad,
+      w: Math.abs(endX - x) + 1 + pad * 2, h: Math.abs(endY - y) + 1 + pad * 2 };
   }
-  if (item.type !== "text") return { x, y, w, h };
+  if (item.type !== "text" || item.tap_action) return { x, y, w, h };
 
   const font = item.font_family || "lv_font_chicago_8";
   const lines = previewLines(item);
@@ -342,7 +355,16 @@ function drawProject(el, shown, selection) {
     item = previewLayer(item);
     const x = Number(item.x) || 0, y = Number(item.y) || 0, w = Number(item.width) || 0, h = Number(item.height) || 0;
     ctx.lineWidth = Number(item.stroke_width) || 1; ctx.strokeStyle = item.stroke || "#000"; ctx.fillStyle = item.fill || "transparent";
-    if (item.type === "rectangle") { if (Number(item.border_radius) > 0) { ctx.beginPath(); ctx.roundRect(x, y, w, h, Number(item.border_radius)); if (item.fill && item.fill !== "transparent") ctx.fill(); ctx.stroke(); } else { if (item.fill && item.fill !== "transparent") ctx.fillRect(x, y, w, h); ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, h - 1)); } }
+    if (item.type === "rectangle") {
+      ctx.beginPath();
+      if (Number(item.border_radius) > 0) ctx.roundRect(x, y, w, h, Number(item.border_radius));
+      else ctx.rect(x, y, w, h);
+      if (item.fill && item.fill !== "transparent") ctx.fill();
+      if (item.stroke_width !== 0) {
+        if (Number(item.border_radius) > 0) ctx.stroke();
+        else ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, h - 1));
+      }
+    }
     else if (item.type === "circle") { ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2); if (item.fill && item.fill !== "transparent") ctx.fill(); ctx.stroke(); }
     else if (item.type === "odometer_background") { ctx.beginPath(); ctx.roundRect(x, y, w, h, Number(item.border_radius) || 6); if (item.fill && item.fill !== "transparent") ctx.fill(); ctx.stroke(); }
     else if (item.type === "flip_background") { if (item.fill && item.fill !== "transparent") ctx.fillRect(x, y, w, h); ctx.strokeRect(x + 0.5, y + 0.5, Math.max(0, w - 1), Math.max(0, h - 1)); }
@@ -371,10 +393,31 @@ function drawProject(el, shown, selection) {
       }
     }
   });
-  if (selection && object.value) { const bounds = objectBounds(previewLayer(object.value)); ctx.save(); ctx.setLineDash([2, 2]); ctx.strokeStyle = "#147ef5"; ctx.strokeRect(bounds.x - 2, bounds.y - 2, bounds.w + 4, bounds.h + 4); ctx.restore(); }
+  if (selection && object.value) {
+    const item = previewLayer(object.value);
+    const bounds = objectBounds(item);
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 2]);
+    ctx.strokeStyle = "#147ef5";
+    if (item.tap_action) {
+      ctx.fillStyle = "rgba(20,126,245,.12)";
+      ctx.fillRect(bounds.x, bounds.y, bounds.w, bounds.h);
+      ctx.strokeRect(bounds.x + .5, bounds.y + .5, bounds.w - 1, bounds.h - 1);
+    } else ctx.strokeRect(bounds.x - 2, bounds.y - 2, bounds.w + 4, bounds.h + 4);
+    ctx.restore();
+  }
 }
 function pointer(event) { const rect = canvas.value.getBoundingClientRect(); return { x: Math.floor((event.clientX - rect.left) * W / rect.width), y: Math.floor((event.clientY - rect.top) * H / rect.height) }; }
-function beginDrag(event) { if (!object.value || object.value.editor?.locked) return; const p = pointer(event), item = previewLayer(object.value); if (p.x < item.x || p.x > item.x + item.width || p.y < item.y || p.y > item.y + item.height) return; drag.value = { p, x: Number(object.value.x), y: Number(object.value.y) }; canvas.value.setPointerCapture(event.pointerId); }
+function beginDrag(event) {
+  if (!object.value || object.value.editor?.locked) return;
+  const p = pointer(event), item = previewLayer(object.value);
+  const bounds = item.type === "line" ? objectBounds(item)
+    : { x: item.x, y: item.y, w: item.width, h: item.height };
+  if (p.x < bounds.x || p.x >= bounds.x + bounds.w || p.y < bounds.y || p.y >= bounds.y + bounds.h) return;
+  drag.value = { p, x: Number(object.value.x), y: Number(object.value.y) };
+  canvas.value.setPointerCapture(event.pointerId);
+}
 function moveDrag(event) { if (!drag.value || !object.value) return; const p = pointer(event); object.value.x = Math.round(drag.value.x + p.x - drag.value.p.x); object.value.y = Math.round(drag.value.y + p.y - drag.value.p.y); render(); }
 function endDrag() { drag.value = null; render(); }
 async function addLettering(data) {
@@ -946,6 +989,25 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
           </div>
         </details>
         <LetteringTool :t="t" @insert="addLettering" />
+        <details v-if="!isLoading">
+          <summary>{{ local(['Tap action', 'Action au toucher', 'Acción al tocar', 'Tippaktion', 'Azione al tocco']) }}</summary>
+          <div class="face-editor__section">
+            <label v-if="object">{{ object.id }}
+              <select :value="object.tap_action || ''" @change="setTapAction(object, $event.target.value)">
+                <option value="">{{ t('faceEditorNone') }}</option>
+                <option v-for="(labels, action) in tapActions" :key="action" :value="action">{{ local(labels) }}</option>
+              </select>
+            </label>
+            <button type="button" @click="addTapZone">{{ local(['Add invisible zone', 'Ajouter une zone invisible', 'Añadir zona invisible', 'Unsichtbaren Bereich hinzufügen', 'Aggiungi zona invisibile']) }}</button>
+            <p class="face-editor__hint">{{ local([
+              'The blue area is only a preview. Where actions overlap, the top layer wins.',
+              'La zone bleue sert à la prévisualisation. En cas de chevauchement, le calque supérieur est prioritaire.',
+              'El área azul solo aparece en la vista previa. Si se superponen acciones, se usa la capa superior.',
+              'Der blaue Bereich ist nur eine Vorschau. Bei überlappenden Aktionen gilt die oberste Ebene.',
+              'L’area blu appare solo in anteprima. Se le azioni si sovrappongono, prevale il livello superiore.'
+            ]) }}</p>
+          </div>
+        </details>
         <template v-if="object">
             <details><summary>{{ t('faceEditorObject') }} · {{ object.id }}</summary><div class="face-editor__section"><label>{{ t('faceEditorId') }} <input v-model="object.id"></label><label>{{ t('faceEditorType') }} <select v-model="object.type"><option v-for="type in objectTypes" :key="type">{{ objectTypeLabel(type) }}</option></select></label><label>{{ t('faceEditorX') }} <input v-model.number="object.x" type="number"></label><label>{{ t('faceEditorY') }} <input v-model.number="object.y" type="number"></label><label>{{ t('faceEditorWidth') }} <input v-model.number="object.width" :readonly="!!object.sprite" type="number" @change="resizeImage('width')"></label><label>{{ t('faceEditorHeight') }} <input v-model.number="object.height" :readonly="!!object.sprite" type="number" @change="resizeImage('height')"></label><template v-if="typeof object.id === 'string' && object.id.startsWith('module')"><p class="face-editor__hint">{{ t('faceEditorNextModuleHelp') }}</p><label>{{ t('faceEditorNextModuleX') }} <input v-model.number="object.next_module_x" type="number"></label><label>{{ t('faceEditorNextModuleY') }} <input v-model.number="object.next_module_y" type="number"></label></template><label v-if="object.type === 'line'">{{ t('faceEditorAngle') }} <input v-model="object.angle" placeholder="{hour}" @input="render"></label><label v-if="object.type === 'line'">{{ t('faceEditorMax') }} <input v-model.number="object.max" type="number" min="1" @input="render"></label><label v-if="object.type === 'colon'"><input v-model="object.blink" type="checkbox"> {{ t('faceEditorBlink') }}</label></div></details>
             <details><summary>{{ t('faceEditorAppearance') }}</summary><div class="face-editor__section"><label>{{ t('faceEditorStroke') }} <input v-model="object.stroke" placeholder="#000000"></label><label>{{ t('faceEditorFill') }} <select v-model="object.fill"><option value="transparent">{{ t('faceEditorTransparent') }}</option><option value="#ffffff">{{ t('faceEditorWhite') }}</option><option value="#000000">{{ t('faceEditorBlack') }}</option></select></label><label>{{ t('faceEditorStrokeWidth') }} <input v-model.number="object.stroke_width" type="number" min="0"></label><label v-if="!['line', 'text', 'image', 'colon'].includes(object.type)">{{ t('faceEditorBorderRadius') }} <input v-model.number="object.border_radius" type="number" min="0"></label></div></details>
