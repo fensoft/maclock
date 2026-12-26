@@ -54,3 +54,8 @@ after it disappears. Each round adds one symbol up to nine. No ROM or Wi-Fi requ
 A native pixel cat walks while awake. Feed it, play at the cost of one food
 point, or let it sleep. Food and fun decline every ten minutes. Sleep protects
 fun; restarting resets the pet. The animation uses no image files.
+
+## Terminal
+
+Three read-only shortcuts show firmware and uptime, IP and MQTT state, or
+RTC and sync age. This is a local status console, not a remote shell.

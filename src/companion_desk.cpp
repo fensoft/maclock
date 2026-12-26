@@ -1,4 +1,5 @@
 #include "ui/view_actions.h"
+#include "maclock_version.h"
 
 namespace
 {
@@ -84,6 +85,10 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         else lv_obj_add_flag(buttons[i], LV_OBJ_FLAG_HIDDEN);
     };
     if (petSprite && page != Pet) lv_obj_add_flag(petSprite, LV_OBJ_FLAG_HIDDEN);
+    const auto paper = page == Terminal ? lv_color_black() : lv_color_white();
+    const auto ink = page == Terminal ? lv_color_hex(0x75ff99) : lv_color_black();
+    lv_obj_set_style_bg_color(panel, paper, 0);
+    for (auto *label : {title, value, detail}) lv_obj_set_style_text_color(label, ink, 0);
     caption(3, "<");
     caption(4, tr("Back"));
     caption(5, ">");
@@ -185,6 +190,32 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         caption(0, tr("Feed")); caption(1, tr("Play")); caption(2, pet.asleep ? tr("Wake") : tr("Sleep"));
         return;
     }
+    if (page == Terminal)
+    {
+        caption(0, ""); caption(1, "");
+        lv_label_set_text(title, "maclock:~ $");
+        caption(0, "sys"); caption(1, "net"); caption(2, "time");
+        lv_label_set_text(value, terminalPage == 0 ? "> sys" : terminalPage == 1 ? "> net" : "> time");
+        if (!terminalPage)
+            lv_label_set_text_fmt(detail, "%s  v%s\nUP %u s    AUDIO %s\n%s",
+                app.isLocal() ? "SIM" : MACLOCK_BOARD_ID, MACLOCK_VERSION, unsigned(now / 1000),
+                app.audio().running() ? "ON" : "OFF", now % 1000 < 500 ? "_" : " ");
+        else if (terminalPage == 1)
+        {
+            const auto wifi = app.wifi().snapshot();
+            lv_label_set_text_fmt(detail, "IP %s\nRSSI %d dBm   MQTT %s", wifi.connected ? wifi.ip_address : "-",
+                int(wifi.rssi), app.mqtt().snapshot().connected ? "ON" : "OFF");
+        }
+        else
+        {
+            const auto time = app.rtc().now();
+            if (!app.rtc().valid()) lv_label_set_text(detail, "RTC --");
+            else lv_label_set_text_fmt(detail, "%04d-%02d-%02d   %02d:%02d:%02d\nSYNC %u s",
+                time.year(), time.month(), time.day(), time.hour(), time.minute(), time.second(),
+                unsigned(app.rtc().ageSeconds()));
+        }
+        return;
+    }
     if (page == Focus)
     {
         lv_label_set_text(title, "Maclock Plus   /   Pomodoro");
@@ -220,6 +251,11 @@ void Companion::press(unsigned key)
     if (page == Pet)
     {
         pet.care(key);
+        return;
+    }
+    if (page == Terminal)
+    {
+        terminalPage = key;
         return;
     }
     if (page == Focus)
