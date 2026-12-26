@@ -188,6 +188,23 @@ class Visual(unittest.TestCase):
         self.assertEqual(crop("plus-terminal", 26, 66, 12, 12), b"\0" * (12 * 12 * 3))
         self.assertEqual(crop("plus-terminal", 120, 182, 64, 5), white * (64 * 5))
 
+        # The frozen date is Wednesday, 23 September 2026. Check the
+        # actual ink against the black boxes, not the LVGL font bounds.
+        def check_calendar_box(column, first, last):
+            x = 23 + column * 37
+            rows = [y for y in range(first, last)
+                    if crop("plus-month", x + 1, y, 1, 1) == b"\0" * 3]
+            self.assertTrue(rows)
+            ink = [y for y in rows if white in crop("plus-month", x + 3, y, 29, 1)]
+            self.assertTrue(ink)
+            self.assertGreater(ink[0], rows[0])
+            self.assertEqual(ink[0] - rows[0], rows[-1] - ink[-1])
+
+        for column in range(7):
+            with self.subTest(weekday=column):
+                check_calendar_box(column, 46, 65)
+        check_calendar_box(2, 98, 119)
+
         faces = {p.parent.name for p in (ROOT / "data/clockface").glob("*/clockface.json")}
         self.assertEqual(len({frames[name] for name in faces}), len(faces))
         self.assertNotEqual(frames["studio-start"], frames["studio-moved"])

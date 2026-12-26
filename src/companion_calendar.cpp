@@ -2,7 +2,9 @@
 
 namespace
 {
-constexpr int cellWidth = 37, cellHeight = 12;
+constexpr int cellWidth = 37, cellHeight = 13;
+constexpr int headerHeight = 15, daysTop = headerHeight + 2;
+constexpr int gridWidth = 7 * cellWidth - 1, gridHeight = daysTop + 6 * cellHeight;
 const char *const weekdays[] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
 }
 
@@ -13,8 +15,8 @@ void Companion::showCalendar()
         calendar = lv_obj_create(panel);
         lv_obj_remove_style_all(calendar);
         lv_obj_remove_flag(calendar, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_size(calendar, 7 * cellWidth, 7 * cellHeight);
-        lv_obj_set_pos(calendar, 14, 29);
+        lv_obj_set_size(calendar, gridWidth, gridHeight);
+        lv_obj_set_pos(calendar, 16, 21);
         lv_obj_add_event_cb(calendar, calendarEvent, LV_EVENT_DRAW_MAIN, this);
         lv_obj_add_event_cb(calendar, calendarEvent, LV_EVENT_CLICKED, this);
     }
@@ -48,9 +50,9 @@ void Companion::calendarEvent(lv_event_t *event)
         if (!input) return;
         lv_point_t point;
         lv_indev_get_point(input, &point);
-        if (point.x < box.x1 || point.x > box.x2 || point.y < box.y1 + cellHeight || point.y > box.y2)
+        if (point.x < box.x1 || point.x > box.x2 || point.y < box.y1 + daysTop || point.y > box.y2)
             return;
-        const int row = (point.y - box.y1) / cellHeight - 1;
+        const int row = (point.y - box.y1 - daysTop) / cellHeight;
         const auto day = self.month.dayAt(row * 7 + (point.x - box.x1) / cellWidth);
         if (day)
         {
@@ -74,8 +76,10 @@ void Companion::calendarEvent(lv_event_t *event)
     {
         const int day = self.month.dayAt(i-7);
         if (i >= 7 && !day) continue;
-        const int x = box.x1 + (i % 7) * cellWidth, y = box.y1 + (i / 7) * cellHeight;
-        lv_area_t cell{x, y, x + cellWidth-2, y + cellHeight-1};
+        const int x = box.x1 + (i % 7) * cellWidth;
+        const int y = box.y1 + (i < 7 ? 0 : daysTop + (i / 7 - 1) * cellHeight);
+        const int height = i < 7 ? headerHeight : cellHeight;
+        lv_area_t cell{x, y, x + cellWidth-2, y + height-1};
         const bool current = i < 7 || day == self.currentDay;
         if (current || day == self.selectedDay)
         {
@@ -92,6 +96,7 @@ void Companion::calendarEvent(lv_event_t *event)
         label.text_local = true;
         label.align = LV_TEXT_ALIGN_CENTER;
         label.font = &lv_font_chicago_8;
+        label.ofs_y = (height - lv_font_get_line_height(label.font)) / 2;
         label.color = current ? lv_color_white() : lv_color_black();
         lv_draw_label(layer, &label, &cell);
     }
