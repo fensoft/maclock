@@ -73,7 +73,7 @@ const values = reactive({
   },
   get weekday_short() { return ["Sun", "Dim", "Dom", "Son", "Dom"][previewLocale.value]; },
   date: "09/08/2026", date_iso: "2026-08-09", weekday: "Sunday", day: "09", month: "08", month_name: "August", month_short: "Aug", year: "2026", face_name: "Compact Digital",
-  internal_temp: "21.5", external_temp: "18.2", external_min: "12.1", external_max: "23.8", temperature_unit: "°C", pressure: "1013", humidity: "48", weather_asset: "sunny", city: "Paris", wifi_ssid: "Mac Host Network", wifi_rssi: "-42", alarm_next: "07:30", alarm_label: "Wake up", timer_remaining: "24:59",
+  internal_temp: "21.5", external_temp: "18.2", external_min: "12.1", external_max: "23.8", temperature_unit: "°C", pressure: "1013", humidity: "48", weather_asset: "sunny", city: "Paris", wifi_ssid: "Mac Host Network", wifi_rssi: "-42", alarm_next: "07:30", alarm_label: "Wake up", get timer_remaining() { return this.timer_active ? "24:59" : "--:--"; },
   rtc_available: true, weather_available: true, wifi_available: true, external_sensor_available: true, timer_active: false, alarm_active: false, floppy_inserted: true, show_time_seconds: false,
   i2c: { "0x18": true, "0x38": true, "0x47": true, "0x68": true },
 });
@@ -115,6 +115,26 @@ const objectText = computed({
   set: (value) => { try { project.value.objects[selected.value] = JSON.parse(value); render(); } catch { /* editing incomplete JSON */ } },
 });
 
+const widget = reactive({ kind: "time", size: 24, color: "#101010", align: "center" });
+const widgetTemplates = {
+  time: "{time}", time_seconds: "{time_seconds}", date: "{date}", weekday_short: "{weekday_short}",
+  weather: "{weather}", city: "{city}", internal_temp: "{internal_temp}{temperature_unit}",
+  external_temp: "{external_temp}{temperature_unit}", timer_remaining: "{timer_remaining}",
+};
+function addWidget() {
+  const draft = project.value;
+  if (isLoading.value || !Object.hasOwn(widgetTemplates, widget.kind)) return;
+  const height = widget.size + 8;
+  const item = {
+    id: nextLayerId(draft.objects, widget.kind), type: "text", template: widgetTemplates[widget.kind],
+    x: 8, y: 8 + (draft.objects.length * height) % (H - height - 15), width: W - 16, height,
+    font_family: "lv_font_chicago_" + widget.size, font_size: widget.size, align: widget.align, stroke: widget.color,
+  };
+  const error = projectError({ ...draft, objects: [...draft.objects, item] }, false);
+  if (error) { status.value = error; return; }
+  draft.objects.push(item);
+  selected.value = draft.objects.length - 1;
+}
 function makeObject(type) {
   const base = { id: nextLayerId(project.value.objects, type), type, x: 32, y: 32, width: 100, height: 40, stroke: "#000000", fill: "transparent", stroke_width: 1, border_radius: 0, visible_if: "" };
   if (type === "line") Object.assign(base, { angle: "", max: 60 });
@@ -826,6 +846,24 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
         <FaceShop v-if="!isLoading" :t="t" :existing="savedFaces" @installed="refreshSavedFaces"
           @preview="shopPreview = $event; render()" @design="adoptDesign" />
         <GeneratorTool v-if="!isLoading" :t="t" @design="adoptDesign" />
+        <details v-if="!isLoading">
+          <summary>{{ t('editorWidgets') }}</summary>
+          <div class="face-editor__section">
+            <select v-model="widget.kind" :aria-label="t('editorWidgets')">
+              <option v-for="(_, key) in widgetTemplates" :key="key" :value="key">{{ valueLabel(key) }}</option>
+            </select>
+            <div class="face-editor__widget-options">
+              <label>{{ t('faceEditorFontSize') }}
+                <select v-model="widget.size"><option v-for="size in [8, 24, 32, 48]" :key="size" :value="size">{{ size }}</option></select>
+              </label>
+              <label>{{ t('faceEditorStroke') }}<input v-model="widget.color" type="color"></label>
+            </div>
+            <select v-model="widget.align" :aria-label="t('faceEditorAlignment')">
+              <option v-for="align in alignments" :key="align" :value="align">{{ alignmentLabel(align) }}</option>
+            </select>
+            <button type="button" @click="addWidget">{{ t('faceEditorAddObject') }}</button>
+          </div>
+        </details>
         <LetteringTool :t="t" @insert="addLettering" />
         <template v-if="object">
             <details><summary>{{ t('faceEditorObject') }} · {{ object.id }}</summary><div class="face-editor__section"><label>{{ t('faceEditorId') }} <input v-model="object.id"></label><label>{{ t('faceEditorType') }} <select v-model="object.type"><option v-for="type in objectTypes" :key="type">{{ objectTypeLabel(type) }}</option></select></label><label>{{ t('faceEditorX') }} <input v-model.number="object.x" type="number"></label><label>{{ t('faceEditorY') }} <input v-model.number="object.y" type="number"></label><label>{{ t('faceEditorWidth') }} <input v-model.number="object.width" type="number" @change="resizeImage('width')"></label><label>{{ t('faceEditorHeight') }} <input v-model.number="object.height" type="number" @change="resizeImage('height')"></label><template v-if="object.id.startsWith('module')"><p class="face-editor__hint">{{ t('faceEditorNextModuleHelp') }}</p><label>{{ t('faceEditorNextModuleX') }} <input v-model.number="object.next_module_x" type="number"></label><label>{{ t('faceEditorNextModuleY') }} <input v-model.number="object.next_module_y" type="number"></label></template><label v-if="object.type === 'line'">{{ t('faceEditorAngle') }} <input v-model="object.angle" placeholder="{hour}" @input="render"></label><label v-if="object.type === 'line'">{{ t('faceEditorMax') }} <input v-model.number="object.max" type="number" min="1" @input="render"></label><label v-if="object.type === 'colon'"><input v-model="object.blink" type="checkbox"> {{ t('faceEditorBlink') }}</label></div></details>
@@ -855,6 +893,7 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
 .face-editor__actions, .face-editor__layer-controls { display: grid; gap: 4px; margin: 8px 0; }.face-editor__preview { overflow: auto; padding: 0; border: 2px solid #000; background: #fff; width: fit-content; }.face-editor canvas { display: block; height: auto; flex: none; background: #fff; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
 .face-editor__properties label { display: grid; gap: 2px; }.face-editor textarea { width: 100%; resize: vertical; }.face-editor__menu-bar { position: relative; display: flex; flex-wrap: wrap; gap: 0; align-items: center; min-height: 0; margin: 0; border: 0; background: transparent; }.face-editor__menu { position: relative; }.face-editor__menu > button { border-width: 0 1px 0 0; padding: 6px 10px; }.face-editor__menu > button[aria-expanded="true"] { color: #fff; background: #000; }.face-editor__menu-popover { position: absolute; z-index: 2; top: 100%; left: -1px; display: grid; min-width: 190px; max-width: min(320px, calc(100vw - 24px)); gap: 4px; padding: 6px; border: 1px solid #000; background: #fff; box-shadow: 3px 3px 0 #000; }.face-editor__menu-popover button { width: 100%; }.face-editor__object-list { max-height: min(420px, calc(100vh - 48px)); overflow-y: auto; }.face-editor__object-list small { float: right; }.face-editor__object-list .selected { color: #fff; background: #000; }.face-editor__menu-popover hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid #000; }.face-editor__menu-label { display: grid; gap: 3px; font-weight: bold; }.face-editor__menu-label select { min-width: 0; }.face-editor__status { align-self: center; min-width: 0; padding: 4px 8px; font-size: 0.9em; overflow-wrap: anywhere; }
 .face-editor details { border: 1px solid #000; background: #fff; }.face-editor summary { padding: 5px 7px; cursor: pointer; font-weight: bold; }.face-editor__section { display: grid; gap: 6px; padding: 7px; border-top: 1px solid #000; }.face-editor__availability { display: grid; gap: 4px; margin: 0; padding: 7px; border: 0; }.face-editor__availability label { display: block; }.face-editor__availability input { margin: 0 4px 0 0; }
+.face-editor__widget-options { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .face-editor__placeholder { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }.face-editor__placeholder button { text-align: center; }
 .face-editor__hint { margin: 0; font-size: 0.9em; }.face-editor__rule { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 4px; align-items: center; }
 .face-editor__translation { display: grid; grid-template-columns: 1fr auto; gap: 5px; padding: 6px; border: 1px solid #000; }.face-editor__translation label { grid-column: span 2; grid-template-columns: max-content minmax(0, 1fr); align-items: center; }.face-editor__translation input { min-width: 0; width: 100%; }

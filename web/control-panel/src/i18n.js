@@ -1760,6 +1760,7 @@ const loadingTranslations = [
 
 // Face Editor strings are kept together because the editor is a self-contained tool.
 export const faceEditorTranslations = {
+  editorWidgets: ["Live widgets","Widgets dynamiques","Widgets en vivo","Live-Widgets","Widget dinamici"],
   editorShop: ["Face shop","Boutique de cadrans","Tienda de esferas","Zifferblatt-Shop","Negozio quadranti"],
   editorCatalogUrl: ["Catalog URL","URL du catalogue","URL del catálogo","Katalog-URL","URL catalogo"],
   editorFetch: ["Load","Charger","Cargar","Laden","Carica"],

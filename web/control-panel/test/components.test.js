@@ -806,3 +806,20 @@ test("editor history restores local images, groups drags and branches after undo
   await nextTick();
   assert.equal(editor.canUndo, false);
 });
+
+test("widget presets create editable, undoable layers with valid firmware tokens", async t => {
+  const editor = await mount(t, Editor, undefined, undefined, "face");
+  for (const key of ["time", "date", "weather", "internal_temp", "timer_remaining"]) {
+    editor.widget.kind = key;
+    editor.widget.size = 32;
+    editor.widget.color = "#aabbcc";
+    editor.addWidget();
+    await nextTick();
+    assert.ok(editor.object.template.includes("{" + key + "}"));
+    assert.equal(editor.object.font_family, "lv_font_chicago_32");
+    assert.equal(editor.object.stroke, "#aabbcc");
+  }
+  editor.undo();
+  assert.equal(editor.project.objects.length, 4);
+  assert.equal(editor.object.template, "{internal_temp}{temperature_unit}");
+});

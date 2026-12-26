@@ -41,6 +41,7 @@ enum class Key : uint8_t
     InternalTemp,
     ExternalTemp,
     TemperatureUnit,
+    TimerRemaining,
     ExternalMin,
     ExternalMax,
 };
@@ -72,6 +73,7 @@ inline bool compile(char *source)
         "internal_temp",
         "external_temp",
         "temperature_unit",
+        "timer_remaining",
         "external_min",
         "external_max",
     };

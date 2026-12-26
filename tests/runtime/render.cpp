@@ -33,6 +33,10 @@ int main()
     assert(source[2] == static_cast<char>(face_render::Key::Hour));
     assert(source[5] == static_cast<char>(face_render::Key::Minute));
     assert(source[6] == 0);
+    char countdown[] = "{timer_remaining}";
+    assert(face_render::compile(countdown));
+    assert(countdown[0] == '{' && countdown[1] == static_cast<char>(face_render::Key::TimerRemaining));
+    assert(!countdown[2]);
     char broken[] = "{minute";
     assert(!face_render::compile(broken));
     auto condition = face_render::condition("!wifi_available and timer_active != false");

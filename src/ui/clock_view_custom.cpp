@@ -662,6 +662,8 @@ static bool custom_face_expand(UiContext &ctx,
         {
             snprintf(buffer, sizeof(buffer), "%.1f", snapshot.online.current_temperature); replacement = buffer;
         }
+        else if (key == face_render::Key::TimerRemaining)
+            replacement = snapshot.timer_active ? snapshot.timer_remaining : "--:--";
         else if (key == face_render::Key::TemperatureUnit)
             replacement = ctx.settings.temperature_unit == UI_TEMPERATURE_FAHRENHEIT
                 ? "\xC2\xB0" "F" : "\xC2\xB0" "C";
