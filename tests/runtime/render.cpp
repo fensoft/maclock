@@ -1,5 +1,6 @@
 #include <cassert>
 #include "face_render.h"
+#include "project_png.h"
 
 int main()
 {
@@ -33,6 +34,17 @@ int main()
     assert(source[2] == static_cast<char>(face_render::Key::Hour));
     assert(source[5] == static_cast<char>(face_render::Key::Minute));
     assert(source[6] == 0);
+    uint8_t ihdr[] = {137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
+                      0, 0, 0, 32, 0, 0, 0, 32};
+    assert(ProjectContract::matchesAtlas(ihdr, 16, 16, 2, 3));
+    assert(!ProjectContract::matchesAtlas(ihdr, 16, 16, 2, 2));
+    assert(!ProjectContract::matchesAtlas(ihdr, 17, 16, 2, 4));
+    assert(!ProjectContract::matchesAtlas(ihdr, 16, 16, 0, 4));
+    ihdr[16] = 1; // Do not truncate malicious 32-bit dimensions to uint16_t.
+    assert(!ProjectContract::matchesAtlas(ihdr, 16, 16, 2, 4));
+    ihdr[16] = 0;
+    ihdr[12] = 'X';
+    assert(!ProjectContract::matchesAtlas(ihdr, 16, 16, 2, 4));
     const uint16_t delays[] = {100, 200, 300};
     assert(face_render::spriteFrame(99, delays, 3) == 0);
     assert(face_render::spriteFrame(100, delays, 3) == 1);

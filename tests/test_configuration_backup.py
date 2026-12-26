@@ -165,6 +165,35 @@ class BackupTests(unittest.TestCase):
                 with urlopen(url + "?" + urlencode(dict(name=name)), timeout=4) as response:
                     self.assertEqual(json.load(response), json.loads(data))
 
+    def test_sprite_dimensions_checked_before_save_and_selection(self):
+        root = self.live / "clockface/mine"
+        manifest = root / "clockface.json"
+        atlas = root / "image.png"
+        # This built-in icon is 32 × 32: a 2 × 2 sheet of 16 × 16 cells.
+        shutil.copyfile(self.data / "loading/macintosh/plugin_0x18.png", atlas)
+        project = json.loads(manifest.read_bytes())
+        layer = dict(id="animation", type="image", template="image.png", x=8, y=8,
+                     width=16, height=16, sprite=dict(columns=2, delays_ms=[100, 200, 300]))
+        project["objects"] = [layer]
+        api = self.base.split("configuration/")[0] + "clockface/"
+
+        def save():
+            body = urlencode(dict(name="mine", json=json.dumps(project))).encode()
+            return urlopen(api + "project", body, timeout=5)
+
+        with save() as response:
+            self.assertTrue(json.load(response)["ok"])
+        original = manifest.read_bytes()
+        layer["width"] = 17
+        with self.assertRaises(HTTPError) as rejected:
+            save().close()
+        self.assertEqual(rejected.exception.code, 409)
+        self.assertEqual(manifest.read_bytes(), original)
+        shutil.copyfile(self.data / "loading/macintosh/boot.png", atlas)
+        with self.assertRaises(HTTPError) as rejected:
+            urlopen(api + "select", b"name=mine", timeout=5).close()
+        self.assertEqual(rejected.exception.code, 404)
+
     def test_urlencoded_project_payload_boundary(self):
         for kind, name in (("loading", "custom"), ("clockface", "mine")):
             path = f"{kind}/{name}/{kind}.json"
