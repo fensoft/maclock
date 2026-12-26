@@ -11,7 +11,7 @@ WifiService::State device;
 uint32_t now = UINT32_MAX - 20000, first_attempt;
 wl_status_t link = WL_DISCONNECTED;
 int attempts, lookups, forecasts, syncs, dns_requests, http_requests;
-bool dns, http, disabled;
+bool dns, http, disabled, automatic_reconnect = true;
 }
 
 WiFiClass WiFi;
@@ -42,9 +42,13 @@ IPAddress::IPAddress(uint8_t, uint8_t, uint8_t, uint8_t) {}
 String IPAddress::toString() const { return "127.0.0.1"; }
 wifi_mode_t WiFiClass::getMode() const { return mode_; }
 bool WiFiClass::mode(wifi_mode_t m) { mode_ = m; return true; }
-void WiFiClass::disconnect(bool, bool) { link = WL_DISCONNECTED; }
+void WiFiClass::disconnect(bool power_off, bool erase) {
+    assert(!erase);
+    if (attempts == 1) assert(!power_off); // Don't destroy the netif on a retry.
+    link = WL_DISCONNECTED;
+}
 wl_status_t WiFiClass::status() const { return link; }
-void WiFiClass::setAutoReconnect(bool) {}
+void WiFiClass::setAutoReconnect(bool enabled) { automatic_reconnect = enabled; }
 IPAddress WiFiClass::localIP() const { return {}; }
 int32_t WiFiClass::RSSI() const { return -42; }
 bool WiFiClass::softAP(const char *) { return mode_ == WIFI_AP; }
@@ -53,6 +57,8 @@ bool WiFiClass::softAPdisconnect(bool) { link = WL_DISCONNECTED; return true; }
 void WiFiClass::begin(const char *, const char *)
 {
     assert(!http && !dns && !wifi.snapshot().canUseServices());
+    assert(!automatic_reconnect);
+    if (attempts == 1) assert(mode_ == WIFI_STA);
     ++attempts;
     if (attempts == 1) first_attempt = now;
     if (attempts == 2) assert(now - first_attempt == 12050 + kConnectRetryMs);

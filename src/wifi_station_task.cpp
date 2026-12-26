@@ -3,12 +3,12 @@
 #include "runtime_metrics.h"
 #include <WiFi.h>
 
-void WifiService::State::disconnect_wifi()
+void WifiService::State::disconnect_wifi(bool power_off)
 {
     if (WiFi.getMode() != WIFI_MODE_NULL)
     {
-        WiFi.disconnect(true, false);
-        WiFi.mode(WIFI_OFF);
+        WiFi.disconnect(false, false);
+        if (power_off) WiFi.mode(WIFI_OFF);
     }
     lock_state();
     this->snapshot.connected = false;
@@ -48,8 +48,18 @@ void WifiService::State::responsive_delay(uint32_t duration_ms)
 void WifiService::State::begin_station_connection(const WifiSettings &settings)
 {
     set_status("Connecting to Wi-Fi...");
-    WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
+    if (!WiFi.mode(WIFI_STA))
+    {
+        set_status("Wi-Fi station initialization failed");
+#ifndef MACLOCK_LOCAL
+        Serial.printf("[WiFi] station init failed; internal free=%u\n",
+                      unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+#endif
+        return;
+    }
+    // This worker owns retries. Arduino's disconnected-event callback
+    // must not race us to reconfigure a station that is being stopped.
+    WiFi.setAutoReconnect(false);
     WiFi.begin(settings.ssid, settings.password);
 }
 
@@ -128,7 +138,13 @@ void WifiService::State::run_station()
                     continue;
                 }
                 connection_pending = false;
-                disconnect_wifi();
+#ifndef MACLOCK_LOCAL
+                Serial.printf("[WiFi] association timeout; status=%d internal free=%u\n",
+                              int(WiFi.status()), unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+#endif
+                // Keep the netif alive across association timeouts. Its
+                // event callbacks can still be draining on the other core.
+                disconnect_wifi(false);
                 set_status("Offline - retrying soon");
                 connection_retry.failed(now);
                 continue;

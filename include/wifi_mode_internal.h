@@ -78,7 +78,7 @@ struct WifiService::State
     // Exclusively owned by the station worker.
     void run_station();
     void begin_station_connection(const WifiSettings &settings);
-    void disconnect_wifi();
+    void disconnect_wifi(bool power_off = true);
     void cache_station_details(bool connected);
     void responsive_delay(uint32_t duration_ms);
     bool geocode_city(WifiSettings &settings);
