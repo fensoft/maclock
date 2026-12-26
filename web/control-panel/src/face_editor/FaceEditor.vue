@@ -54,7 +54,6 @@ const previewScale = ref(2);
 const drag = ref(null);
 const imageCache = createImageCache();
 const glyphs = new Map();
-const pendingGlyphs = new Set();
 const project = ref({
   format: projectFormat.value, version: 1, name: isLoading.value ? "Untitled Loading Screen" : "Untitled Face",
   width: W, height: H, background: "#ffffff", random_interval_seconds: 60, translations: {}, objects: [],
@@ -217,19 +216,40 @@ function previewLines(item) {
   return format(randomText(item)).split(/\{newline\}|\n/);
 }
 function requestGlyph(font, code) {
-  const key = `${font}:${code}`; if (glyphs.has(key) || pendingGlyphs.has(key)) return glyphs.get(key);
-  pendingGlyphs.add(key); fetchClockFaceGlyph(font, code).then((glyph) => { if (glyph) glyphs.set(key, glyph); }).catch(() => {}).finally(() => { pendingGlyphs.delete(key); render(); }); return null;
+  const key = `${font}:${code}`;
+  if (glyphs.has(key)) return glyphs.get(key);
+  // A null entry covers pending, offline and demo requests. Only a usable
+  // bitmap can improve the fallback and therefore needs another paint.
+  glyphs.set(key, null);
+  fetchClockFaceGlyph(font, code).then(glyph => {
+    if (lifecycle.signal.aborted || typeof glyph?.pixels !== "string" ||
+        !Number.isFinite(glyph.advance) || glyph.pixels.length !== glyph.width * glyph.height) return;
+    glyphs.set(key, glyph);
+    render();
+  }).catch(() => { /* Keep the browser fallback for this editor session. */ });
+  return null;
 }
 function pixelText(ctx, item) {
   const font = item.font_family || "lv_font_chicago_8"; const lines = previewLines(item);
   const fallback = Number(item.font_size) || 8;
   const rgb = color(item.stroke || "#000");
   lines.forEach((line, lineIndex) => {
-    const run = [...line].map((character) => ({ glyph: requestGlyph(font, Math.min(0xFF, character.codePointAt(0))) }));
-    const width = run.reduce((total, entry) => total + (entry.glyph ? entry.glyph.advance : fallback), 0);
+    const run = [...line].map((character) => ({ character, glyph: requestGlyph(font, Math.min(0xFF, character.codePointAt(0))) }));
+    const width = run.reduce((total, entry) => total + (entry.glyph ? entry.glyph.advance : Math.ceil(fallback * 0.62)), 0);
     let x = Number(item.x) || 0; if (item.align === "center") x += ((Number(item.width) || 0) - width) / 2; if (item.align === "right") x += (Number(item.width) || 0) - width;
     for (const entry of run) {
-      const glyph = entry.glyph; if (!glyph) { x += fallback; continue; }
+      const glyph = entry.glyph;
+      if (!glyph) {
+        const advance = Math.ceil(fallback * 0.62);
+        ctx.save();
+        ctx.fillStyle = item.stroke || "#000000";
+        ctx.textBaseline = "top";
+        ctx.font = fallback + "px monospace";
+        ctx.fillText(entry.character, x, (Number(item.y) || 0) + lineIndex * fallback, advance);
+        ctx.restore();
+        x += advance;
+        continue;
+      }
       const top = Math.round((Number(item.y) || 0) + lineIndex * glyph.lineHeight + glyph.lineHeight - glyph.baseLine - glyph.height - glyph.offsetY);
       for (let y = 0; y < glyph.height; y += 1) for (let px = 0; px < glyph.width; px += 1) if (glyph.pixels[y * glyph.width + px] === "1") { ctx.fillStyle = `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})`; ctx.fillRect(Math.floor(x + glyph.offsetX + px), top + y, 1, 1); }
       x += glyph.advance;
@@ -257,12 +277,20 @@ function objectBounds(item) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   lines.forEach((line, lineIndex) => {
     const run = [...line].map((character) => requestGlyph(font, Math.min(0xFF, character.codePointAt(0))));
-    const textWidth = run.reduce((total, glyph) => total + (glyph ? glyph.advance : fallback), 0);
+    const textWidth = run.reduce((total, glyph) => total + (glyph ? glyph.advance : Math.ceil(fallback * 0.62)), 0);
     let cursor = x;
     if (item.align === "center") cursor += (w - textWidth) / 2;
     if (item.align === "right") cursor += w - textWidth;
     for (const glyph of run) {
-      if (!glyph) { cursor += fallback; continue; }
+      if (!glyph) {
+        const top = y + lineIndex * fallback;
+        minX = Math.min(minX, cursor);
+        minY = Math.min(minY, top);
+        cursor += Math.ceil(fallback * 0.62);
+        maxX = Math.max(maxX, cursor);
+        maxY = Math.max(maxY, top + fallback);
+        continue;
+      }
       const top = Math.round(y + lineIndex * glyph.lineHeight + glyph.lineHeight - glyph.baseLine - glyph.height - glyph.offsetY);
       minX = Math.min(minX, Math.floor(cursor + glyph.offsetX));
       minY = Math.min(minY, top);
@@ -889,7 +917,7 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
     </Teleport>
     <input ref="upload" class="visually-hidden" type="file" :accept="isLoading ? 'image/png,image/jpeg,image/svg+xml' : 'image/png,image/jpeg,image/svg+xml,image/gif'" @change="addImage"><input ref="archiveUpload" class="visually-hidden" type="file" accept="application/zip,.zip" @change="importArchive">
     <div class="face-editor__layout">
-      <div ref="preview" class="face-editor__preview"><canvas ref="canvas" width="304" height="224" :style="{ width: `${W * previewScale}px` }" @pointerdown="beginDrag" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="endDrag" /></div>
+      <div ref="preview" class="face-editor__preview"><canvas ref="canvas" class="face-editor__main-canvas" width="304" height="224" :style="{ width: `${W * previewScale}px` }" @pointerdown="beginDrag" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="endDrag" /></div>
       <aside class="face-editor__properties">
         <details><summary>{{ projectLabel }}</summary><div class="face-editor__section"><p v-if="isLoading" class="face-editor__hint">{{ t('faceEditorBootRenderingHelp') }}</p><label>{{ t('faceEditorName') }} <input v-model="project.name"></label><label>{{ t('faceEditorId') }} <input :value="selectedFace" readonly></label><label>{{ t('faceEditorBackground') }} <input v-model="project.background"></label><label v-if="isLoading">{{ t('sound') }} <select v-model="project.sound"><option value="">{{ t('faceEditorNone') }}</option><option v-for="sound in sounds" :key="sound.path" :value="sound.path">{{ sound.name }}</option></select></label><label v-if="isLoading">{{ t('faceEditorSoundVolume') }} <input v-model.number="project.sound_volume" type="number" min="10" max="100"></label><label>{{ t('faceEditorRandomEvery') }} <input v-model.number="project.random_interval_seconds" type="number" min="1"></label></div></details>
         <details><summary>{{ t('faceEditorTranslations') }}</summary><div class="face-editor__section"><p class="face-editor__hint">{{ t('faceEditorTranslationsHelp') }}</p><div v-for="([key, entry]) in translationEntries" :key="key" class="face-editor__translation"><strong>{{ key }}</strong><button type="button" :title="t('faceEditorRemoveTranslation')" @click="removeTranslation(key)">−</button><label>EN <input v-model="entry.en"></label><label>FR <input v-model="entry.fr"></label><label>ES <input v-model="entry.es"></label><label>DE <input v-model="entry.de"></label><label>IT <input v-model="entry.it"></label></div><button type="button" @click="addTranslation">{{ t('faceEditorAddTranslation') }}</button></div></details>

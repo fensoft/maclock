@@ -81,7 +81,7 @@ class PanelBrowser(unittest.TestCase):
                     self.assertLessEqual(result["duration"], 0.001)
                     self.assertEqual(result["scroll"], "auto")
                     if name in ("faceEditor", "loadingEditor"):
-                        bounds = page.locator(".face-editor canvas").bounding_box()
+                        bounds = page.locator(".face-editor__main-canvas").bounding_box()
                         self.assertGreater(bounds["width"], 240)
                         self.assertLessEqual(bounds["x"] + bounds["width"], width)
                         self.assertAlmostEqual(bounds["height"], bounds["width"] * 224 / 304, delta=1)
@@ -116,7 +116,7 @@ class PanelBrowser(unittest.TestCase):
         # Compose each expected crop from the actual background with the
         # weather layer hidden, and the corresponding project-local PNG.
         page.evaluate("""async () => {
-          const preview = document.querySelector(".face-editor canvas").getContext("2d");
+          const preview = document.querySelector(".face-editor__main-canvas").getContext("2d");
           const background = preview.getImageData(267, 164, 12, 12);
           const expected = {};
           for (const key of ["sunny", "cloudy", "rainy"]) {
@@ -144,10 +144,10 @@ class PanelBrowser(unittest.TestCase):
         page = self.panel(0, 1000)
         page.evaluate("localStorage.setItem('maclock.loading-editor.last-screen', 'macintosh')")
         page.locator('[data-app="loadingEditor"]').press("Enter")
-        page.locator(".face-editor canvas").wait_for()
+        page.locator(".face-editor__main-canvas").wait_for()
         page.evaluate("""() => {
           window.modulePixels = () => {
-            const context = document.querySelector(".face-editor canvas").getContext("2d");
+            const context = document.querySelector(".face-editor__main-canvas").getContext("2d");
             return Array.from(new Uint32Array(context.getImageData(8, 184, 32, 32).data.buffer));
           };
         }""")

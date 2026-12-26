@@ -846,3 +846,24 @@ test("restricted Maclock Plus panes discard private data on close and when acces
   assert.equal(pane.data, null);
   assert.match(pane.status, /Unlock/);
 });
+
+test("failed and missing glyphs are cached and painted locally without request loops", async t => {
+  const calls = [];
+  const editor = await mount(t, Editor, path => {
+    if (!path.includes("/glyph?")) return;
+    calls.push(path);
+    if (path.endsWith("__65")) throw new Error("offline");
+    return json(null);
+  });
+  const letters = [];
+  document.createElement = () => ({ getContext: () => ({ fillStyle: "#121212" }) });
+  const ctx = { save() {}, restore() {}, fillText: letter => letters.push(letter) };
+  const layer = { type: "text", template: "AB", font_size: 24, width: 100, x: 0, y: 0 };
+  editor.pixelText(ctx, layer);
+  await flush();
+  letters.length = 0;
+  editor.pixelText(ctx, layer);
+  await flush();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(letters, ["A", "B"]);
+});
