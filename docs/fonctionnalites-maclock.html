@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maclock — Choisir les fonctionnalités</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#171817;background:#e6e8e4 radial-gradient(#bfc3bc .8px,transparent 1px) 0 0/5px 5px;font:15px/1.45 system-ui,sans-serif}
+main{width:min(980px,96%);margin:3vh auto 12vh;background:white;border:2px solid;box-shadow:4px 4px #171817}
+header{position:sticky;top:0;background:#fff;z-index:1;border-bottom:1px solid}
+h1{display:flex;align-items:center;gap:12px;padding:7px 10px;margin:0;font-size:16px;border-bottom:1px solid;text-align:center}
+h1:before,h1:after{content:"";flex:1;height:17px;background:repeating-linear-gradient(#171817 0 1px,transparent 1px 3px)}
+nav{display:flex;gap:9px;flex-wrap:wrap;align-items:center;padding:13px 15px 8px}input,button,select{font:inherit;color:inherit;accent-color:#145c44}
+button,select,input[type=search]{background:white;padding:7px 11px;border:1px solid #222;border-radius:5px;min-height:37px}
+button,select{cursor:pointer;box-shadow:1px 2px #191919}button:active{transform:translateY(1px);box-shadow:none}
+button:disabled{opacity:.5;cursor:default}#copy{background:#163e32;color:white;font-weight:600}input[type=search]{min-width:120px;width:160px;flex:1}
+#info{margin:0;padding:4px 15px 10px;font-size:13px;color:#434940}#count{font-variant-numeric:tabular-nums;font-weight:bold}
+table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}th,td{padding:10px 14px;border-bottom:1px solid #d5d8d1}thead{background:#fafbf8;font-size:13px}
+th:first-child{width:36%}tbody tr{cursor:pointer}tbody tr:hover{background:#f3f5ef}tbody tr.chosen{background:#e2f4e9;color:#103e2b}
+tr.group th{background:#e5e7e2;border-block:1px solid #9fa299;font:700 12px/1.5 system-ui;letter-spacing:1.2px;text-transform:uppercase;padding:7px 14px}
+tr.group{cursor:default}label{cursor:pointer;display:flex;align-items:center;gap:12px}input[type=checkbox]{width:19px;height:19px;flex:none;margin:0}td{color:#434740}#empty{padding:20px;text-align:center}textarea{width:100%;padding:12px;font:inherit}
+@media(max-width:670px){body{font-size:14px}main{width:100%;margin:0;border:0}nav{gap:7px;padding:9px}nav input[type=search]{flex-basis:45%}select{max-width:48%}button,select{font-size:13px;padding:6px}#count{margin-right:auto}thead{display:none}tbody tr,tbody th,tbody td{display:block;width:100%!important}tbody th{border:0;padding:10px 12px 3px}td{padding:0 12px 10px 43px}#info{padding:3px 9px 7px;font-size:12px}}
+</style>
+<main>
+<header>
+<h1>Maclock · Fonctionnalités restantes</h1>
+<nav>
+<input type="search" id="search" placeholder="Rechercher…" aria-label="Rechercher une fonctionnalité">
+<select id="category" aria-label="Catégorie"><option value="">Toutes les catégories</option></select>
+<span id="count" aria-live="polite"></span>
+<button id="filter" aria-pressed="false">Ma sélection</button>
+<button id="copy" disabled>Copier mes choix</button>
+</nav>
+<p id="info" role="status"></p>
+<textarea hidden id="manual" rows="4" aria-label="Sélection à copier manuellement" readonly></textarea>
+</header>
+<table aria-label="Fonctionnalités proposées"><thead><tr><th>Fonctionnalité</th><th>Description</th></tr></thead><tbody id="list"></tbody></table>
+<p id="empty" hidden>Aucun résultat.</p>
+</main>
+<script>
+const groups = {
+"Mes favoris":[
+["Clavier et souris web","Piloter Mini vMac depuis un téléphone ou un ordinateur."]],
+"Horloge et réveil":[
+["Réveil intelligent","Avancer le réveil selon la météo ou le calendrier."],
+["Mode vacances","Suspendre les alarmes jusqu’à une date choisie."],
+["Ignorer demain","Sauter uniquement la prochaine sonnerie d’une alarme."],
+["Réveil avec défi","Résoudre un calcul ou manipuler la disquette pour couper la sonnerie."]],
+"Connectivité et domotique":[
+["Synchronisation multi-Maclock","Partager cadrans et réglages entre plusieurs appareils."]],
+"Rétro et loisirs":[
+["Gestionnaire de disquettes","Choisir les images disque avant de lancer Mini vMac."],
+["Sauvegarde d’état","Suspendre puis reprendre une session émulée, si la mémoire le permet."]],
+"Matériel et capteurs":[
+["Indicateur de batterie","Afficher charge, tension, autonomie estimée et alertes."],
+["Lever et coucher du soleil","Adapter la luminosité aux horaires du soleil selon le lieu."],
+["Économie d’énergie","Réduire les animations et la fréquence des connexions réseau."]]
+};
+const $=id=>document.getElementById(id);
+const key="maclock.feature-selection.v1";
+const names=Object.values(groups).flat().map(([name])=>name);
+const selected=new Set();
+let only=false, saved=true;
+try{for(const n of JSON.parse(localStorage.getItem(key)||"[]"))if(names.includes(n))selected.add(n)}catch{saved=false}
+const fold=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+for(const group of Object.keys(groups)) $("category").add(new Option(group,group));
+function status(){
+ $("count").textContent=selected.size+" / "+names.length;
+ $("copy").disabled=!selected.size;
+ $("filter").textContent=only?"Tout afficher":"Ma sélection";
+ $("filter").setAttribute("aria-pressed",String(only));
+ $("info").textContent=saved?"Clique sur une ligne pour la cocher. Tes choix sont conservés dans ce navigateur.":"Stockage indisponible : copie tes choix avant de fermer.";
+ $("manual").hidden=true;
+}
+function render(){
+ const list=$("list");list.replaceChildren();
+ const q=fold($("search").value.trim());
+ for(const [group,items] of Object.entries(groups)){
+  if($("category").value && $("category").value!==group)continue;
+  const rows=items.filter(([n,d])=>(!only||selected.has(n))&&fold(n+" "+d).includes(q));
+  if(!rows.length)continue;
+  const head=list.insertRow();head.className="group";
+  const title=document.createElement("th");title.colSpan=2;title.textContent=group;head.append(title);
+  for(const [n,d] of rows){
+   const row=list.insertRow(), name=document.createElement("th"), label=document.createElement("label"), box=document.createElement("input");
+   name.scope="row";box.type="checkbox";box.checked=selected.has(n);
+   row.classList.toggle("chosen",box.checked);
+   label.append(box,n);name.append(label);row.append(name);row.insertCell().textContent=d;
+   row.onclick=e=>{if(!label.contains(e.target))box.click()};
+   box.onchange=()=>{
+    if(box.checked)selected.add(n);else selected.delete(n);
+    try{localStorage.setItem(key,JSON.stringify([...selected]));saved=true}catch{saved=false}
+    row.classList.toggle("chosen",box.checked);
+    if(only)render();else status();
+   };
+  }
+ }
+ $("empty").hidden=!!list.rows.length;
+ $("empty").textContent=only&&!selected.size?"Aucune sélection. Clique sur « Tout afficher » pour choisir.":"Aucun résultat pour ce filtre.";
+ status();
+}
+$("search").oninput=render;$("category").onchange=render;
+$("filter").onclick=()=>{only=!only;$("search").value="";$("category").value="";render()};
+$("copy").onclick=async()=>{
+ const text=[...selected].map(n=>"- "+n).join("\n");
+ try{await navigator.clipboard.writeText(text);$("info").textContent="Sélection copiée. Colle-la dans la conversation."}
+ catch{$("manual").value=text;$("manual").hidden=false;$("manual").select();$("info").textContent="Copie le texte sélectionné avec ⌘C ou Ctrl+C."}
+};
+render();
+</script>
+</html>
