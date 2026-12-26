@@ -1,5 +1,6 @@
 #include "runtime_metrics.h"
 #include "display_service.h"
+#include "palette.h"
 #include "face_render.h"
 #include "src/draw/lv_draw_buf_private.h"
 #include "src/misc/cache/instance/lv_image_cache.h"
@@ -133,6 +134,14 @@ void DisplayService::flush(
         lv_display_get_user_data(display));
     const uint32_t width = area->x2 - area->x1 + 1;
     const uint32_t height = area->y2 - area->y1 + 1;
+
+    // LVGL uses disposable partial draw buffers in both transfer modes.
+    if (self->palette_)
+    {
+        auto *words = reinterpret_cast<uint16_t *>(pixels);
+        for (size_t i = 0; i < width * height; ++i)
+            words[i] = palettePixel(self->palette_, words[i]);
+    }
 
     if (!self->display_cleared_)
     {

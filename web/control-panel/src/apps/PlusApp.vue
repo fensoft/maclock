@@ -59,6 +59,12 @@ const l = (...values) => values[props.language] || values[0];
         <input type="datetime-local" required min="2000-01-01T00:00" max="2099-12-31T23:59" v-model="data.target">
       </label>
     </PlusPane>
+    <PlusPane section="theme" :language="language" :title="l('Display theme','Thème système','Tema de pantalla','Bildschirmthema','Tema schermo')" v-slot="{ data }">
+      <label v-for="(label, name) in {classic:l('Classic','Classique','Clásico','Klassisch','Classico'), dark:l('Negative','Négatif','Negativo','Negativ','Negativo'), amber:l('Amber','Ambre','Ámbar','Bernstein','Ambra'), green:l('Phosphor','Phosphore','Fósforo','Phosphor','Fosforo'), paper:l('Paper','Papier','Papel','Papier','Carta')}" :key="name" style="display:flex;align-items:center">
+        <input type="radio" v-model="data.mode" :value="name">
+        <span :style="{background:['dark','green','amber'].includes(name)?'#111':'#fff',color:({green:'#6f9',amber:'#fb3',dark:'#fff',classic:'#2255bb'})[name]||'#111',padding:'4px 12px',border:'1px solid #111'}">12:34</span>{{label}}
+      </label>
+    </PlusPane>
   </div>
 </template>
 <style>

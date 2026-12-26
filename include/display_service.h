@@ -18,6 +18,12 @@ class DisplayService
 public:
     DisplayService() = default;
 
+    void setPalette(int mode)
+    {
+        if (mode == palette_) return;
+        palette_ = mode;
+        if (display_) lv_obj_invalidate(lv_screen_active());
+    }
     void beginPanel();
     void beginLvgl();
     void beginLvglInput();
@@ -50,6 +56,7 @@ private:
     uint8_t *display_buffer_ = nullptr;
     es8311_handle_t codec_ = nullptr;
     AudioOutputI2S *audio_output_ = nullptr;
+    int palette_ = 0;
     bool display_cleared_ = false;
 #ifdef MACLOCK_DISPLAY_DMA
     face_render::DmaTransfer transfer_;

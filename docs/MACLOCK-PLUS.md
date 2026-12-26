@@ -36,3 +36,9 @@ cities change daylight saving time on different dates.
 Choose a label and target date in the clock’s local time. The desktop on the
 clock shows remaining days and hh:mm:ss. Invalid RTC time gives a dash, not a
 false countdown. The target persists on restart and stops at zero.
+
+## Display palettes
+
+Classic preserves RGB565. Negative, amber, green phosphor and grayscale paper
+are applied to all LVGL windows and faces at flush time. They never alter saved
+images, calibration or the emulator's own display path.

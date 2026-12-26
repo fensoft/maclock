@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstring>
 
+#include "palette.h"
 namespace
 {
 bool validAction(const char *name)
@@ -42,6 +43,8 @@ void Companion::begin()
         deserializeJson(world, R"({"cities":[{"name":"Local","offset":0}]})");
     if (!writable || deserializeJson(countdown, store.getString("countdown", "").c_str()))
         deserializeJson(countdown, R"({"title":"","target":""})");
+    if (!writable || deserializeJson(theme, store.getString("theme", "").c_str()))
+        deserializeJson(theme, R"({"mode":"classic"})");
     auto &server = app.controlPanel().state().server;
     auto module = [this, &server](const char *key) {
         const String path = String("/api/plus/") + key;
@@ -63,9 +66,11 @@ void Companion::begin()
         server.on(path.c_str(), HTTP_POST, [serve] { serve(true); });
     };
     module("floppy");
+    module("theme");
     module("countdown");
     module("world");
     module("pomodoro");
+    app.display().setPalette(std::max(0, paletteId(theme["mode"] | "")));
     for (auto *command : {"start", "pause", "reset"})
     {
         const String path = String("/api/plus/pomodoro/") + command;
@@ -169,6 +174,15 @@ bool Companion::configure(const String &key, JsonDocument &data, bool write)
         if (!save("countdown", data)) return false;
         redraw = true;
         return countdown.set(data);
+    }
+    if (key == "theme")
+    {
+        if (!write) return data.set(theme);
+        if (paletteId(data["mode"] | "") < 0) return false;
+        if (!save("theme", data)) return false;
+        redraw = true;
+        app.display().setPalette(paletteId(data["mode"] | ""));
+        return theme.set(data);
     }
     return false;
 }

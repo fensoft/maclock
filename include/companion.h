@@ -46,6 +46,8 @@ private:
     JsonDocument world;
     static uint32_t deadline(const char *text);
     JsonDocument countdown;
+
+    JsonDocument theme;
     bool configure(const String &key, JsonDocument &data, bool write);
     bool save(const char *key, const JsonDocument &data);
     void action(const char *name);
