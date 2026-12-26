@@ -25,3 +25,19 @@ Only `layout` is required: `digital`, `analog` or `segment`. Use six-digit hex
 colors and up to three fields from the supplied vocabulary. The editor rejects
 unexpected keys, image URLs and executable content, builds layers locally and
 checks the project contract before offering to replace the current draft.
+
+## Face shop
+
+The four bundled designs work offline. To load another collection enter
+an HTTPS catalog URL and click Load. The URL must permit CORS GET requests.
+Use a JSON object with a `faces` array of 1–24 designs in the format above
+(up to 32 KiB). For example:
+
+```json
+{"faces":[{"name":"Sunrise","layout":"digital","accent":"#df7128","fields":["date"]}]}
+```
+
+The preview uses the same layers and fonts as the editor. **Install** creates
+a new project without overwriting an existing ID or switching the active face.
+**Edit** starts an independent draft. Clear the URL and select Built-in to
+return to the offline catalog.

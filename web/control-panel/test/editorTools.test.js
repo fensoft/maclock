@@ -54,3 +54,21 @@ test("generator endpoint gets only the request and a constrained design vocabula
   assert.throws(() => designFace({ layout: "digital", fields: ["{x}"] }));
   assert.throws(() => designFace({ layout: "digital", objects: [{ type: "image" }] }));
 });
+
+import { catalogFaces, offlineFaces, installFace } from "../src/face_editor/catalog.js";
+
+test("shop has offline previews and validates all remote designs before installation", async () => {
+  const designs = offlineFaces();
+  assert.ok(designs.length >= 3);
+  assert.ok(designs.every(project => !projectError(project, false)));
+  assert.throws(() => catalogFaces({ faces: [{ layout: "digital", name: "Nice", image: "https://example.test" }] }));
+  assert.throws(() => catalogFaces({ faces: Array(25).fill({ layout: "digital" }) }));
+  let published;
+  const name = await installFace(designs[0], ["paper"], async (...args) => {
+    published = args;
+    return { ok: true };
+  });
+  assert.equal(name, "paper_2");
+  assert.deepEqual(published, [name, JSON.stringify(designs[0]), true]);
+  await assert.rejects(installFace(designs[0], [], async () => ({ ok: false })));
+});

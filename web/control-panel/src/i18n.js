@@ -1760,6 +1760,13 @@ const loadingTranslations = [
 
 // Face Editor strings are kept together because the editor is a self-contained tool.
 export const faceEditorTranslations = {
+  editorShop: ["Face shop","Boutique de cadrans","Tienda de esferas","Zifferblatt-Shop","Negozio quadranti"],
+  editorCatalogUrl: ["Catalog URL","URL du catalogue","URL del catálogo","Katalog-URL","URL catalogo"],
+  editorFetch: ["Load","Charger","Cargar","Laden","Carica"],
+  editorBuiltIn: ["Built-in","Intégrés","Integradas","Integriert","Integrati"],
+  editorInstall: ["Install","Installer","Instalar","Installieren","Installa"],
+  editorInstalled: ["Installed as {name}","Installé sous {name}","Instalada como {name}","Als {name} installiert","Installato come {name}"],
+  editorCatalogError: ["Cannot load this catalog.","Impossible de charger ce catalogue.","No se puede cargar este catálogo.","Katalog kann nicht geladen werden.","Impossibile caricare il catalogo."],
   editorDesign: ["Design from a description","Créer à partir d’une description","Crear a partir de una descripción","Entwurf per Beschreibung","Crea da una descrizione"],
   editorPrompt: ["Dark blue analog clock with seconds and weather","Horloge sombre bleue à aiguilles avec secondes et météo","Reloj analógico oscuro azul con segundos y clima","Dunkle blaue Analoguhr mit Sekunden und Wetter","Orologio analogico scuro blu con secondi e meteo"],
   editorEndpoint: ["Optional AI endpoint","URL d’IA facultative","URL de IA opcional","Optionale KI-URL","URL IA facoltativo"],

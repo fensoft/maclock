@@ -1,4 +1,6 @@
 <script setup>
+import FaceShop from "./FaceShop.vue";
+import { shallowRef } from "vue";
 import GeneratorTool from "./GeneratorTool.vue";
 import LetteringTool from "./LetteringTool.vue";
 import { maxArchive, readProjectArchive, zipEntries } from "./archive";
@@ -262,10 +264,16 @@ function ensureImage(item, context, cacheId = item.id) {
   return image;
 }
 function color(input) { const probe = document.createElement("canvas").getContext("2d"); probe.fillStyle = input; const hex = probe.fillStyle; const bits = hex.match(/[\da-f]{2}/gi); return bits ? bits.map((v) => parseInt(v, 16)) : [0, 0, 0]; }
+const shopPreview = shallowRef(null);
 function render() {
-  const el = canvas.value; if (!el) return; const ctx = el.getContext("2d");
-  ctx.imageSmoothingEnabled = false; ctx.fillStyle = project.value.background || "#fff"; ctx.fillRect(0, 0, W, H);
-  project.value.objects.forEach((item) => {
+  drawProject(canvas.value, project.value, true);
+  if (shopPreview.value) drawProject(shopPreview.value.canvas, shopPreview.value.project, false);
+}
+function drawProject(el, shown, selection) {
+  if (!el) return;
+  const ctx = el.getContext("2d");
+  ctx.imageSmoothingEnabled = false; ctx.fillStyle = shown.background || "#fff"; ctx.fillRect(0, 0, W, H);
+  shown.objects.forEach((item) => {
     if (item.editor?.hidden || !isVisible(item.visible_if)) return;
     const x = Number(item.x) || 0, y = Number(item.y) || 0, w = Number(item.width) || 0, h = Number(item.height) || 0;
     ctx.lineWidth = Number(item.stroke_width) || 1; ctx.strokeStyle = item.stroke || "#000"; ctx.fillStyle = item.fill || "transparent";
@@ -294,7 +302,7 @@ function render() {
       }
     }
   });
-  if (object.value) { const bounds = objectBounds(object.value); ctx.save(); ctx.setLineDash([2, 2]); ctx.strokeStyle = "#147ef5"; ctx.strokeRect(bounds.x - 2, bounds.y - 2, bounds.w + 4, bounds.h + 4); ctx.restore(); }
+  if (selection && object.value) { const bounds = objectBounds(object.value); ctx.save(); ctx.setLineDash([2, 2]); ctx.strokeStyle = "#147ef5"; ctx.strokeRect(bounds.x - 2, bounds.y - 2, bounds.w + 4, bounds.h + 4); ctx.restore(); }
 }
 function pointer(event) { const rect = canvas.value.getBoundingClientRect(); return { x: Math.floor((event.clientX - rect.left) * W / rect.width), y: Math.floor((event.clientY - rect.top) * H / rect.height) }; }
 function beginDrag(event) { if (!object.value || object.value.editor?.locked) return; const p = pointer(event), item = object.value; if (p.x < item.x || p.x > item.x + item.width || p.y < item.y || p.y > item.y + item.height) return; drag.value = { p, x: Number(item.x), y: Number(item.y) }; canvas.value.setPointerCapture(event.pointerId); }
@@ -506,7 +514,7 @@ function adoptDesign(design) {
   if (isLoading.value || projectError(design, false)) return;
   if ((selectedFace.value || project.value.objects.length) && !window.confirm(t("editorReplace"))) return;
   newProject();
-  project.value = design;
+  project.value = JSON.parse(JSON.stringify(design));
   selected.value = design.objects.findIndex(layer => layer.type === "text");
   resetHistory();
 }
@@ -815,6 +823,8 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
       <aside class="face-editor__properties">
         <details><summary>{{ projectLabel }}</summary><div class="face-editor__section"><p v-if="isLoading" class="face-editor__hint">{{ t('faceEditorBootRenderingHelp') }}</p><label>{{ t('faceEditorName') }} <input v-model="project.name"></label><label>{{ t('faceEditorId') }} <input :value="selectedFace" readonly></label><label>{{ t('faceEditorBackground') }} <input v-model="project.background"></label><label v-if="isLoading">{{ t('sound') }} <select v-model="project.sound"><option value="">{{ t('faceEditorNone') }}</option><option v-for="sound in sounds" :key="sound.path" :value="sound.path">{{ sound.name }}</option></select></label><label v-if="isLoading">{{ t('faceEditorSoundVolume') }} <input v-model.number="project.sound_volume" type="number" min="10" max="100"></label><label>{{ t('faceEditorRandomEvery') }} <input v-model.number="project.random_interval_seconds" type="number" min="1"></label></div></details>
         <details><summary>{{ t('faceEditorTranslations') }}</summary><div class="face-editor__section"><p class="face-editor__hint">{{ t('faceEditorTranslationsHelp') }}</p><div v-for="([key, entry]) in translationEntries" :key="key" class="face-editor__translation"><strong>{{ key }}</strong><button type="button" :title="t('faceEditorRemoveTranslation')" @click="removeTranslation(key)">−</button><label>EN <input v-model="entry.en"></label><label>FR <input v-model="entry.fr"></label><label>ES <input v-model="entry.es"></label><label>DE <input v-model="entry.de"></label><label>IT <input v-model="entry.it"></label></div><button type="button" @click="addTranslation">{{ t('faceEditorAddTranslation') }}</button></div></details>
+        <FaceShop v-if="!isLoading" :t="t" :existing="savedFaces" @installed="refreshSavedFaces"
+          @preview="shopPreview = $event; render()" @design="adoptDesign" />
         <GeneratorTool v-if="!isLoading" :t="t" @design="adoptDesign" />
         <LetteringTool :t="t" @insert="addLettering" />
         <template v-if="object">
