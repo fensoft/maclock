@@ -72,3 +72,10 @@ Choose up to 12 installed MP3s in playback order, or leave the list empty for
 all sounds. Use the clock’s Jukebox page to play, stop, skip or go back.
 The bars indicate decoded sample peaks, not the physical speaker volume.
 Playback stops at the end of the list, on leaving the page or on interruption.
+
+## Interactive diagnostics
+
+From the Diagnostics page inside Plus, move the encoder, touch the upper area
+and check the live switch levels. RGB cycles red, green, blue, white and black.
+I2C probes the known board addresses on demand. Sound plays the stock effect
+and returns to the input monitor. This does not write calibration or format storage.

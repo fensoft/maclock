@@ -248,6 +248,36 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         if (count) { caption(0, "|<<"); caption(1, playing ? tr("Stop") : tr("Play")); caption(2, ">>|"); }
         return;
     }
+    if (page == Checkup)
+    {
+        caption(0, ""); caption(1, "");
+        lv_label_set_text(title, tr("Diagnostics"));
+        caption(0, "RGB"); caption(1, "I2C"); caption(2, tr("Sound"));
+        if (testPage == 1)
+        {
+            static const unsigned colors[] = {0xff0000, 0x00ff00, 0x0000ff, 0xffffff, 0};
+            static const char *const labels[] = {"R","G","B","W","K"};
+            lv_obj_set_style_bg_color(panel, lv_color_hex(colors[testColor]), 0);
+            if (testColor >= 2 && testColor != 3)
+                for (auto *label : {title,value,detail}) lv_obj_set_style_text_color(label, lv_color_white(), 0);
+            lv_label_set_text(value, labels[testColor]);
+            lv_label_set_text(detail, "RGB / 5");
+        }
+        else if (testPage == 2)
+        {
+            lv_label_set_text(value, "I2C");
+            lv_label_set_text(detail, addresses[0] ? addresses : "--");
+        }
+        else
+        {
+            lv_label_set_text_fmt(value, "%d : %d", int(touch_last_x), int(touch_last_y));
+            lv_label_set_text_fmt(detail, "FT6336 %s  /  ENC %d  /  F %d\nCLK %d   ALM %d   AUDIO %d",
+                app.touchscreenAvailable() ? "OK" : "--", app.input().encoderPosition(),
+                !digitalRead(GPIO_FLOPPY), !digitalRead(GPIO_CLOCK), !digitalRead(GPIO_ALARM),
+                int(app.audio().running()));
+        }
+        return;
+    }
     if (page == Focus)
     {
         lv_label_set_text(title, "Maclock Plus   /   Pomodoro");
@@ -267,6 +297,7 @@ void Companion::press(unsigned key)
     if (key == 3 || key == 5)
     {
         if (page == Jukebox) stopPlaylist();
+        testPage = 0;
         if (page == Arcade) arcade.mode = PocketArcade::Menu;
         page = static_cast<Page>((page + (key == 3 ? Pages - 1 : 1)) % Pages);
         return;
@@ -304,6 +335,31 @@ void Companion::press(unsigned key)
         if (key == 1 && playing) { stopPlaylist(); return; }
         if (key != 1) track = (track + (key == 0 ? count - 1 : 1)) % count;
         playTrack();
+        return;
+    }
+    if (page == Checkup)
+    {
+        if (key == 0)
+        {
+            testColor = testPage == 1 ? (testColor + 1) % 5 : 0;
+            testPage = 1;
+        }
+        if (key == 1)
+        {
+            addresses[0] = 0;
+            for (auto address : {0x18, 0x38, 0x40, 0x47, 0x50, 0x68})
+                if (app.i2cBus().present(address))
+                {
+                    const size_t n = strlen(addresses);
+                    snprintf(addresses+n, sizeof(addresses)-n, "0x%02X ", unsigned(address));
+                }
+            testPage = 2;
+        }
+        if (key == 2)
+        {
+            testPage = 0;
+            app.audio().play("/quack.mp3", 40);
+        }
         return;
     }
     if (page == Focus)
