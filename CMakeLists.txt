@@ -236,6 +236,7 @@ set(MACLOCK_APPLICATION_SOURCES
     src/mqtt_transport.cpp
     src/update_assets.cpp
     src/update_facade.cpp
+    src/update_firmware.cpp
     src/update_install.cpp
     src/update_manifest.cpp
     src/update_manual_upload.cpp
@@ -385,6 +386,13 @@ if(BUILD_TESTING)
         add_test(NAME maclock-${check} COMMAND maclock-${check}-test)
     endforeach()
     if(APPLE)
+        add_executable(maclock-release-selection-test tests/release_selection_test.cpp
+            src/update_release_check.cpp src/update_service.cpp)
+        target_compile_definitions(maclock-release-selection-test PRIVATE MACLOCK_LOCAL=1)
+        target_include_directories(maclock-release-selection-test PRIVATE desktop/compat/include include)
+        target_link_libraries(maclock-release-selection-test PRIVATE ArduinoJson)
+        add_test(NAME maclock-release-selection COMMAND maclock-release-selection-test)
+
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
             add_executable(maclock-release-stream-test tests/release_stream_test.cpp src/update_manifest.cpp)

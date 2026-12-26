@@ -2,6 +2,7 @@ Import("env")
 
 import atexit
 import os
+import runpy
 from pathlib import Path
 import shutil
 
@@ -23,7 +24,9 @@ if desktop_cmake:
     backup_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(cmake_path, backup_path)
 
-    version = os.environ.get("MACLOCK_BUILD_VERSION", "0.0.0")
+    version = os.environ.get("MACLOCK_BUILD_VERSION")
+    if not version:
+        version = runpy.run_path(str(root / "scripts/package_release.py"))["default_version"]()
     version = version.lstrip("v")
     cmake_path.write_text(
         "cmake_minimum_required(VERSION 3.16)\n"

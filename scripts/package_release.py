@@ -17,9 +17,19 @@ import sys
 import zipfile
 
 
+def default_version() -> str:
+    header = Path(__file__).resolve().parents[1] / "include/maclock_version.h"
+    match = re.search(r'^#define MACLOCK_VERSION "([0-9.]+)"$', header.read_text(), re.MULTILINE)
+    if not match:
+        raise ValueError("Missing Maclock version")
+    return match.group(1)
+
+
 BOARD_ID = "lolin_s3"
 PARTITION_SCHEMA = 2
 ASSET_SCHEMA = 1
+
+
 def partition_limits(path: Path) -> tuple[int, int]:
     with path.open(encoding="utf-8") as source:
         rows = [row for row in csv.reader(source, skipinitialspace=True)
@@ -182,9 +192,18 @@ def inspect_assets_zip(path: Path) -> list[dict[str, object]]:
     return manifest_files
 
 
+def validate_app_version(image: bytes, version: str) -> None:
+    # ESP image header (24) + first segment header (8), then esp_app_desc_t.
+    desc = image[32:288]
+    if (len(desc) != 256 or desc[:4] != bytes.fromhex("3254cdab")
+            or desc[48:80].split(b"\0", 1)[0] != b"maclock"
+            or desc[16:48].split(b"\0", 1)[0] != version.encode("ascii")):
+        raise ValueError(f"Expected a Maclock firmware image for version {version}")
+
+
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", default="1.0.0")
+    parser.add_argument("--version")
     parser.add_argument(
         "--firmware",
         type=Path,
@@ -193,9 +212,13 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("dist/release/v1.0.0"),
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.version is None:
+        args.version = default_version()
+    if args.output is None:
+        args.output = Path("dist/release") / ("v" + args.version.removeprefix("v"))
+    return args
 
 
 def main() -> int:
@@ -226,7 +249,9 @@ def main() -> int:
 
     output.mkdir(parents=True, exist_ok=True)
     firmware_path = output / FIRMWARE_NAME
-    firmware_path.write_bytes(firmware_source.read_bytes())
+    image = firmware_source.read_bytes()
+    validate_app_version(image, version)
+    firmware_path.write_bytes(image)
 
     assets_path = output / ASSETS_NAME
     files = tracked_data_files(root)

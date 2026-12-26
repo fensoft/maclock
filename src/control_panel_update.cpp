@@ -1,4 +1,5 @@
 #include "control_panel.h"
+#include "update_policy.h"
 
 #include <ArduinoJson.h>
 #include <ESPmDNS.h>
@@ -86,6 +87,7 @@ static void append_update_json_impl(
     update["progress"] = snapshot.progress;
     update["changedAssets"] = snapshot.changed_assets;
     update["projectConflicts"] = snapshot.project_conflicts;
+    update["acceptsBin"] = update_detail::allows_legacy_bin(snapshot.current_version);
     update["currentVersion"] = snapshot.current_version;
     update["assetVersion"] = snapshot.asset_version;
     update["latestVersion"] = snapshot.latest_version;

@@ -15,6 +15,15 @@ SPEC.loader.exec_module(package_release)
 
 
 class ReleasePackageTests(unittest.TestCase):
+    def test_release_version_matches_esp_descriptor(self):
+        image = bytearray(288)
+        image[32:36] = bytes.fromhex("3254cdab")
+        image[48:53] = b"2.0.0"
+        image[80:87] = b"maclock"
+        package_release.validate_app_version(image, "2.0.0")
+        with self.assertRaises(ValueError):
+            package_release.validate_app_version(image, "2.0.1")
+
     def test_deterministic_zip_and_manifest(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

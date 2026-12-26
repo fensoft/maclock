@@ -383,4 +383,4 @@ not estimate real LittleFS free space or instruct the updater to remove files.
 
 Release CI compares with the latest public release manifest when available,
 without fetching a prior firmware or filesystem image. The report is a
-separate validation artifact, not part of the four published OTA files.
+separate validation artifact, not part of the five published release files. See [signed updates](docs/SIGNED-UPDATES.md) for the tag-only signing step.

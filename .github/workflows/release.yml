@@ -35,7 +35,7 @@ jobs:
               exit 1
             fi
           else
-            version="0.0.0"
+            version="$(python3 -c 'from scripts.package_release import default_version; print(default_version())')"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -61,6 +61,8 @@ jobs:
       - name: Validate built-in assets and package contracts
         run: |
           node scripts/audit_littlefs_assets.mjs
+          python -m pip install 'cryptography>=41'
+          sudo apt-get install -y libsodium-dev
           python -m unittest discover -s tests -v
 
       - name: Install PlatformIO
@@ -123,18 +125,38 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: validate-release
     runs-on: ubuntu-latest
     permissions:
       contents: write
 
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            include
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install release signer
+        run: python -m pip install 'cryptography>=41'
+
       - name: Download validated release artifacts
         uses: actions/download-artifact@v4
         with:
           name: maclock-release-v${{ needs.validate-release.outputs.version }}
           path: dist/release/v${{ needs.validate-release.outputs.version }}
+
+      - name: Sign release manifest and firmware UF2
+        env:
+          MACLOCK_ED25519_PRIVATE_KEY: ${{ secrets.MACLOCK_ED25519_PRIVATE_KEY }}
+          RELEASE_VERSION: ${{ needs.validate-release.outputs.version }}
+        run: python -m scripts.sign_release "dist/release/v$RELEASE_VERSION"
 
       - name: Publish stable GitHub release
         uses: softprops/action-gh-release@v2
@@ -143,8 +165,10 @@ jobs:
           draft: false
           prerelease: false
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             dist/release/v${{ needs.validate-release.outputs.version }}/maclock-lolin-s3-firmware.bin
+            dist/release/v${{ needs.validate-release.outputs.version }}/maclock-lolin-s3-firmware.uf2
             dist/release/v${{ needs.validate-release.outputs.version }}/maclock-lolin-s3-update.json
             dist/release/v${{ needs.validate-release.outputs.version }}/maclock-lolin-s3-assets.zip
             dist/release/v${{ needs.validate-release.outputs.version }}/SHA256SUMS.txt

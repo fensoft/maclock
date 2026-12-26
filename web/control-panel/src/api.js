@@ -138,11 +138,12 @@ const demoState = {
     rebootRequired: false,
     progress: 0,
     changedAssets: 0,
-    currentVersion: "1.0.0",
-    assetVersion: "1.0.0",
-    latestVersion: "1.0.0",
-    releaseUrl: "https://github.com/fensoft/maclock/releases/tag/v1.0.0",
-    releaseNotes: "First stable Maclock release.",
+    acceptsBin: false,
+    currentVersion: "2.0.0",
+    assetVersion: "2.0.0",
+    latestVersion: "2.0.0",
+    releaseUrl: "https://github.com/fensoft/maclock/releases/tag/v2.0.0",
+    releaseNotes: "Firmware updates require a signed UF2.",
     message: "Maclock is up to date",
   },
   sounds: [
@@ -406,7 +407,7 @@ function applyDemo(path, values) {
   } else if (path === "/api/update/check") {
     demoState.update.stage = "available";
     demoState.update.available = true;
-    demoState.update.latestVersion = "1.1.0";
+    demoState.update.latestVersion = "2.0.1";
     demoState.update.message = "A new Maclock release is available";
   } else if (path === "/api/update/install") {
     demoState.update.stage = "readyToReboot";

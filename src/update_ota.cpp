@@ -44,7 +44,10 @@ bool install_firmware(
         http.end();
         return false;
     }
-    if (http.getSize() != static_cast<int>(expected_size))
+    // Manifest v1 describes the decoded BIN, including for signed UF2.
+    const size_t transfer_size = state.firmware_format == FirmwareFormat::SignedUf2
+        ? ((expected_size + 255) / 256 + 1) * 512 : expected_size;
+    if (http.getSize() != static_cast<int>(transfer_size))
     {
         error = "The firmware download size is invalid";
         http.end();
@@ -63,45 +66,18 @@ bool install_firmware(
     uint8_t buffer[4096];
     size_t received = 0;
     uint32_t idle_since = millis();
-    while (received < kFirmwarePrefixSize)
+    auto &image = state.firmware_stream;
+    image.begin(state.firmware_format, expected_size, &hash);
+    // Drop the borrowed hash and abort any unfinished SDK write on every exit.
+    struct Cleanup
     {
-        const int count = stream->read(
-            buffer + received, kFirmwarePrefixSize - received);
-        if (count > 0)
-        {
-            received += static_cast<size_t>(count);
-            idle_since = millis();
-            continue;
-        }
-        if (millis() - idle_since > kNetworkTimeoutMs)
-        {
-            http.end();
-            error = "The firmware header download timed out";
-            return false;
-        }
-        vTaskDelay(pdMS_TO_TICKS(1));
-    }
-    if (!validate_firmware_prefix(buffer, received, error) ||
-        !Update.begin(expected_size, U_FLASH))
-    {
-        if (!error.length())
-            error = "The inactive firmware partition is unavailable";
-        http.end();
-        return false;
-    }
-    hash.add(buffer, received);
-    if (Update.write(buffer, received) != received)
-    {
-        Update.abort();
-        http.end();
-        error = String("Firmware write failed: ") +
-                Update.errorString();
-        return false;
-    }
-    while (received < expected_size)
+        FirmwareStream &image;
+        ~Cleanup() { image.reset(); }
+    } cleanup{image};
+    while (received < transfer_size)
     {
         const size_t wanted =
-            min(expected_size - received, sizeof(buffer));
+            min(transfer_size - received, sizeof(buffer));
         const int count = stream->read(buffer, wanted);
         if (count <= 0)
         {
@@ -110,20 +86,14 @@ bool install_firmware(
                 vTaskDelay(pdMS_TO_TICKS(1));
                 continue;
             }
-            Update.abort();
             http.end();
             error = "The firmware download timed out";
             return false;
         }
         idle_since = millis();
-        hash.add(buffer, static_cast<size_t>(count));
-        if (Update.write(buffer, static_cast<size_t>(count)) !=
-            static_cast<size_t>(count))
+        if (!image.append(buffer, static_cast<size_t>(count), error))
         {
-            Update.abort();
             http.end();
-            error = String("Firmware write failed: ") +
-                    Update.errorString();
             return false;
         }
         received += static_cast<size_t>(count);
@@ -131,21 +101,20 @@ bool install_firmware(
             state, UpdateStage::DownloadingFirmware,
             static_cast<uint8_t>(
                 min<size_t>(
-                    99, received * 100 / expected_size)),
+                    99, received * 100 / transfer_size)),
             "Installing firmware");
     }
     http.end();
+    if (!image.verify(error)) return false;
     hash.calculate();
     if (!equals_digest(
             hash.toString(), firmware["sha256"] | ""))
     {
-        Update.abort();
         error = "The firmware SHA-256 does not match";
         return false;
     }
     if (!set_phase(*state.preferences, AssetPhase::PendingBoot))
     {
-        Update.abort();
         error = "Cannot persist the pending boot";
         return false;
     }
@@ -168,6 +137,11 @@ bool perform_install(UpdateService::State &state)
     if (!fetch_text(state.manifest_url, payload, error))
     {
         set_error(state, error);
+        return false;
+    }
+    if (!update_signature::manifest(payload.c_str(), payload.length()))
+    {
+        set_error(state, "Missing or invalid Maclock release signature");
         return false;
     }
     JsonDocument manifest;
@@ -252,6 +226,11 @@ bool perform_asset_refresh(UpdateService::State &state)
     if (!fetch_text(manifest_url, payload, error))
     {
         set_error(state, error);
+        return false;
+    }
+    if (!update_signature::manifest(payload.c_str(), payload.length()))
+    {
+        set_error(state, "Missing or invalid Maclock release signature");
         return false;
     }
     JsonDocument manifest;

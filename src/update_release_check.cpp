@@ -9,53 +9,6 @@ static constexpr char kLatestReleaseUrl[] =
 static constexpr char kManifestName[] =
     "maclock-lolin-s3-update.json";
 
-struct SemanticVersion
-{
-    uint32_t major = 0;
-    uint32_t minor = 0;
-    uint32_t patch = 0;
-    bool valid = false;
-};
-
-SemanticVersion parse_version(const char *text)
-{
-    SemanticVersion result;
-    if (!text)
-        return result;
-    if (*text == 'v' || *text == 'V')
-        ++text;
-    unsigned long major = 0;
-    unsigned long minor = 0;
-    unsigned long patch = 0;
-    char tail = '\0';
-    const int parsed = sscanf(
-        text, "%lu.%lu.%lu%c",
-        &major, &minor, &patch, &tail);
-    result.valid = parsed == 3;
-    if (result.valid)
-    {
-        result.major = static_cast<uint32_t>(major);
-        result.minor = static_cast<uint32_t>(minor);
-        result.patch = static_cast<uint32_t>(patch);
-    }
-    return result;
-}
-
-int compare_versions(const char *left, const char *right)
-{
-    const SemanticVersion a = parse_version(left);
-    const SemanticVersion b = parse_version(right);
-    if (!a.valid || !b.valid)
-        return 0;
-    if (a.major != b.major)
-        return a.major < b.major ? -1 : 1;
-    if (a.minor != b.minor)
-        return a.minor < b.minor ? -1 : 1;
-    if (a.patch != b.patch)
-        return a.patch < b.patch ? -1 : 1;
-    return 0;
-}
-
 String normalized_version(const char *version)
 {
     if (!version)
@@ -278,7 +231,7 @@ bool fetch_text(
 
 bool fetch_latest_release(
     UpdateService::State &state, String &payload,
-    bool &not_modified, String &error)
+    bool &not_modified, String &etag, String &error)
 {
 #ifdef MACLOCK_LOCAL
     NetworkClient client;
@@ -333,19 +286,13 @@ bool fetch_latest_release(
         http.end();
         return false;
     }
-    const String etag = http.header("ETag");
+    etag = http.header("ETag");
     payload = http.getString();
     http.end();
     if (!payload.length() || payload.length() > 1024U * 1024U)
     {
         error = "Update metadata is empty or too large";
         return false;
-    }
-    if (etag.length())
-    {
-        state.release_etag = etag;
-        if (state.preferences)
-            state.preferences->putString("otaEtag", etag);
     }
     return true;
 }
@@ -355,9 +302,10 @@ bool perform_check(UpdateService::State &state)
     set_stage(state, UpdateStage::Checking, "Checking GitHub releases");
     String payload;
     String error;
+    String etag;
     bool not_modified = false;
     if (!fetch_latest_release(
-            state, payload, not_modified, error))
+            state, payload, not_modified, etag, error))
     {
         if (strncmp(
                 error.c_str(), "No published", 12) == 0)
@@ -394,6 +342,16 @@ bool perform_check(UpdateService::State &state)
         return true;
     }
 
+    // A changed response supersedes the old offer, even when it lacks
+    // the required UF2. Only cache a validator for an accepted release.
+    state.release_etag.clear();
+    state.manifest_url.clear();
+    state.firmware_format = FirmwareFormat::Missing;
+    portENTER_CRITICAL(&state.mux);
+    state.snapshot.update_available = false;
+    state.snapshot.prompt_pending = false;
+    portEXIT_CRITICAL(&state.mux);
+
     JsonDocument document;
     const DeserializationError json_error =
         deserializeJson(document, payload);
@@ -419,6 +377,7 @@ bool perform_check(UpdateService::State &state)
 
     String manifest_url;
     String firmware_url;
+    String uf2_url;
     String assets_url;
     for (JsonObjectConst asset :
          document["assets"].as<JsonArrayConst>())
@@ -427,18 +386,13 @@ bool perform_check(UpdateService::State &state)
         const String url = asset["browser_download_url"] | "";
         if (strcmp(name, kManifestName) == 0)
             manifest_url = url;
+        else if (strcmp(name, kUf2Name) == 0)
+            uf2_url = url;
         else if (strcmp(name, kFirmwareName) == 0)
             firmware_url = url;
         else if (strcmp(name, kAssetsName) == 0)
             assets_url = url;
     }
-    if (!manifest_url.length() || !firmware_url.length() ||
-        !assets_url.length())
-    {
-        set_error(state, "The release is missing update assets");
-        return false;
-    }
-
     char current_version[
         sizeof(state.snapshot.current_version)] = {};
     portENTER_CRITICAL(&state.mux);
@@ -446,12 +400,25 @@ bool perform_check(UpdateService::State &state)
         current_version, sizeof(current_version),
         state.snapshot.current_version);
     portEXIT_CRITICAL(&state.mux);
+    const auto format = select_firmware(
+        current_version, uf2_url.length(), firmware_url.length());
+    if (!manifest_url.length() || format == FirmwareFormat::Missing ||
+        !assets_url.length())
+    {
+        set_error(state, "The release is missing update assets");
+        return false;
+    }
+
     const bool available =
         compare_versions(current_version, version.c_str()) < 0;
     // Release URLs belong exclusively to the admitted worker.
     state.manifest_url = manifest_url;
-    state.firmware_url = firmware_url;
+    state.firmware_format = format;
+    state.firmware_url = format == FirmwareFormat::SignedUf2 ? uf2_url : firmware_url;
     state.assets_url = assets_url;
+    state.release_etag = etag;
+    if (etag.length() && state.preferences)
+        state.preferences->putString("otaEtag", etag);
     portENTER_CRITICAL(&state.mux);
     copy_text(
         state.snapshot.latest_version,

@@ -1,7 +1,7 @@
 #pragma once
 
 #ifndef MACLOCK_VERSION
-#define MACLOCK_VERSION "1.8.1"
+#define MACLOCK_VERSION "2.0.0"
 #endif
 
 #define MACLOCK_BOARD_ID "lolin_s3"

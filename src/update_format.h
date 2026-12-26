@@ -8,6 +8,7 @@ namespace update_detail
 {
 inline constexpr size_t kAppSlotSize = 3U * 1024U * 1024U;
 
+inline constexpr char kUf2Name[] = "maclock-lolin-s3-firmware.uf2";
 inline constexpr char kFirmwareName[] =
     "maclock-lolin-s3-firmware.bin";
 inline constexpr char kAssetsName[] =

@@ -95,6 +95,10 @@ int main(int argc, char **argv)
     assert(!deserializeJson(original, json));
     Bytes bytes((std::istreambuf_iterator<char>(zip)), {});
     assert(accept(original, bytes));
+    // Schema-v1 clients must still understand the new release metadata.
+    JsonDocument with_signature = original;
+    with_signature["signature"] = std::string(128, 'a');
+    assert(accept(with_signature, bytes));
     JsonDocument reversed = original;
     auto files = reversed["assets"]["files"].as<JsonArray>();
     files[0].set(original["assets"]["files"][1]);

@@ -123,19 +123,19 @@ const firmwareFileInput = ref(null);
 
     <section class="firmware-upload">
       <h2>{{ t("manualFirmware") }}</h2>
-      <p class="help-text">{{ t("manualFirmwareWarning") }}</p>
+      <p class="help-text">{{ t(panelState.update.acceptsBin ? "manualFirmwareLegacy" : "manualFirmwareWarning") }}</p>
       <MacButton
         secondary
         :disabled="!!busy || panelState.update.busy"
         @click="firmwareFileInput?.click()"
       >
-        {{ t("chooseFirmware") }}
+        {{ t(panelState.update.acceptsBin ? "chooseLegacyFirmware" : "chooseFirmware") }}
       </MacButton>
       <input
         ref="firmwareFileInput"
         class="visually-hidden"
         type="file"
-        accept=".bin,application/octet-stream"
+        :accept="panelState.update.acceptsBin ? '.uf2,.bin' : '.uf2'"
         @change="chooseFirmware"
       />
     </section>

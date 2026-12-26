@@ -11,7 +11,11 @@ import package_release as package
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     firmware = root / "firmware.bin"
-    firmware.write_bytes(b"fixture firmware")
+    image = bytearray(288)
+    image[32:36] = bytes.fromhex("3254cdab")
+    image[48:53] = b"1.2.3"
+    image[80:87] = b"maclock"
+    firmware.write_bytes(image)
     files = [(root / name, name) for name in ("a.txt", "b.txt")]
     for path, name in files:
         path.write_bytes(name.encode() * 200)

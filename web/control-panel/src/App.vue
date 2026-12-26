@@ -742,8 +742,9 @@ async function dismissUpdate(action) {
 async function chooseFirmware(event) {
   const file = event.target.files?.[0];
   if (!file || busy.value) return;
-  if (!/\.bin$/i.test(file.name || "")) {
-    showNotice(t("firmwareBinOnly"), "error");
+  const legacy = panelState.value?.update?.acceptsBin === true;
+  if (!/\.uf2$/i.test(file.name) && !(legacy && /\.bin$/i.test(file.name))) {
+    showNotice(t(legacy ? "firmwareUf2OrBin" : "firmwareUf2Only"), "error");
     return;
   }
   busy.value = "firmware-upload";

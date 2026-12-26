@@ -38,7 +38,7 @@ It combines two experiences:
 - Scheduled dimming or screen-off night mode.
 - Local BMP5xx or HTU2x weather readings plus optional online forecasts.
 - A responsive local web control panel, MQTT, and Home Assistant discovery.
-- Verified firmware and filesystem updates over HTTPS.
+- [Signed firmware and filesystem updates](docs/SIGNED-UPDATES.md) over HTTPS, and signed UF2 uploads through the web panel.
 - A Macintosh Plus emulator with persistent writable disk images.
 - English, French, Spanish, German, and Italian interfaces.
 - Appearance selects the loading-screen project. A project can provide its own
