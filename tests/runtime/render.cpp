@@ -33,6 +33,11 @@ int main()
     assert(source[2] == static_cast<char>(face_render::Key::Hour));
     assert(source[5] == static_cast<char>(face_render::Key::Minute));
     assert(source[6] == 0);
+    const uint16_t delays[] = {100, 200, 300};
+    assert(face_render::spriteFrame(99, delays, 3) == 0);
+    assert(face_render::spriteFrame(100, delays, 3) == 1);
+    assert(face_render::spriteFrame(300, delays, 3) == 2);
+    assert(face_render::spriteFrame(600, delays, 3) == 0);
     using face_render::motionOffset;
     assert(motionOffset(0, 1000, 20, false) == 0);
     assert(motionOffset(250, 1000, 20, false) == 10);

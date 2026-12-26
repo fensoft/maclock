@@ -39,7 +39,7 @@ export function projectError(project, loading, json = JSON.stringify(project)) {
       project.sound && (!project.sound.startsWith("/") || /\.\.|\\/.test(project.sound)))) return "sound";
   if (loading && project.sound_volume != null && ![10, 20, 40, 60, 80, 100].includes(project.sound_volume)) return "sound_volume";
   const coordinate = n => Number.isInteger(n) && n >= -32768 && n <= 32767;
-  let texts = 0, images = 0, motions = 0, module = false;
+  let texts = 0, images = 0, motions = 0, sprites = 0, module = false;
   for (const [index, layer] of project.objects.entries()) {
     const at = (layer?.id || "#" + (index + 1)) + ": ";
     if (!layer) return at + "type";
@@ -52,6 +52,15 @@ export function projectError(project, loading, json = JSON.stringify(project)) {
     for (const key of ["x", "y", "width", "height"]) if (!coordinate(layer[key])) return at + key;
     for (const [key, max] of [["width", 304], ["height", 224]]) {
       if (layer[key] > max || layer[key] < (layer.type === "line" ? -max : 0)) return at + key;
+    }
+    if (layer.sprite != null) {
+      const { columns, delays_ms: delays } = layer.sprite;
+      if (loading || layer.type !== "image" || ++sprites > 2 || String(layer.template ?? layer.source).includes("{") ||
+          !Number.isInteger(columns) || columns < 1 || !Array.isArray(delays) || delays.length < 2 ||
+          columns > delays.length || delays.length > 32 || !layer.width || !layer.height ||
+          delays.some(ms => !Number.isInteger(ms) || ms < 100 || ms > 10000)) return at + "sprite";
+      const width = layer.width * columns, height = layer.height * Math.ceil(delays.length / columns);
+      if (width > 2048 || height > 2048 || width * height > 120000) return at + "sprite";
     }
     if (["line", "rectangle", "circle"].includes(layer.type)) continue;
     if (layer.type === "text") {

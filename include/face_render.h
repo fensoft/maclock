@@ -5,6 +5,20 @@
 
 namespace face_render
 {
+inline size_t spriteFrame(uint32_t elapsed, const uint16_t *delays, size_t count)
+{
+    uint32_t duration = 0;
+    for (size_t i = 0; i < count; ++i) duration += delays[i];
+    if (!duration) return 0;
+    elapsed %= duration;
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (elapsed < delays[i]) return i;
+        elapsed -= delays[i];
+    }
+    return 0;
+}
+
 // All layers use one monotonic phase origin. A triangular slide and a
 // parabolic bounce have identical endpoints, including for negative travel.
 inline int motionOffset(uint32_t elapsed, uint16_t period, int distance, bool bounce)

@@ -99,6 +99,14 @@ export async function readProjectArchive(buffer, loading, available) {
   check(!projectError(project, loading));
   for (const item of project.objects) if (item.type === "image") item.template ??= item.source;
   planProjectCopy(project, [...entries.keys()], new Map());
+  for (const layer of project.objects) {
+    if (!layer.sprite) continue;
+    const data = entries.get(layer.template);
+    const header = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const { columns, delays_ms } = layer.sprite;
+    check(header.getUint32(16) === columns * layer.width &&
+      header.getUint32(20) === Math.ceil(delays_ms.length / columns) * layer.height);
+  }
   for (const [name, data] of entries) {
     if (name === manifest) continue;
     if (name === "sound.mp3") {

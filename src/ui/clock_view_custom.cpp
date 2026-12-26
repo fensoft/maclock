@@ -768,6 +768,7 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
         custom_image_count = 0;
         custom_visibility_count = 0;
         custom_motion_count = 0;
+        custom_sprite_count = 0;
         custom_random_interval_seconds = 0;
         custom_random_bucket = 0;
         custom_loaded_name[0] = '\0';
@@ -989,10 +990,40 @@ bool ClockView::showCustomFace(const ClockRenderSnapshot &snapshot)
                         if (!face_render::imagePath(path, name, asset) ||
                             !LittleFS.exists(path + 2))
                         { valid = false; break; }
-                        object = lv_image_create(custom_face);
+                        JsonObjectConst sprite = item["sprite"];
+                        if (!sprite.isNull())
+                        {
+                            if (custom_sprite_count >= sizeof(custom_sprites) / sizeof(*custom_sprites))
+                            { valid = false; break; }
+                            auto &state = custom_sprites[custom_sprite_count++];
+                            state = {};
+                            state.columns = sprite["columns"].as<uint8_t>();
+                            state.width = width;
+                            state.height = height;
+                            for (JsonVariantConst delay : sprite["delays_ms"].as<JsonArrayConst>())
+                                state.delays[state.count++] = delay.as<uint16_t>();
+                            const unsigned rows = (state.count + state.columns - 1) / state.columns;
+                            lv_image_header_t header{};
+                            if (lv_image_decoder_get_info(path, &header) != LV_RESULT_OK ||
+                                header.w != state.columns * width || header.h != rows * height)
+                            { valid = false; break; }
+                            // The clipped viewport owns motion and visibility. Moving
+                            // the sheet never changes the source or its cache key.
+                            object = lv_obj_create(custom_face);
+                            lv_obj_remove_style_all(object);
+                            lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
+                            lv_obj_remove_flag(object, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+                            state.atlas = lv_image_create(object);
+                            lv_image_set_src(state.atlas, path);
+                            lv_obj_set_pos(state.atlas, 0, 0);
+                        }
+                        else
+                        {
+                            object = lv_image_create(custom_face);
+                            lv_image_set_src(object, path);
+                        }
                         lv_obj_set_pos(object, x, y);
                         lv_obj_set_size(object, width, height);
-                        lv_image_set_src(object, path);
                         if (strchr(image_template, '{'))
                         {
                             if (custom_image_count >=
@@ -1153,6 +1184,16 @@ void ClockView::updateCustomFace(const ClockRenderSnapshot &snapshot)
     // The normal 100 ms snapshot drives motion; no timers survive a rebuild
     // and no new work is scheduled while the display owner is paused.
     const uint32_t elapsed = millis() - custom_started_ms;
+    for (size_t i = 0; i < custom_sprite_count; ++i)
+    {
+        auto &sprite = custom_sprites[i];
+        const size_t frame = face_render::spriteFrame(elapsed, sprite.delays, sprite.count);
+        if (frame == sprite.frame) continue;
+        sprite.frame = frame;
+        lv_obj_set_pos(sprite.atlas,
+            -int(frame % sprite.columns) * sprite.width,
+            -int(frame / sprite.columns) * sprite.height);
+    }
     for (size_t i = 0; i < custom_motion_count; ++i)
     {
         const auto &motion = custom_motions[i];

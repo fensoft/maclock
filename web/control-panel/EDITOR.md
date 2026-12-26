@@ -50,3 +50,16 @@ the layer's original position; a negative offset moves left or up. A cycle
 includes the return trip. Up to eight clock layers can use motion, each with
 1–100 px of travel and a period of 0.8–30 seconds. The preview and firmware
 sample motion at approximately 10 Hz. Loading screens remain static.
+
+## Animated GIFs
+
+In the clock editor, choose **Edit → Import image / GIF**. The browser
+composites local GIF frames (including transparency and disposal) and packs
+them into one project-local PNG atlas. A GIF may contain 2–256 frames, up
+to 4 MiB compressed and 24 megapixels across its frame rectangles, with a
+logical size of up to 2048 × 2048. The editor scales and samples the loop
+to at most 32 frames, 10 fps and 120,000 atlas pixels. Frame delays are
+limited to 0.1–10 seconds. For best results use a small looping icon.
+Two animated images can run per face. Move the layer as usual; its size is
+fixed to the packed frame dimensions. Save As and ZIP export include the
+atlas; the original GIF stays in the browser.

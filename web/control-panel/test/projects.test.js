@@ -23,6 +23,15 @@ test("tracked projects and boundary fixtures match the firmware contract", () =>
     }
   }
   const base = { format: "maclock-clock-face", version: 1, width: 304, height: 224, objects: [] };
+  const sprite = { columns: 2, delays_ms: [100, 200, 300] };
+  const gif = { type: "image", x: 0, y: 0, width: 100, height: 100, template: "atlas.png", sprite };
+  check({ ...base, objects: [gif, gif] }, true);
+  check({ ...base, objects: [gif, gif, gif] }, false);
+  for (const bad of [{ columns: 0 }, { columns: 4 }, { delays_ms: [20, 100] }, { delays_ms: Array(33).fill(100) }])
+    check({ ...base, objects: [{ ...gif, sprite: { ...sprite, ...bad } }] }, false);
+  for (const change of [{ width: 304, height: 224 }, { type: "text" }, { template: "{weather_asset}.png" }])
+    check({ ...base, objects: [{ ...gif, ...change }] }, false);
+  check({ ...base, format: "maclock-loading-screen", objects: [gif] }, false, true);
   const animation = { effect: "slide", distance: 18, period_ms: 2400 };
   const moving = { type: "rectangle", x: 8, y: 8, width: 10, height: 20, animation };
   check({ ...base, objects: Array(8).fill(moving) }, true);

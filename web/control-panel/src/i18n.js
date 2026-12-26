@@ -1760,6 +1760,10 @@ const loadingTranslations = [
 
 // Face Editor strings are kept together because the editor is a self-contained tool.
 export const faceEditorTranslations = {
+  editorGifImport: ["Import image / GIF…","Importer une image / GIF…","Importar imagen / GIF…","Bild / GIF importieren…","Importa immagine / GIF…"],
+  editorGifReading: ["Preparing animation…","Préparation de l’animation…","Preparando animación…","Animation wird vorbereitet…","Preparazione animazione…"],
+  editorGifError: ["Choose an animated GIF (up to 4 MB, 256 frames).","Choisissez un GIF animé (4 Mo, 256 images max.).","Elige un GIF animado (máx. 4 MB y 256 fotogramas).","Animiertes GIF wählen (max. 4 MB, 256 Bilder).","Scegli una GIF animata (max 4 MB, 256 fotogrammi)."],
+  editorGifReady: ["GIF · {count} frames","GIF · {count} images","GIF · {count} fotogramas","GIF · {count} Bilder","GIF · {count} fotogrammi"],
   editorAnimation: ["Layer animation","Animation du calque","Animación de capa","Ebenenanimation","Animazione livello"],
   editorStill: ["Still","Fixe","Estática","Statisch","Statica"],
   editorSlide: ["Slide horizontally","Glissement horizontal","Deslizar horizontalmente","Horizontal gleiten","Scorri in orizzontale"],

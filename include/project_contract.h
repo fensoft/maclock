@@ -24,7 +24,7 @@ inline bool valid(const JsonDocument &doc, bool loading, size_t bytes,
                 !audio_volume_is_level(doc["sound_volume"].as<uint8_t>()))))
             return false;
     }
-    size_t texts = 0, images = 0, motions = 0;
+    size_t texts = 0, images = 0, motions = 0, sprites = 0;
     bool module = false;
     for (JsonObjectConst item : objects) {
         const char *type = item["type"] | "";
@@ -46,6 +46,22 @@ inline bool valid(const JsonDocument &doc, bool loading, size_t bytes,
         int w = item["width"], h = item["height"];
         if (w > 304 || h > 224 || w < (line ? -304 : 0) || h < (line ? -224 : 0))
             return false;
+        if (!item["sprite"].isNull()) {
+            JsonObjectConst sprite = item["sprite"];
+            JsonArrayConst delays = sprite["delays_ms"];
+            const size_t columns = sprite["columns"] | 0U;
+            const char *atlas = item["template"] | item["source"] | "";
+            if (loading || strcmp(type, "image") || ++sprites > 2 || strchr(atlas, '{') ||
+                !sprite["columns"].is<unsigned>() || !columns || columns > delays.size() ||
+                delays.size() < 2 || delays.size() > 32 || !w || !h)
+                return false;
+            const size_t rows = (delays.size() + columns - 1) / columns;
+            if (w * columns > 2048 || h * rows > 2048 || w * h * columns * rows > 120000)
+                return false;
+            for (JsonVariantConst delay : delays)
+                if (!delay.is<unsigned>() || delay.as<unsigned>() < 100 || delay.as<unsigned>() > 10000)
+                    return false;
+        }
         if (line || !strcmp(type, "rectangle") || !strcmp(type, "circle")) continue;
         if (!strcmp(type, "text")) {
             if (!loading && ++texts > MaxTexts) return false;

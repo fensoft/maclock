@@ -372,6 +372,17 @@ struct CustomFaceDynamicText
     size_t variant_count = 0;
 };
 
+struct CustomFaceSprite
+{
+    lv_obj_t *atlas;
+    uint16_t delays[32];
+    uint16_t width;
+    uint16_t height;
+    uint8_t columns;
+    uint8_t count;
+    uint8_t frame;
+};
+
 struct CustomFaceMotion
 {
     lv_obj_t *object;
@@ -460,6 +471,8 @@ public:
     size_t custom_image_count = 0;
     CustomFaceVisibility *custom_visibility = nullptr;
     size_t custom_visibility_count = 0;
+    CustomFaceSprite custom_sprites[2] = {};
+    size_t custom_sprite_count = 0;
     CustomFaceMotion custom_motions[8] = {};
     size_t custom_motion_count = 0;
     uint32_t custom_started_ms = 0;

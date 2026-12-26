@@ -1,4 +1,5 @@
 <script setup>
+import { frameAt, makeAtlas } from "./gif.js";
 import { motionOffset } from "./animation.js";
 import FaceShop from "./FaceShop.vue";
 import { shallowRef } from "vue";
@@ -287,7 +288,7 @@ function ensureImage(item, context, cacheId = item.id) {
 function color(input) { const probe = document.createElement("canvas").getContext("2d"); probe.fillStyle = input; const hex = probe.fillStyle; const bits = hex.match(/[\da-f]{2}/gi); return bits ? bits.map((v) => parseInt(v, 16)) : [0, 0, 0]; }
 const motionStart = performance.now();
 let frameTime = 0;
-const animated = computed(() => !isLoading.value && project.value.objects.some(item => item.animation));
+const animated = computed(() => !isLoading.value && project.value.objects.some(item => item.animation || item.sprite));
 function previewLayer(item) {
   if (isLoading.value || !item.animation) return item;
   const offset = motionOffset(item.animation, frameTime);
@@ -332,7 +333,11 @@ function drawProject(el, shown, selection) {
         });
       } else {
         const image = ensureImage(item);
-        if (image) ctx.drawImage(image, x, y, w, h);
+        if (image && item.sprite) {
+          const index = frameAt(item.sprite, frameTime);
+          ctx.drawImage(image, index % item.sprite.columns * w, Math.floor(index / item.sprite.columns) * h,
+            w, h, x, y, w, h);
+        } else if (image) ctx.drawImage(image, x, y, w, h);
       }
     }
   });
@@ -363,6 +368,28 @@ async function addImage(event) {
   const file = event.target.files?.[0];
   if (!file) return;
   event.target.value = "";
+  if (!isLoading.value && (file.type === "image/gif" || /\.gif$/i.test(file.name))) {
+    const draft = project.value;
+    status.value = t("editorGifReading");
+    try {
+      const { image, width, height, sprite } = await makeAtlas(file, loadImage, lifecycle.signal);
+      const blob = await imagePng(image);
+      if (draft !== project.value || lifecycle.signal.aborted) return;
+      if (blob.size > freeStorage.value) { status.value = t("faceEditorImageStorageFull"); return; }
+      const id = nextLayerId(draft.objects, "gif");
+      const layer = { id, type: "image", template: id + ".png", sprite, width, height,
+        x: Math.floor((W - width) / 2), y: Math.floor((H - height) / 2) };
+      const error = projectError({ ...draft, objects: [...draft.objects, layer] }, false);
+      if (error) { status.value = error; return; }
+      imageCache.setLocal(layer, image);
+      draft.objects.push(layer);
+      selected.value = draft.objects.length - 1;
+      status.value = t("editorGifReady", { count: sprite.delays_ms.length });
+    } catch {
+      if (draft === project.value && !lifecycle.signal.aborted) status.value = t("editorGifError");
+    }
+    return;
+  }
   if (file.size > freeStorage.value) {
     status.value = t("faceEditorImageStorageFull");
     return;
@@ -843,6 +870,7 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'edit'" @click="toggleMenu('edit')">{{ t('edit') }}</button><div v-if="openMenu === 'edit'" class="face-editor__menu-popover" role="menu">
         <button type="button" role="menuitem" :disabled="!canUndo" @click="runMenuCommand(undo)">{{ t('editorUndo') }} ⌘Z</button>
         <button type="button" role="menuitem" :disabled="!canRedo" @click="runMenuCommand(redo)">{{ t('editorRedo') }} ⇧⌘Z</button>
+        <button v-if="!isLoading" type="button" role="menuitem" @click="runMenuCommand(() => upload?.click())">{{ t('editorGifImport') }}</button>
         <hr><label class="face-editor__menu-label">{{ t('faceEditorNewObject') }}<select v-model="newObjectType"><option v-for="type in objectTypes" :key="type" :value="type">{{ objectTypeLabel(type) }}</option></select></label><button type="button" role="menuitem" @click="runMenuCommand(addSelectedObject)">{{ t('faceEditorAddObject') }}</button><hr><button type="button" role="menuitem" @click="runMenuCommand(() => moveObject(-1))" :disabled="!object || selected === 0">{{ t('faceEditorBringBack') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => moveObject(1))" :disabled="!object || selected === project.objects.length - 1">{{ t('faceEditorBringForward') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => toggleObjectFlag('locked'))" :disabled="!object">{{ object?.editor?.locked ? t('faceEditorUnlock') : t('faceEditorLock') }}</button><button type="button" role="menuitem" @click="runMenuCommand(() => toggleObjectFlag('hidden'))" :disabled="!object">{{ object?.editor?.hidden ? t('faceEditorShow') : t('faceEditorHide') }}</button><button type="button" role="menuitem" @click="runMenuCommand(duplicateObject)" :disabled="!object">{{ t('faceEditorDuplicate') }}</button><button type="button" role="menuitem" @click="runMenuCommand(removeObject)" :disabled="!object">{{ t('delete') }}</button></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'object'" @click="toggleMenu('object')">{{ t('faceEditorObject') }}</button><div v-if="openMenu === 'object'" class="face-editor__menu-popover face-editor__object-list" role="menu"><button v-for="(item, index) in project.objects" :key="item.id" type="button" role="menuitem" :class="{ selected: selected === index }" @click="runMenuCommand(() => { selected = index; render(); })">{{ item.id }} <small>{{ objectTypeLabel(item.type) }}</small></button><span v-if="!project.objects.length" class="face-editor__menu-empty">{{ t('faceEditorNoObjects') }}</span></div></div>
       <div class="face-editor__menu"><button type="button" aria-haspopup="menu" :aria-expanded="openMenu === 'view'" @click="toggleMenu('view')">{{ t('view') }}</button><div v-if="openMenu === 'view'" class="face-editor__menu-popover" role="menu"><fieldset class="face-editor__availability"><legend>{{ t('faceEditorPreviewAvailability') }}</legend><label v-for="key in availabilityValues" :key="key"><input v-model="values[key]" type="checkbox" @change="render"> {{ valueLabel(key) }}</label><template v-if="isLoading"><strong>{{ t('faceEditorI2cModules') }}</strong><label v-for="(available, address) in values.i2c" :key="address"><input v-model="values.i2c[address]" type="checkbox" @change="render"> {{ address }}</label></template><label><input v-model="values.floppy_inserted" type="checkbox" @change="render"> {{ valueLabel('floppy_inserted') }}</label><label>{{ t('faceEditorWeather') }} <select :value="values.weather_asset" @change="setPreviewWeather($event.target.value)"><option value="sunny">{{ t('faceEditorWeather_sunny') }}</option><option value="cloudy">{{ t('faceEditorWeather_cloudy') }}</option><option value="rainy">{{ t('faceEditorWeather_rainy') }}</option></select></label>
@@ -857,7 +885,7 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
       <span class="face-editor__status" role="status">{{ status }}</span>
     </nav>
     </Teleport>
-    <input ref="upload" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/svg+xml" @change="addImage"><input ref="archiveUpload" class="visually-hidden" type="file" accept="application/zip,.zip" @change="importArchive">
+    <input ref="upload" class="visually-hidden" type="file" :accept="isLoading ? 'image/png,image/jpeg,image/svg+xml' : 'image/png,image/jpeg,image/svg+xml,image/gif'" @change="addImage"><input ref="archiveUpload" class="visually-hidden" type="file" accept="application/zip,.zip" @change="importArchive">
     <div class="face-editor__layout">
       <div ref="preview" class="face-editor__preview"><canvas ref="canvas" width="304" height="224" :style="{ width: `${W * previewScale}px` }" @pointerdown="beginDrag" @pointermove="moveDrag" @pointerup="endDrag" @pointercancel="endDrag" /></div>
       <aside class="face-editor__properties">
@@ -886,7 +914,7 @@ watch([previewHourFormat, previewLanguage], () => nextTick(render));
         </details>
         <LetteringTool :t="t" @insert="addLettering" />
         <template v-if="object">
-            <details><summary>{{ t('faceEditorObject') }} · {{ object.id }}</summary><div class="face-editor__section"><label>{{ t('faceEditorId') }} <input v-model="object.id"></label><label>{{ t('faceEditorType') }} <select v-model="object.type"><option v-for="type in objectTypes" :key="type">{{ objectTypeLabel(type) }}</option></select></label><label>{{ t('faceEditorX') }} <input v-model.number="object.x" type="number"></label><label>{{ t('faceEditorY') }} <input v-model.number="object.y" type="number"></label><label>{{ t('faceEditorWidth') }} <input v-model.number="object.width" type="number" @change="resizeImage('width')"></label><label>{{ t('faceEditorHeight') }} <input v-model.number="object.height" type="number" @change="resizeImage('height')"></label><template v-if="object.id.startsWith('module')"><p class="face-editor__hint">{{ t('faceEditorNextModuleHelp') }}</p><label>{{ t('faceEditorNextModuleX') }} <input v-model.number="object.next_module_x" type="number"></label><label>{{ t('faceEditorNextModuleY') }} <input v-model.number="object.next_module_y" type="number"></label></template><label v-if="object.type === 'line'">{{ t('faceEditorAngle') }} <input v-model="object.angle" placeholder="{hour}" @input="render"></label><label v-if="object.type === 'line'">{{ t('faceEditorMax') }} <input v-model.number="object.max" type="number" min="1" @input="render"></label><label v-if="object.type === 'colon'"><input v-model="object.blink" type="checkbox"> {{ t('faceEditorBlink') }}</label></div></details>
+            <details><summary>{{ t('faceEditorObject') }} · {{ object.id }}</summary><div class="face-editor__section"><label>{{ t('faceEditorId') }} <input v-model="object.id"></label><label>{{ t('faceEditorType') }} <select v-model="object.type"><option v-for="type in objectTypes" :key="type">{{ objectTypeLabel(type) }}</option></select></label><label>{{ t('faceEditorX') }} <input v-model.number="object.x" type="number"></label><label>{{ t('faceEditorY') }} <input v-model.number="object.y" type="number"></label><label>{{ t('faceEditorWidth') }} <input v-model.number="object.width" :readonly="!!object.sprite" type="number" @change="resizeImage('width')"></label><label>{{ t('faceEditorHeight') }} <input v-model.number="object.height" :readonly="!!object.sprite" type="number" @change="resizeImage('height')"></label><template v-if="object.id.startsWith('module')"><p class="face-editor__hint">{{ t('faceEditorNextModuleHelp') }}</p><label>{{ t('faceEditorNextModuleX') }} <input v-model.number="object.next_module_x" type="number"></label><label>{{ t('faceEditorNextModuleY') }} <input v-model.number="object.next_module_y" type="number"></label></template><label v-if="object.type === 'line'">{{ t('faceEditorAngle') }} <input v-model="object.angle" placeholder="{hour}" @input="render"></label><label v-if="object.type === 'line'">{{ t('faceEditorMax') }} <input v-model.number="object.max" type="number" min="1" @input="render"></label><label v-if="object.type === 'colon'"><input v-model="object.blink" type="checkbox"> {{ t('faceEditorBlink') }}</label></div></details>
             <details><summary>{{ t('faceEditorAppearance') }}</summary><div class="face-editor__section"><label>{{ t('faceEditorStroke') }} <input v-model="object.stroke" placeholder="#000000"></label><label>{{ t('faceEditorFill') }} <select v-model="object.fill"><option value="transparent">{{ t('faceEditorTransparent') }}</option><option value="#ffffff">{{ t('faceEditorWhite') }}</option><option value="#000000">{{ t('faceEditorBlack') }}</option></select></label><label>{{ t('faceEditorStrokeWidth') }} <input v-model.number="object.stroke_width" type="number" min="0"></label><label v-if="!['line', 'text', 'image', 'colon'].includes(object.type)">{{ t('faceEditorBorderRadius') }} <input v-model.number="object.border_radius" type="number" min="0"></label></div></details>
           <details v-if="!isLoading">
             <summary>{{ t('editorAnimation') }}</summary>
