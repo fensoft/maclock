@@ -59,3 +59,9 @@ fun; restarting resets the pet. The animation uses no image files.
 
 Three read-only shortcuts show firmware and uptime, IP and MQTT state, or
 RTC and sync age. This is a local status console, not a remote shell.
+
+## Parody alerts
+
+Open the ;-) page to browse deliberately fictional system messages. These
+are manually invoked, labelled PARODY, never raised over an actual fault
+or alarm. OK returns to the clock.

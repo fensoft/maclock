@@ -16,6 +16,18 @@ struct Translation
 static UiLanguage g_language = UI_LANGUAGE_ENGLISH;
 
 static const Translation g_translations[] = {
+    {"Food", "Faim", "Comida", "Futter", "Cibo"},
+    {"Fun", "Joie", "Ánimo", "Spaß", "Svago"},
+    {"Feed", "Nourrir", "Alimentar", "Füttern", "Nutri"},
+    {"Pet play", "Jouer", "Jugar", "Spielen", "Gioca"},
+    {"Sleep", "Dormir", "Dormir", "Schlafen", "Dormi"},
+    {"Wake", "Réveiller", "Despertar", "Wecken", "Sveglia"},
+    {"Focus", "Travail", "Trabajo", "Arbeit", "Lavoro"},
+    {"Break", "Pause", "Descanso", "Pause", "Pausa"},
+    {"Pause", "Pause", "Pausa", "Pause", "Pausa"},
+    {"Reset", "Repartir", "Reiniciar", "Neustart", "Azzera"},
+    {"Too soon!", "Trop tôt !", "¡Pronto!", "Zu früh!", "Presto!"},
+    {"Game over", "Perdu !", "¡Fin!", "Vorbei!", "Fine!"},
     {"Web: 5 min", "Web : 5 min", "Web: 5 min", "Web: 5 Min.", "Web: 5 min"},
     {"Lock Web", "Verrouiller", "Bloquear", "Sperren", "Blocca Web"},
     {"Boot Options", "Options de démarrage", "Opciones de inicio", "Startoptionen", "Opzioni di avvio"},

@@ -113,7 +113,7 @@ class Visual(unittest.TestCase):
             frames = {p.stem: self.read_frame(p) for p in directory.glob("*.ppm")}
 
         plus = [frame for name, frame in frames.items() if name.startswith("plus-")]
-        self.assertGreaterEqual(len(plus), 5)
+        self.assertGreaterEqual(len(plus), 6)
         self.assertEqual(len(set(plus)), len(plus), "repeated or blank Maclock Plus page")
 
         # Physical rotation 3: active area x=0..303, y=16..239. The entire

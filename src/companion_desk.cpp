@@ -162,8 +162,8 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         {
             caption(0, "Reflex"); caption(2, "Memory");
             if (mode == A::Result) lv_label_set_text_fmt(value, "%u ms", unsigned(arcade.time));
-            else lv_label_set_text(value, mode == A::Early ? "Too soon!" : mode == A::Lost ?
-                "Game over" : mode == A::Won ? "9 / 9 !" : "Play");
+            else lv_label_set_text(value, mode == A::Early ? tr("Too soon!") : mode == A::Lost ?
+                tr("Game over") : mode == A::Won ? "9 / 9 !" : "Play");
             lv_label_set_text_fmt(detail, "Reflex: %u ms    /    Memory: %u", unsigned(arcade.best), unsigned(arcade.level));
         }
         return;
@@ -187,7 +187,7 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         lv_obj_set_pos(petSprite, pet.asleep ? 108 : 12 + (step > 33 ? 66-step : step)*6, 28);
         lv_obj_invalidate(petSprite);
         lv_label_set_text_fmt(detail, "%s: %d / 10      %s: %d / 10", tr("Food"), pet.food, tr("Fun"), pet.fun);
-        caption(0, tr("Feed")); caption(1, tr("Play")); caption(2, pet.asleep ? tr("Wake") : tr("Sleep"));
+        caption(0, tr("Feed")); caption(1, tr("Pet play")); caption(2, pet.asleep ? tr("Wake") : tr("Sleep"));
         return;
     }
     if (page == Terminal)
@@ -214,6 +214,21 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
                 time.year(), time.month(), time.day(), time.hour(), time.minute(), time.second(),
                 unsigned(app.rtc().ageSeconds()));
         }
+        return;
+    }
+    if (page == Pranks)
+    {
+        caption(0, ""); caption(1, "");
+        static const char *const quotes[][5] = {
+            {"Disk full of ideas. Insert coffee.", "Disque plein d'idees. Inserez un cafe.", "Disco lleno de ideas. Inserta cafe.", "Zu viele Ideen. Kaffee einlegen.", "Troppe idee. Inserire caffe."},
+            {"Mouse asleep. Please whisper.", "La souris dort. Chuchotez.", "El raton duerme. Susurra.", "Maus schlaeft. Bitte fluestern.", "Il mouse dorme. Piano!"},
+            {"Monday not found. Retry Tuesday.", "Lundi introuvable. Reessayez mardi.", "Falta el lunes. Prueba el martes.", "Montag fehlt. Dienstag versuchen.", "Lunedi assente. Riprova martedi."},
+            {"Clock is on a lunch break.", "Horloge en pause dejeuner.", "Reloj en pausa para comer.", "Uhr macht Mittagspause.", "Orologio in pausa pranzo."}
+        };
+        lv_label_set_text(title, "Maclock   /   ;-)   /   PARODY");
+        lv_label_set_text_fmt(value, "!  #%u", 404U + joke);
+        lv_label_set_text(detail, quotes[joke][ctx.settings.language]);
+        caption(0, "OK"); caption(2, tr("Next"));
         return;
     }
     if (page == Focus)
@@ -256,6 +271,12 @@ void Companion::press(unsigned key)
     if (page == Terminal)
     {
         terminalPage = key;
+        return;
+    }
+    if (page == Pranks)
+    {
+        if (key == 0) app.requestState(UiState::Normal);
+        else joke = (joke + 1) % 4;
         return;
     }
     if (page == Focus)
