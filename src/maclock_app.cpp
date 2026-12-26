@@ -65,7 +65,7 @@ ClockRenderSnapshot make_clock_snapshot(UiContext &ctx,
         rtc_now(ctx),
         ctx.app.weather().read(),
         ctx.app.wifi().snapshot(),
-        ctx.app.timer().active(),
+        ctx.app.timer().soonestRemaining(now_ms) != 0,
         {},
         ctx.app.alarms().hasActiveIndicator()};
     if (snapshot.timer_active)

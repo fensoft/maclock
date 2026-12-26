@@ -34,11 +34,9 @@ export function editableSnapshot(appId, panelState) {
     case "screensaver":
       return copyFields(panelState.value.screensaver, ["mode", "delay"]);
     case "timer":
-      return copyFields(panelState.value.timer, [
-        "minutes",
-        "sound",
-        "volume",
-      ]);
+      return panelState.value.timers.map(timer =>
+        copyFields(timer, ["minutes", "sound", "volume", "label"]),
+      );
     case "alarms":
       return panelState.value.alarms.map((alarm) =>
         copyFields(alarm, [

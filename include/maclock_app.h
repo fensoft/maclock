@@ -90,8 +90,8 @@ public:
     bool applyControlAlarm(
         size_t index, const ControlPanelAlarm &alarm) override;
     bool applyControlTimer(
-        const ControlPanelTimer &timer,
-        bool start, bool cancel) override;
+        size_t index, const ControlPanelTimer &timer,
+        bool start, bool cancel, bool set_label) override;
     bool applyControlNightMode(
         const NightModeSettings &night_mode) override;
     bool applyControlChime(

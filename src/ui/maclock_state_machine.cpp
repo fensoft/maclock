@@ -324,8 +324,8 @@ void MaclockApp::tick()
     const int due_alarm = policy.alarm && this->rtc().valid() ? this->alarms().takeDue() : -1;
     // Keep countdowns audible in Configuration, but don't consume a pending
     // expiry while an alarm is being presented or the decoder is suspended.
-    if (due_alarm >= 0 ||
-        (policy.timer && this->timer().takeFinished()))
+    const bool due_timer = due_alarm < 0 && policy.timer && this->timer().takeFinished();
+    if (due_alarm >= 0 || due_timer)
     {
         alert_return_state_ = policy.returnTo;
         active_alarm_index_ = due_alarm;
@@ -863,7 +863,7 @@ void MaclockApp::tick()
         break;
     case UI_STATE_TIMER_EDITOR:
         if (current_state_ != last_state_)
-            this->timerView().enter(now);
+            this->timerView().enter(now, resuming_alert);
         ui_.shell.hideAll();
         lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(ui_.shell.white_bar, LV_OBJ_FLAG_HIDDEN);
@@ -873,7 +873,8 @@ void MaclockApp::tick()
         lv_timer_handler();
         break;
     case UI_STATE_TIMER_FINISHED:
-        if (current_state_ != last_state_)
+        // A second timer can follow a dismissal without a clock frame.
+        if (due_timer)
         {
             ui_.shell.hideAll();
             lv_obj_clear_flag(ui_.shell.background, LV_OBJ_FLAG_HIDDEN);
@@ -881,13 +882,13 @@ void MaclockApp::tick()
             lv_obj_clear_flag(ui_.shell.black_line, LV_OBJ_FLAG_HIDDEN);
             lv_obj_clear_flag(ui_.shell.corners, LV_OBJ_FLAG_HIDDEN);
             this->timerView().showFinished();
-            this->audio().play(this->timer().soundPath(), this->timer().volume());
+            this->audio().play(this->timer().finishedSound(), this->timer().finishedVolume());
         }
         lv_timer_handler();
         if (inputs.clock || inputs.alarm)
             this->dismissTimer();
         else if (this->audio().takeFinished())
-            this->audio().play(this->timer().soundPath(), this->timer().volume());
+            this->audio().play(this->timer().finishedSound(), this->timer().finishedVolume());
         break;
     case UI_STATE_BOOT_OPTIONS:
         if (current_state_ != last_state_)

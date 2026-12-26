@@ -102,7 +102,6 @@ const miniVmacFiles = ref([]);
 const loading = ref(true);
 const busy = ref("");
 const notice = ref(null);
-const timerRemaining = ref(0);
 const selectedApp = ref(null);
 const activeApp = ref(null);
 const launcherRef = ref(null);
@@ -124,7 +123,7 @@ const colonBlinkEnabled = computed({
     }
   },
 });
-const { pollStatus, invalidateStatus } = useStatusPolling(panelState, timerRemaining);
+const { pollStatus, invalidateStatus } = useStatusPolling(panelState);
 let disposed = false;
 let noticeTimeout = 0;
 let stateRevision = 0;
@@ -189,15 +188,6 @@ const screensaverDelayOptions = computed(() =>
   ].map((key) => t(key)),
 );
 const weekdays = computed(() => t("weekdays"));
-const timerText = computed(() => {
-  const seconds = Math.max(0, timerRemaining.value);
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const rest = seconds % 60;
-  return [hours, minutes, rest]
-    .map((value) => String(value).padStart(2, "0"))
-    .join(":");
-});
 const upcomingAlarmText = computed(() => {
   const upcoming = panelState.value?.upcomingAlarm;
   if (!upcoming?.valid) return t("noUpcomingAlarm");
@@ -353,13 +343,13 @@ async function loadState({ quiet = false } = {}) {
     const state = await fetchState();
     if (revision !== stateRevision) return;
     invalidateStatus();
+    state.timers ||= [state.timer];
     protectDrafts(state);
     panelState.value = state;
     if (panelState.value.mqtt) {
       panelState.value.mqtt.password = "";
       panelState.value.mqtt.clearPassword = false;
     }
-    timerRemaining.value = panelState.value.timer.remaining || 0;
   } catch (error) {
     showNotice(t("contactError"), "error");
   } finally {
@@ -515,13 +505,15 @@ function toggleAlarmWeekday(alarm, index) {
   alarm.weekdays ^= 1 << index;
 }
 
-function timerAction(action) {
-  const timer = panelState.value.timer;
+function timerAction(action, index) {
+  const timer = panelState.value.timers[index];
   runAction(
-    `timer-${action}`,
+    `timer-${index}-${action}`,
     "/api/timer",
     {
       action,
+      index,
+      label: timer.label || "",
       minutes: timer.minutes,
       sound: timer.sound,
       volume: timer.volume,
@@ -900,7 +892,7 @@ onBeforeUnmount(() => {
             ref="activeWindowRef"
             :app-id="activeApp"
             :title="activeAppTitle"
-            :wide="['alarms', 'minivmac', 'update', 'sounds'].includes(activeApp)"
+            :wide="['alarms', 'timer', 'minivmac', 'update', 'sounds'].includes(activeApp)"
             :close-label="t('closeWindow', { title: activeAppTitle })"
             @close="closeActiveApp()"
           >
@@ -939,7 +931,6 @@ onBeforeUnmount(() => {
               :t="t"
               :panelState="panelState"
               :timerAction="timerAction"
-              :timerText="timerText"
               :volumeOptions="volumeOptions"
               :sounds="sounds"
               :busy="busy"

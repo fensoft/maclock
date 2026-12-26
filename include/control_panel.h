@@ -8,6 +8,7 @@
 #include "mqtt_service.h"
 #include "sound_selector.h"
 #include "touch.h"
+#include "timer_ui.h"
 #include "update_service.h"
 #include "wifi_mode.h"
 
@@ -43,6 +44,7 @@ struct ControlPanelUpcomingAlarm
 struct ControlPanelTimer
 {
     bool active = false;
+    char label[kTimerLabelMaxLength + 1] = "";
     uint16_t minutes = 25;
     uint32_t remaining_seconds = 0;
     uint8_t volume = kDefaultAudioVolumeIndex;
@@ -70,7 +72,7 @@ struct ControlPanelSnapshot
     char chime_sound[SOUND_SELECTOR_PATH_MAX] = "/quack.mp3";
     ControlPanelAlarm alarms[kControlPanelAlarmCount];
     ControlPanelUpcomingAlarm upcoming_alarm;
-    ControlPanelTimer timer;
+    ControlPanelTimer timers[kTimerCount];
     ControlPanelLocation location;
     UpdateSnapshot update;
     MqttSnapshot mqtt;
@@ -89,7 +91,7 @@ struct ControlPanelConfiguration
     char chime_sound[SOUND_SELECTOR_PATH_MAX] =
         "/quack.mp3";
     ControlPanelAlarm alarms[kControlPanelAlarmCount];
-    ControlPanelTimer timer;
+    ControlPanelTimer timers[kTimerCount];
     MqttBackup mqtt;
     WifiBackupSettings wifi;
     TouchCalibration touch;
@@ -123,7 +125,7 @@ public:
     virtual bool applyControlAlarm(
         size_t index, const ControlPanelAlarm &alarm) = 0;
     virtual bool applyControlTimer(
-        const ControlPanelTimer &timer, bool start, bool cancel) = 0;
+        size_t index, const ControlPanelTimer &timer, bool start, bool cancel, bool set_label) = 0;
     virtual bool applyControlNightMode(
         const NightModeSettings &night_mode) = 0;
     virtual bool applyControlChime(

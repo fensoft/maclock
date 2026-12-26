@@ -212,7 +212,7 @@ void LiveStream::tick(MaclockApp &app, uint32_t now)
             snprintf(text, sizeof(text),
                 "{\"uptime\":%u,\"time\":\"%02d:%02d:%02d\",\"valid\":%s,\"timer\":%u,\"floppy\":%s,\"rssi\":%d}",
                 unsigned(now), time.hour(), time.minute(), time.second(),
-                app.rtc().valid() ? "true" : "false", unsigned(app.timer().remainingSeconds(now)),
+                app.rtc().valid() ? "true" : "false", unsigned(app.timer().soonestRemaining(now)),
                 digitalRead(GPIO_FLOPPY) == LOW ? "true" : "false", int(app.wifi().snapshot().rssi));
             const auto length = strlen(text);
             output += char(129);

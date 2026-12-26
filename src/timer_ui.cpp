@@ -15,7 +15,11 @@ namespace
 struct TimerUi
 {
     lv_obj_t *panel;
+    lv_obj_t *slots;
     lv_obj_t *adjustments;
+    lv_obj_t *name_button;
+    lv_obj_t *start_button;
+    lv_obj_t *finished_name;
     lv_obj_t *countdown;
     lv_obj_t *status;
     lv_obj_t *stop_button;
@@ -29,18 +33,40 @@ struct TimerUi
     lv_obj_t *finished_help;
 };
 
+struct Countdown
+{
+    uint16_t minutes = 25;
+    char sound[SOUND_SELECTOR_PATH_MAX] = "/quack.mp3";
+    char label[kTimerLabelMaxLength + 1] = "";
+    uint8_t volume = kDefaultAudioVolumeIndex;
+    bool active = false;
+    bool pending = false;
+    uint32_t end_ms = 0;
+};
+
+// Retain the original first slot's keys, all within the NVS 15-byte limit.
+struct TimerKeys { const char *minutes, *volume, *sound, *label; };
+constexpr TimerKeys keys[kTimerCount] = {
+    {"timer_minutes", "timer_volume", "timer_sound", "timer_label"},
+    {"timer2_minutes", "timer2_volume", "timer2_sound", "timer2_label"},
+    {"timer3_minutes", "timer3_volume", "timer3_sound", "timer3_label"},
+};
 } // namespace
 
 struct TimerService::State
 {
     Preferences *preferences = nullptr;
-    bool active = false;
-    bool finished_pending = false;
-    uint32_t end_ms = 0;
+    Countdown slots[kTimerCount];
+    Countdown ringing;
+    size_t finished_index = 0;
+    size_t selected = 0;
+    uint16_t draft_minutes = 25;
+    char draft_label[kTimerLabelMaxLength + 1] = "";
     uint32_t last_ui_seconds = UINT32_MAX;
-    uint16_t selected_minutes = 25;
-    char sound_path[SOUND_SELECTOR_PATH_MAX] = "/quack.mp3";
-    uint8_t volume = kDefaultAudioVolumeIndex;
+    uint32_t shown_seconds[kTimerCount] = {};
+    bool showing_active = false;
+    char slot_text[kTimerCount][24] = {};
+    const char *slot_map[kTimerCount + 1] = {};
     TimerUi ui = {};
     TimerView *view = nullptr;
     AppEventSink *events = nullptr;
@@ -75,10 +101,63 @@ static void SetCountdownSeconds(TimerService &owner, uint32_t total_seconds)
     model.last_ui_seconds = total_seconds;
 }
 
-static void StartSelectedTimer(TimerService &owner)
+static void UpdateSlots(TimerService &owner, uint32_t now_ms, bool force)
 {
     auto &model = owner.state();
-    owner.start(model.selected_minutes);
+    bool changed = false;
+    for (size_t i = 0; i < kTimerCount; ++i)
+    {
+        const auto seconds = owner.remainingSeconds(now_ms, i);
+        if (!force && seconds == model.shown_seconds[i])
+            continue;
+        model.shown_seconds[i] = seconds;
+        if (seconds)
+        {
+            char value[12];
+            FormatSeconds(seconds, value, sizeof(value));
+            snprintf(model.slot_text[i], sizeof(model.slot_text[i]), "%u: %s", unsigned(i + 1), value);
+        }
+        else
+            snprintf(model.slot_text[i], sizeof(model.slot_text[i]), "%s %u", tr("Timer"), unsigned(i + 1));
+        model.slot_map[i] = model.slot_text[i];
+        changed = true;
+    }
+    model.slot_map[kTimerCount] = "";
+    if (changed && model.ui.slots)
+        lv_obj_invalidate(model.ui.slots);
+}
+
+static void UpdateTitle(TimerService::State &model)
+{
+    char title[64];
+    snprintf(title, sizeof(title), "%s %u%s%s", tr("Timer"), unsigned(model.selected + 1),
+             model.draft_label[0] ? " - " : "", model.draft_label);
+    lv_label_set_text(model.ui.title, title);
+}
+
+static void SlotEvent(lv_event_t *event)
+{
+    auto &owner = *static_cast<TimerService *>(lv_event_get_user_data(event));
+    auto &model = owner.state();
+    const auto index = lv_buttonmatrix_get_selected_button(model.ui.slots);
+    if (index < kTimerCount && model.selected != index)
+    {
+        model.selected = index;
+        model.view->enter(millis());
+    }
+}
+
+static void NameEvent(lv_event_t *event)
+{
+    auto &owner = *static_cast<TimerService *>(lv_event_get_user_data(event));
+    auto &model = owner.state();
+    const char *names[] = {tr("Tea"), tr("Cooking"), tr("Work"), tr("Medicine"), ""};
+    size_t next = 0;
+    for (size_t i = 0; i + 1 < sizeof(names) / sizeof(*names); ++i)
+        if (!strcmp(model.draft_label, names[i]))
+            next = i + 1;
+    strlcpy(model.draft_label, names[next], sizeof(model.draft_label));
+    UpdateTitle(model);
 }
 
 static void ButtonVisualEvent(lv_event_t *event)
@@ -153,16 +232,16 @@ static void StyleAdjustmentMatrix(lv_obj_t *matrix)
 static void AdjustMinutes(TimerService &owner, int delta)
 {
     auto &model = owner.state();
-    if (model.active)
+    if (owner.active(model.selected))
         return;
 
-    int minutes = (int)model.selected_minutes + delta;
+    int minutes = (int)model.draft_minutes + delta;
     if (minutes < 1)
         minutes = 1;
-    if (minutes > 99)
-        minutes = 99;
-    model.selected_minutes = (uint16_t)minutes;
-    SetCountdownSeconds(owner, (uint32_t)model.selected_minutes * 60U);
+    if (minutes > 1440)
+        minutes = 1440;
+    model.draft_minutes = (uint16_t)minutes;
+    SetCountdownSeconds(owner, (uint32_t)model.draft_minutes * 60U);
 }
 
 static void AdjustmentEvent(lv_event_t *event)
@@ -196,7 +275,14 @@ static void finish_editor(TimerService &owner, navigation::Exit action)
     const auto exit = navigation::leaveEditor(UiState::TimerEditor, action);
     if (exit.commit)
     {
-        StartSelectedTimer(owner);
+        const size_t i = model.selected;
+        if (!owner.configure(model.draft_minutes, owner.soundPreference(i),
+                             owner.volumeIndex(i), i, model.draft_label))
+        {
+            lv_label_set_text(model.ui.title, tr("Save failed"));
+            return;
+        }
+        owner.start(model.draft_minutes, i);
     }
     if (model.events)
         model.events->requestState(exit.next);
@@ -212,8 +298,7 @@ static void StopEvent(lv_event_t *event)
 {
     auto &owner = *static_cast<TimerService *>(lv_event_get_user_data(event));
     auto &model = owner.state();
-    model.active = false;
-    model.finished_pending = false;
+    owner.cancel(model.selected);
     if (model.view)
         model.view->enter(millis());
 }
@@ -247,31 +332,45 @@ static void InitTimerPanel(TimerService &owner, lv_obj_t *screen)
     lv_obj_set_style_radius(model.ui.panel, 0, 0);
     lv_obj_set_style_pad_all(model.ui.panel, 8, 0);
 
+    UpdateSlots(owner, millis(), true);
+    model.ui.slots = lv_buttonmatrix_create(model.ui.panel);
+    lv_buttonmatrix_set_map(model.ui.slots, model.slot_map);
+    lv_buttonmatrix_set_button_ctrl_all(model.ui.slots, LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
+    lv_buttonmatrix_set_button_ctrl_all(model.ui.slots, LV_BUTTONMATRIX_CTRL_CHECKABLE);
+    lv_buttonmatrix_set_one_checked(model.ui.slots, true);
+    lv_obj_set_size(model.ui.slots, 268, 32);
+    lv_obj_align(model.ui.slots, LV_ALIGN_TOP_MID, 0, 0);
+    StyleAdjustmentMatrix(model.ui.slots);
+    const auto checked = lv_style_selector_t(LV_PART_ITEMS) | lv_style_selector_t(LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(model.ui.slots, lv_color_black(), checked);
+    lv_obj_set_style_text_color(model.ui.slots, lv_color_white(), checked);
+    lv_obj_add_event_cb(model.ui.slots, SlotEvent, LV_EVENT_VALUE_CHANGED, &owner);
+
     model.ui.title = lv_label_create(model.ui.panel);
     lv_label_set_text(model.ui.title, tr("Timer"));
     lv_obj_set_style_text_font(model.ui.title, &lv_font_chicago_8, 0);
-    lv_obj_align(model.ui.title, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_align(model.ui.title, LV_ALIGN_TOP_MID, 0, 36);
 
     model.ui.countdown = lv_label_create(model.ui.panel);
     lv_label_set_text(model.ui.countdown, "25:00");
     lv_obj_set_style_text_font(
         model.ui.countdown, &lv_font_chicago_48, 0);
-    lv_obj_align(model.ui.countdown, LV_ALIGN_TOP_MID, 0, 13);
+    lv_obj_align(model.ui.countdown, LV_ALIGN_TOP_MID, 0, 48);
 
     model.ui.status = lv_label_create(model.ui.panel);
     lv_label_set_text(model.ui.status, tr("Adjust duration"));
     lv_obj_set_style_text_font(
         model.ui.status, &lv_font_chicago_8, 0);
-    lv_obj_align(model.ui.status, LV_ALIGN_TOP_MID, 0, 64);
+    lv_obj_align(model.ui.status, LV_ALIGN_TOP_MID, 0, 112);
 
     model.ui.adjustments = lv_buttonmatrix_create(model.ui.panel);
     lv_buttonmatrix_set_map(
         model.ui.adjustments, g_adjustment_map);
     lv_buttonmatrix_set_button_ctrl_all(
         model.ui.adjustments, LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
-    lv_obj_set_size(model.ui.adjustments, 260, 60);
+    lv_obj_set_size(model.ui.adjustments, 268, 37);
     lv_obj_align(
-        model.ui.adjustments, LV_ALIGN_TOP_MID, 0, 80);
+        model.ui.adjustments, LV_ALIGN_TOP_MID, 0, 103);
     StyleAdjustmentMatrix(model.ui.adjustments);
     lv_obj_add_event_cb(
         model.ui.adjustments,
@@ -281,15 +380,20 @@ static void InitTimerPanel(TimerService &owner, lv_obj_t *screen)
 
     lv_obj_t *start =
         CreateButton(owner, model.ui.panel, tr("Start"), StartEvent);
+    model.ui.start_button = start;
     model.ui.start_label = lv_obj_get_child(start, 0);
     lv_obj_set_size(start, 84, 40);
     lv_obj_align(start, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+
+    model.ui.name_button = CreateButton(owner, model.ui.panel, tr("Label"), NameEvent);
+    lv_obj_set_size(model.ui.name_button, 84, 40);
+    lv_obj_align(model.ui.name_button, LV_ALIGN_BOTTOM_MID, 0, 0);
 
     model.ui.stop_button =
         CreateButton(owner, model.ui.panel, tr("Stop"), StopEvent);
     model.ui.stop_label = lv_obj_get_child(model.ui.stop_button, 0);
     lv_obj_set_size(model.ui.stop_button, 84, 40);
-    lv_obj_align(model.ui.stop_button, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_align(model.ui.stop_button, LV_ALIGN_BOTTOM_LEFT, 0, 0);
 
     lv_obj_t *back =
         CreateButton(owner, model.ui.panel, tr("Back"), BackEvent);
@@ -323,10 +427,14 @@ static void InitFinishedPanel(TimerService &owner, lv_obj_t *screen)
     lv_obj_set_style_text_font(model.ui.finished_title, &lv_font_chicago_8, 0);
     lv_obj_align(model.ui.finished_title, LV_ALIGN_TOP_MID, 0, 0);
 
+    model.ui.finished_name = lv_label_create(model.ui.finished_panel);
+    lv_obj_set_style_text_font(model.ui.finished_name, &lv_font_chicago_8, 0);
+    lv_obj_align(model.ui.finished_name, LV_ALIGN_TOP_MID, 0, 17);
+
     lv_obj_t *countdown = lv_label_create(model.ui.finished_panel);
     lv_label_set_text(countdown, "00:00");
     lv_obj_set_style_text_font(countdown, &lv_font_chicago_48, 0);
-    lv_obj_align(countdown, LV_ALIGN_TOP_MID, 0, 25);
+    lv_obj_align(countdown, LV_ALIGN_TOP_MID, 0, 32);
 
     lv_obj_t *dismiss =
         CreateButton(owner, model.ui.finished_panel, tr("Dismiss"), DismissEvent);
@@ -356,149 +464,175 @@ void TimerService::begin(Preferences &preferences)
 {
     auto &model = state();
     model.preferences = &preferences;
-    const uint16_t saved_minutes =
-        preferences.getUShort("timer_minutes", 25);
-    model.selected_minutes =
-        saved_minutes >= 1 && saved_minutes <= 1440
-            ? saved_minutes
-            : 25;
-    const uint8_t saved_volume =
-        preferences.getUChar(
-            "timer_volume", kDefaultAudioVolumeIndex);
-    model.volume =
-        saved_volume < kAudioVolumeLevelCount
-            ? saved_volume
-            : kDefaultAudioVolumeIndex;
-    const String saved_sound =
-        preferences.getString("timer_sound", "/quack.mp3");
-    strlcpy(
-        model.sound_path, saved_sound.c_str(),
-        sizeof(model.sound_path));
+    for (size_t i = 0; i < kTimerCount; ++i)
+    {
+        auto &slot = model.slots[i];
+        slot = Countdown();
+        const auto minutes = preferences.getUShort(keys[i].minutes, slot.minutes);
+        if (minutes >= 1 && minutes <= 1440)
+            slot.minutes = minutes;
+        const auto volume = preferences.getUChar(keys[i].volume, slot.volume);
+        if (volume < kAudioVolumeLevelCount)
+            slot.volume = volume;
+        const auto sound = preferences.getString(keys[i].sound, "/quack.mp3");
+        strlcpy(slot.sound, sound.c_str(), sizeof(slot.sound));
+        const auto name = preferences.getString(keys[i].label, "");
+        strlcpy(slot.label, name.c_str(), sizeof(slot.label));
+    }
 }
 
 void TimerService::update(uint32_t now_ms)
 {
-    auto &model = state();
-    if (model.active &&
-        (int32_t)(now_ms - model.end_ms) >= 0)
+    for (auto &slot : state().slots)
     {
-        model.active = false;
-        model.finished_pending = true;
+        if (slot.active && static_cast<int32_t>(now_ms - slot.end_ms) >= 0)
+        {
+            slot.active = false;
+            slot.pending = true;
+        }
     }
 }
 
 bool TimerService::takeFinished()
 {
     auto &model = state();
-    if (!model.finished_pending)
+    size_t next = kTimerCount;
+    // A transfer or an alarm can delay several expirations. Compare the
+    // wrap-safe deadlines, leaving ties in ascending slot order.
+    for (size_t i = 0; i < kTimerCount; ++i)
+    {
+        const auto &slot = model.slots[i];
+        if (slot.pending && (next == kTimerCount ||
+            static_cast<int32_t>(slot.end_ms - model.slots[next].end_ms) < 0))
+            next = i;
+    }
+    if (next == kTimerCount)
         return false;
-    model.finished_pending = false;
+    model.slots[next].pending = false;
+    model.finished_index = next;
+    // Starting the same slot again must not rename or change a ringing alert.
+    model.ringing = model.slots[next];
     return true;
 }
 
-bool TimerService::active() const
+size_t TimerService::finishedIndex() const { return state_->finished_index; }
+const char *TimerService::finishedSound() const
 {
-    auto &model = *state_;
-    return model.active;
+    return SoundSelector::resolvePath(state_->ringing.sound, "/quack.mp3");
+}
+uint8_t TimerService::finishedVolume() const
+{
+    return audio_volume_from_index(state_->ringing.volume);
 }
 
-uint32_t TimerService::remainingSeconds(uint32_t now_ms) const
+bool TimerService::active(size_t index) const
 {
-    auto &model = *state_;
-    if (!model.active ||
-        (int32_t)(now_ms - model.end_ms) >= 0)
-    {
-        return 0;
-    }
+    return index < kTimerCount && state_->slots[index].active;
+}
 
-    const uint32_t remaining_ms = model.end_ms - now_ms;
-    return (remaining_ms + 999U) / 1000U;
+uint32_t TimerService::remainingSeconds(uint32_t now_ms, size_t index) const
+{
+    if (!active(index))
+        return 0;
+    const auto remaining = static_cast<int32_t>(state_->slots[index].end_ms - now_ms);
+    return remaining > 0 ? (remaining + 999U) / 1000U : 0;
+}
+
+uint32_t TimerService::soonestRemaining(uint32_t now_ms) const
+{
+    uint32_t soonest = 0;
+    for (size_t i = 0; i < kTimerCount; ++i)
+    {
+        const auto remaining = remainingSeconds(now_ms, i);
+        if (remaining && (!soonest || remaining < soonest))
+            soonest = remaining;
+    }
+    return soonest;
 }
 
 void TimerService::formatRemaining(
     uint32_t now_ms, char *text, size_t text_size) const
 {
-    FormatSeconds(remainingSeconds(now_ms), text, text_size);
+    FormatSeconds(soonestRemaining(now_ms), text, text_size);
 }
 
-void TimerService::start(uint16_t minutes)
+void TimerService::start(uint16_t minutes, size_t index, uint32_t now_ms)
 {
-    auto &model = state();
-    if (minutes < 1 || minutes > 1440)
+    if (minutes < 1 || minutes > 1440 || index >= kTimerCount)
         return;
-    model.selected_minutes = minutes;
-    const uint32_t duration_ms =
-        static_cast<uint32_t>(minutes) * 60U * 1000U;
-    model.end_ms = millis() + duration_ms;
-    model.active = true;
-    model.finished_pending = false;
+    auto &slot = state().slots[index];
+    slot.minutes = minutes;
+    slot.end_ms = now_ms + static_cast<uint32_t>(minutes) * 60000U;
+    slot.active = true;
+    slot.pending = false;
 }
 
-void TimerService::cancel()
+void TimerService::cancel(size_t index)
 {
-    auto &model = state();
-    model.active = false;
-    model.finished_pending = false;
-    model.end_ms = 0;
+    if (index >= kTimerCount)
+        return;
+    auto &slot = state().slots[index];
+    slot.active = false;
+    slot.pending = false;
+    slot.end_ms = 0;
 }
 
-bool TimerService::configure(
-    uint16_t minutes, const char *sound_path, uint8_t volume)
+bool TimerService::configure(uint16_t minutes, const char *sound_path, uint8_t volume,
+                             size_t index, const char *label)
 {
-    auto &model = state();
-    if (minutes < 1 || minutes > 1440 ||
-        !sound_path || !sound_path[0] ||
-        volume >= kAudioVolumeLevelCount)
-    {
+    if (index >= kTimerCount || minutes < 1 || minutes > 1440 ||
+        !sound_path || !sound_path[0] || strlen(sound_path) >= SOUND_SELECTOR_PATH_MAX ||
+        volume >= kAudioVolumeLevelCount || (label && strlen(label) > kTimerLabelMaxLength))
         return false;
-    }
-
-    model.selected_minutes = minutes;
-    model.volume = volume;
-    strlcpy(
-        model.sound_path,
-        SoundSelector::preferencePath(sound_path, "/quack.mp3"),
-        sizeof(model.sound_path));
+    auto &model = state();
+    auto next = model.slots[index];
+    next.minutes = minutes;
+    next.volume = volume;
+    strlcpy(next.sound, SoundSelector::preferencePath(sound_path, "/quack.mp3"), sizeof(next.sound));
+    if (label)
+        strlcpy(next.label, label, sizeof(next.label));
     if (model.preferences)
     {
-        return ChangedPreferences(*model.preferences).putUShort("timer_minutes", model.selected_minutes) == 2 &&
-               ChangedPreferences(*model.preferences).putUChar("timer_volume", model.volume) == 1 &&
-               ChangedPreferences(*model.preferences).putString("timer_sound", model.sound_path) ==
-                   strlen(model.sound_path);
+        const auto &key = keys[index];
+        ChangedPreferences preferences(*model.preferences);
+        if (preferences.putUShort(key.minutes, next.minutes) != 2 ||
+            preferences.putUChar(key.volume, next.volume) != 1 ||
+            !savePreferenceText(*model.preferences, key.sound, next.sound) ||
+            !savePreferenceText(*model.preferences, key.label, next.label))
+            return false;
     }
+    model.slots[index] = next;
     return true;
 }
 
-uint16_t TimerService::selectedMinutes() const
+uint16_t TimerService::selectedMinutes(size_t index) const
 {
-    auto &model = *state_;
-    return model.selected_minutes;
+    return index < kTimerCount ? state_->slots[index].minutes : 25;
 }
 
-const char *TimerService::soundPreference() const
+const char *TimerService::label(size_t index) const
 {
-    return state_->sound_path;
+    return index < kTimerCount ? state_->slots[index].label : "";
 }
 
-const char *TimerService::soundPath() const
+const char *TimerService::soundPreference(size_t index) const
 {
-    auto &model = *state_;
-    return SoundSelector::resolvePath(
-        model.sound_path, "/quack.mp3");
+    return index < kTimerCount ? state_->slots[index].sound : "/quack.mp3";
 }
 
-uint8_t TimerService::volume() const
+const char *TimerService::soundPath(size_t index) const
 {
-    auto &model = *state_;
-    return audio_volume_from_index(model.volume);
+    return SoundSelector::resolvePath(soundPreference(index), "/quack.mp3");
 }
 
-uint8_t TimerService::volumeIndex() const
+uint8_t TimerService::volume(size_t index) const
 {
-    auto &model = *state_;
-    return model.volume < kAudioVolumeLevelCount
-               ? model.volume
-               : kDefaultAudioVolumeIndex;
+    return audio_volume_from_index(volumeIndex(index));
+}
+
+uint8_t TimerService::volumeIndex(size_t index) const
+{
+    return index < kTimerCount ? state_->slots[index].volume : kDefaultAudioVolumeIndex;
 }
 
 void TimerView::begin(lv_obj_t *screen, AppEventSink &events)
@@ -519,29 +653,27 @@ void TimerView::hide()
         lv_obj_add_flag(model.ui.finished_panel, LV_OBJ_FLAG_HIDDEN);
 }
 
-void TimerView::enter(uint32_t now_ms)
+void TimerView::enter(uint32_t now_ms, bool resume)
 {
     auto &model = service_.state();
+    const auto index = model.selected;
     model.last_ui_seconds = UINT32_MAX;
-    if (service_.active())
+    if (!resume || model.showing_active || service_.active(index))
     {
-        SetCountdownSeconds(service_, service_.remainingSeconds(now_ms));
-        lv_label_set_text(model.ui.status, tr("Running in background"));
-        lv_obj_clear_flag(
-            model.ui.stop_button, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(
-            model.ui.adjustments, LV_OBJ_FLAG_HIDDEN);
+        model.draft_minutes = service_.selectedMinutes(index);
+        strlcpy(model.draft_label, service_.label(index), sizeof(model.draft_label));
     }
-    else
-    {
-        SetCountdownSeconds(service_,
-            (uint32_t)model.selected_minutes * 60U);
-        lv_label_set_text(model.ui.status, tr("Adjust duration"));
-        lv_obj_add_flag(
-            model.ui.stop_button, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_clear_flag(
-            model.ui.adjustments, LV_OBJ_FLAG_HIDDEN);
-    }
+    model.showing_active = service_.active(index);
+    UpdateTitle(model);
+    UpdateSlots(service_, now_ms, true);
+    lv_buttonmatrix_clear_button_ctrl_all(model.ui.slots, LV_BUTTONMATRIX_CTRL_CHECKED);
+    lv_buttonmatrix_set_button_ctrl(model.ui.slots, index, LV_BUTTONMATRIX_CTRL_CHECKED);
+    lv_buttonmatrix_set_selected_button(model.ui.slots, index);
+    for (auto *control : {model.ui.start_button, model.ui.name_button, model.ui.adjustments})
+        lv_obj_set_flag(control, LV_OBJ_FLAG_HIDDEN, model.showing_active);
+    lv_obj_set_flag(model.ui.stop_button, LV_OBJ_FLAG_HIDDEN, !model.showing_active);
+    lv_obj_set_flag(model.ui.status, LV_OBJ_FLAG_HIDDEN, !model.showing_active);
+    lv_label_set_text(model.ui.status, tr("Running in background"));
 }
 
 void TimerView::show(uint32_t now_ms)
@@ -550,15 +682,12 @@ void TimerView::show(uint32_t now_ms)
     if (!model.ui.panel)
         return;
 
-    if (service_.active())
-    {
-        SetCountdownSeconds(service_, service_.remainingSeconds(now_ms));
-    }
-    else
-    {
-        SetCountdownSeconds(service_,
-            (uint32_t)model.selected_minutes * 60U);
-    }
+    if (service_.active(model.selected) != model.showing_active)
+        enter(now_ms);
+    UpdateSlots(service_, now_ms, false);
+    SetCountdownSeconds(service_, model.showing_active
+        ? service_.remainingSeconds(now_ms, model.selected)
+        : uint32_t(model.draft_minutes) * 60U);
     lv_obj_clear_flag(model.ui.panel, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -567,6 +696,10 @@ void TimerView::showFinished()
     auto &model = service_.state();
     if (model.ui.finished_panel)
     {
+        char title[64];
+        snprintf(title, sizeof(title), "%s %u%s%s", tr("Timer"), unsigned(model.finished_index + 1),
+                 model.ringing.label[0] ? " - " : "", model.ringing.label);
+        lv_label_set_text(model.ui.finished_name, title);
         lv_obj_clear_flag(
             model.ui.finished_panel, LV_OBJ_FLAG_HIDDEN);
     }
@@ -577,7 +710,9 @@ void TimerView::refreshLanguage()
     auto &model = service_.state();
     if (!model.ui.panel)
         return;
-    lv_label_set_text(model.ui.title, tr("Timer"));
+    UpdateSlots(service_, millis(), true);
+    UpdateTitle(model);
+    lv_label_set_text(lv_obj_get_child(model.ui.name_button, 0), tr("Label"));
     lv_label_set_text(model.ui.start_label, tr("Start"));
     lv_label_set_text(model.ui.stop_label, tr("Stop"));
     lv_label_set_text(model.ui.back_label, tr("Back"));
@@ -586,9 +721,5 @@ void TimerView::refreshLanguage()
     lv_label_set_text(
         model.ui.finished_help,
         tr("Press Clock or Alarm to dismiss"));
-    lv_label_set_text(
-        model.ui.status,
-        tr(service_.active()
-               ? "Running in background"
-               : "Adjust duration"));
+    lv_label_set_text(model.ui.status, tr("Running in background"));
 }

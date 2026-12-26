@@ -108,10 +108,16 @@ test("update panel reports only actual project conflicts in five languages", asy
 test("timer shows the live countdown and disables actions while busy", async () => {
   const { default: Timer } = await import("../src/apps/TimerApp.vue");
   const html = await renderToString(h(Timer, {
-    panelState: { timer: { active: true, minutes: 1 } }, timerText: "00:55",
+    panelState: { timers: [
+      { active: true, minutes: 1, remaining: 55, label: "Tea" },
+      { active: true, minutes: 8, remaining: 373, label: "Eggs" },
+      { active: false, minutes: 30, remaining: 0, label: "Break" },
+    ] },
     busy: "timer", t: key => key, volumeOptions: [], sounds: [],
   }));
-  assert.match(html, /00:55/);
+  assert.match(html, /00:00:55/);
+  assert.match(html, /00:06:13/);
+  assert.match(html, /Break/);
   assert.match(html, /<button[^>]* disabled/);
 });
 

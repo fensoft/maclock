@@ -134,6 +134,28 @@ async function advance(t, ms = 500) {
   await flush();
 }
 
+test("timer drafts and actions target their own slots without saving live ticks", async t => {
+  const posts = [];
+  const timers = [1, 2, 3].map(minutes => ({ minutes, label: "", volume: 4, sound: "/alarm.mp3" }));
+  const app = await mount(t, App, (path, options) => {
+    if (path === "/api/state") return json({ ...state, timers });
+    if (path === "/api/status") return json({ timer: {}, timers: [{}, {}, { active: true, remaining: 93 }], screensaver: {} });
+    if (path === "/api/timer") posts.push(Object.fromEntries(options.body));
+  });
+  app.openApp("timer");
+  app.panelState.timers[0].minutes = 8;
+  app.panelState.timers[2].label = "Tea";
+  await app.pollStatus();
+  assert.equal(app.panelState.timers[2].remaining, 93);
+  await advance(t);
+  assert.deepEqual(posts.map(p => [p.index, p.action, p.minutes, p.label]),
+    [["0", "save", "8", ""], ["2", "save", "3", "Tea"]]);
+  app.timerAction("cancel", 2);
+  await flush();
+  assert.equal(posts[2].index, "2");
+  assert.equal(posts[2].action, "cancel");
+});
+
 test("the icon set is stored in this browser without saving device settings", async (t) => {
   const posts = [];
   const saved = new Map();
@@ -352,7 +374,7 @@ test("status polling shares one request, aborts on unmount and discards late res
   assert.equal(signal.aborted, true);
   pending.resolve(json({ timer: { remaining: 111 }, screensaver: {} }));
   await Promise.all([a, b]);
-  assert.equal(app.timerRemaining, 0);
+  assert.equal(app.panelState.timers[0].remaining, undefined);
   await advance(t, 6000);
   assert.equal(requests, 1);
 });

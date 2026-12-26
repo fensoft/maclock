@@ -178,10 +178,12 @@ choisissez **Arrêter**.
 
 ## 9. Minuteur
 
-Appuyez sur **Alarme > Minuteur**, réglez la durée avec **-10**, **-1**, **+1**
-et **+10**, puis choisissez **Démarrer**. Il continue sur le cadran et remplace
-la date par le temps restant. À la fin, choisissez **Arrêter** ou appuyez sur
-Horloge ou Alarme.
+Dans **Alarme > Minuteur**, choisissez l’un des trois minuteurs indépendants.
+Réglez la durée avec **-10**, **-1**, **+1** et **+10**, puis utilisez **Libellé**
+pour choisir un nom ou saisissez-le dans le panneau web. Appuyez sur **Démarrer**.
+**Arrêter** ne concerne que le minuteur sélectionné. Le cadran affiche le
+décompte le plus court. Les sonneries se succèdent après les alarmes.
+Après un redémarrage, seuls les réglages sont conservés.
 
 ![Réglage du minuteur](img/manual/timer-editor.png)
 

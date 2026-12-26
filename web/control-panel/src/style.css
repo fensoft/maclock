@@ -770,6 +770,26 @@ input[type="radio"]:checked::after {
   box-shadow: inset 3px 3px 0 #444;
 }
 
+.timer-grid .timer-display {
+  min-width: 0;
+  font-size: clamp(24px, 2.5vw, 32px);
+  letter-spacing: 0;
+}
+
+.timer-grid .timer-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.timer-grid .timer-display,
+.timer-grid .timer-fields {
+  grid-column: 1 / -1;
+}
+
+.timer-grid .button-row {
+  flex-wrap: wrap;
+}
+
 .saver-status {
   display: flex;
   gap: 9px;

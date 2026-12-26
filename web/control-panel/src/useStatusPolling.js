@@ -1,7 +1,7 @@
 import { onBeforeUnmount } from "vue";
 import { fetchStatus, fetchUpdateDetails } from "./api";
 
-export function useStatusPolling(panelState, timerRemaining) {
+export function useStatusPolling(panelState) {
   let statusRevision = 0;
   let timer, pending;
   const controller = new AbortController();
@@ -33,9 +33,12 @@ export function useStatusPolling(panelState, timerRemaining) {
       const status = await fetchStatus(controller.signal);
       if (revision !== statusRevision) return;
       panelState.value.maintenanceAllowed = status.maintenanceAllowed;
-      panelState.value.timer.active = status.timer.active;
-      panelState.value.timer.remaining = status.timer.remaining;
-      timerRemaining.value = status.timer.remaining || 0;
+      (status.timers || [status.timer]).forEach((timer, index) => {
+        const slot = panelState.value.timers[index];
+        if (!slot || !timer) return;
+        slot.active = timer.active;
+        slot.remaining = timer.remaining || 0;
+      });
       panelState.value.screensaver.active =
         status.screensaver.active;
       if (status.upcomingAlarm) {

@@ -31,18 +31,18 @@ export function useAutosave({ activeApp, panelState, editableSnapshot, busy, onS
       // Navigation and state refreshes are not edits. Capture changes before
       // the active window can be closed or switched in the same event loop.
       if (!snapshot || panel !== previous.panel || section !== previous.section) return;
-      const alarms = section === "alarms";
-      const items = alarms ? snapshot : [snapshot];
+      const indexed = section === "alarms" || section === "timer";
+      const items = indexed ? snapshot : [snapshot];
       let changed = false;
       items.forEach((item, index) => {
-        const before = alarms ? previous.snapshot[index] : previous.snapshot;
+        const before = indexed ? previous.snapshot[index] : previous.snapshot;
         if (JSON.stringify(item) === JSON.stringify(before)) return;
-        const key = alarms ? `alarm-${index}` : section;
+        const key = indexed ? `${section}-${index}` : section;
         const values = JSON.parse(JSON.stringify(item));
         for (const field in values) {
           if (typeof values[field] === "boolean") values[field] = Number(values[field]);
         }
-        if (alarms) values.index = index;
+        if (indexed) values.index = index;
         if (section === "location") values.country = String(values.country || "").trim().toUpperCase();
         if (section === "screensaver" || section === "timer") values.action = "save";
         pending.set(key, { key, section, values });
@@ -90,7 +90,14 @@ export function useAutosave({ activeApp, panelState, editableSnapshot, busy, onS
   }
 
   function protectDrafts(state) {
-    for (const { section } of pending.values()) {
+    for (const { section, values } of pending.values()) {
+      if (section === "timer") {
+        // Keep only draft fields, so a Start/Cancel acknowledgement can
+        // still update the running flag and remaining time immediately.
+        const { minutes, sound, volume, label } = values;
+        Object.assign(state.timers[values.index], { minutes, sound, volume, label });
+        continue;
+      }
       const field = section === "sounds" ? "systemSounds" : section;
       state[field] = panelState.value[field];
     }

@@ -242,15 +242,19 @@ When an alarm rings:
 ## 9. Timer
 
 1. Press **Alarm** on the clock.
-2. Select **Timer**.
-3. Adjust the duration with **-10**, **-1**, **+1**, and **+10**.
-4. Select **Start**.
+2. Select **Timer**, then choose one of the three slots at the top.
+3. Adjust the duration with **-10**, **-1**, **+1**, and **+10** (1–1440 minutes).
+4. Tap **Label** to cycle through presets or set a custom name, sound and
+   volume in the web panel.
+5. Select **Start**. To stop just one timer, select its slot and tap **Stop**.
 
 ![Timer duration editor](img/manual/timer-editor.png)
 
-The timer keeps running while the clock is displayed. Its remaining time
-replaces the date. When it finishes, select **Dismiss** or press Clock or
-Alarm.
+Timers run independently. Clock faces with a countdown show the shortest
+remaining time. Timers that finish together ring one at a time after any
+queued alarms. Select **Dismiss** or press Clock or Alarm for each one.
+Only the names, durations and sound settings survive a restart or backup;
+running countdowns do not. MQTT and floppy shortcuts use Timer 1.
 
 ## 10. Hourly Chime
 

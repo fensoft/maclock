@@ -47,10 +47,13 @@ void resolve_restored_sounds(
         configuration.chime_sound,
         sizeof(configuration.chime_sound),
         "/quack.mp3", "Chime sound", warnings);
-    append_sound_warning(
-        configuration.timer.sound,
-        sizeof(configuration.timer.sound),
-        "/quack.mp3", "Timer sound", warnings);
+    for (size_t i = 0; i < kTimerCount; ++i)
+    {
+        char field[24];
+        snprintf(field, sizeof(field), "Timer %u sound", unsigned(i + 1));
+        auto &timer = configuration.timers[i];
+        append_sound_warning(timer.sound, sizeof(timer.sound), "/quack.mp3", field, warnings);
+    }
     for (size_t index = 0;
          index < kControlPanelAlarmCount; ++index)
     {

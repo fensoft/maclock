@@ -165,9 +165,11 @@ fermarlo premi Orologio o scegli **Chiudi**.
 
 ## 9. Timer
 
-Apri **Allarme > Timer**, regola con **-10**, **-1**, **+1**, **+10** e premi
-**Avvia**. Continua sul quadrante e sostituisce la data con il tempo restante.
-Al termine chiudilo o premi Orologio o Allarme.
+In **Allarme > Timer**, scegli uno dei tre timer indipendenti. Regola la durata
+con **-10**, **-1**, **+1**, **+10**. Seleziona un nome con **Etichetta** o
+scrivilo nel pannello web. Premi **Avvia**. **Ferma** agisce solo sul timer
+selezionato. Il quadrante mostra il tempo residuo più breve. I timer scaduti
+suonano uno alla volta dopo le sveglie. Al riavvio restano solo le impostazioni.
 
 ![Timer](img/manual/timer-editor.png)
 

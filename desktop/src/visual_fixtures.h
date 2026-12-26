@@ -64,6 +64,39 @@ static bool checkEmulatorSessions(MaclockApp &app, LocalMaclockHal &hal)
     return true;
 }
 
+// Use the visible controls on the 304x224 display, not private view state.
+static bool checkTimerEditor(MaclockApp &app)
+{
+    const auto hit = [](int x, int y) {
+        lv_obj_update_layout(lv_screen_active());
+        lv_point_t point{x, y};
+        return lv_indev_search_obj(lv_screen_active(), &point);
+    };
+    const auto press = [&](int x) {
+        auto *button = hit(x, 185);
+        return button && lv_obj_has_class(button, &lv_button_class) &&
+               lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr) == LV_RESULT_OK;
+    };
+    const auto choose = [&](int x, int y, unsigned index) {
+        auto *matrix = hit(x, y);
+        if (!matrix || !lv_obj_has_class(matrix, &lv_buttonmatrix_class)) return false;
+        lv_buttonmatrix_set_selected_button(matrix, index);
+        return lv_obj_send_event(matrix, LV_EVENT_VALUE_CHANGED, nullptr) == LV_RESULT_OK;
+    };
+    app.timer().start(10);
+    app.requestState(UiState::TimerEditor);
+    app.tick();
+    if (!choose(238, 35, 2) || !choose(184, 140, 2) || !press(152) || !press(55))
+        return false;
+    app.tick();
+    if (!app.timer().active(2) || !*app.timer().label(2) ||
+        app.timer().selectedMinutes(2) != 2 || app.localState() != UiState::Normal)
+        return false;
+    app.requestState(UiState::TimerEditor);
+    app.tick();
+    return press(55) && !app.timer().active(2) && app.timer().active(0);
+}
+
 // Decode into the silent PCM probe. Never open a host playback device or
 // save sample data. An acknowledged suspension separates each measurement.
 static bool checkAlertAudio(MaclockApp &app, LocalMaclockHal &hal)
@@ -81,6 +114,7 @@ static bool checkAlertAudio(MaclockApp &app, LocalMaclockHal &hal)
     alarm.minute = 42;
     if (!app.applyControlAlarm(0, alarm)) return false;
     app.timer().start(1);
+    app.timer().start(1, 2);
     app.timer().update(millis() + 61000);
     app.alarms().poll(DateTime(hal.rtcEpoch()));
     app.tick();
@@ -108,11 +142,17 @@ static bool checkAlertAudio(MaclockApp &app, LocalMaclockHal &hal)
         return false;
     app.dismissActiveAlarm();
     app.tick();
-    if (app.localState() != UiState::TimerFinished || !interrupt(UiState::TimerFinished))
+    if (app.localState() != UiState::TimerFinished || app.timer().finishedIndex() != 0 ||
+        !interrupt(UiState::TimerFinished))
+        return false;
+    const auto before_second = hal.nonSilentFrames();
+    app.dismissTimer();
+    app.tick();
+    if (app.timer().finishedIndex() != 2 || !expectAudio(UiState::TimerFinished, before_second))
         return false;
     app.dismissTimer();
     app.tick();
-    return app.localState() == UiState::Normal;
+    return app.localState() == UiState::Normal && checkTimerEditor(app);
 }
 
 // No direct event dispatch: drive the encoder, GPIO debounce and loop.

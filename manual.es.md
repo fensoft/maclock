@@ -166,9 +166,12 @@ pulsa Reloj o elige **Descartar**.
 
 ## 9. Temporizador
 
-Pulsa **Alarma > Temporizador**, ajusta con **-10**, **-1**, **+1** y **+10** y
-pulsa **Iniciar**. Continúa mientras se muestra el reloj y sustituye la fecha
-por el tiempo restante. Al finalizar, descártalo o pulsa Reloj o Alarma.
+En **Alarma > Temporizador**, elige uno de los tres temporizadores independientes.
+Ajusta con **-10**, **-1**, **+1** y **+10**. Usa **Etiqueta** para elegir un
+nombre o escríbelo en el panel web. Pulsa **Iniciar**. **Detener** solo afecta
+al temporizador seleccionado. La esfera muestra el menor tiempo restante.
+Los avisos suenan uno a uno después de las alarmas. Al reiniciar solo se
+conservan los ajustes.
 
 ![Editor del temporizador](img/manual/timer-editor.png)
 

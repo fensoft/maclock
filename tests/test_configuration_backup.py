@@ -474,6 +474,53 @@ class BackupTests(unittest.TestCase):
             self.assertEqual([a["hour"] for a in migrated[3:]], [10, 11, 12, 13, 14])
             self.assertFalse(any(a["enabled"] for a in migrated[3:]))
 
+    def test_named_countdowns_are_independent_and_only_defaults_restart(self):
+        def timers(resource="state"):
+            with urlopen(self.base.split("configuration/")[0] + resource, timeout=5) as response:
+                data = json.load(response)
+            self.assertEqual(data["timer"], data["timers"][0])
+            return data["timers"]
+
+        def action(operation, **fields):
+            payload = dict(action=operation, minutes=2, volume=2, sound="/downloaded/test.mp3")
+            payload.update(fields)
+            url = self.base.split("configuration/")[0] + "timer"
+            with urlopen(url, urlencode(payload).encode(), timeout=5) as response:
+                self.assertTrue(json.load(response)["ok"])
+
+        action("start", index=2, label="Thé", minutes=3)
+        action("start", label="Break")  # no index: original timer
+        self.assertEqual([t["active"] for t in timers("status")], [True, False, True])
+        action("cancel")  # a legacy client must not erase the name
+        current = timers()
+        self.assertEqual([t["active"] for t in current], [False, False, True])
+        self.assertEqual([t["label"] for t in current], ["Break", "", "Thé"])
+        self.assertTrue(120 < current[2]["remaining"] <= 180)
+        for invalid in [dict(index=3), dict(index=2, label="é" * 13)]:
+            with self.assertRaises(HTTPError) as error:
+                action("start", **invalid)
+            self.assertEqual(error.exception.code, 400)
+        self.stop()
+        self.start()
+        current = timers()
+        self.assertFalse(any(t["active"] or t["remaining"] for t in current))
+        self.assertEqual([t["minutes"] for t in current], [2, 25, 3])
+        self.assertEqual(current[2]["label"], "Thé")
+        previous = self.archive
+        config = json.loads(previous["configuration.json"])
+        extra = config["settings"].pop("additionalTimers")
+        config["settings"]["timer"].pop("label")
+        self.restore({"configuration.json": json.dumps(config)})
+        self.stop()
+        self.start()
+        self.assertEqual([t["label"] for t in timers()], ["", "", ""])
+        config["settings"]["additionalTimers"] = extra[:1]
+        self.restore({"configuration.json": json.dumps(config)}, 400)
+        self.restore(previous)
+        self.stop()
+        self.start()
+        self.assertEqual(timers(), current)
+
     def test_blank_profile_round_trip(self):
         config = json.loads(self.archive["configuration.json"])
         config["settings"].update(customClockFace="mine", loadingScreen="custom",
@@ -481,6 +528,8 @@ class BackupTests(unittest.TestCase):
         sound = "/downloaded/test.mp3"
         config["settings"]["chime"]["sound"] = sound
         config["settings"]["timer"]["sound"] = sound
+        for timer in config["settings"]["additionalTimers"]:
+            timer["sound"] = sound
         config["settings"]["systemSounds"].update(startup=sound, floppy=sound)
         for i, alarm in enumerate(config["alarms"]):
             alarm.update(label=f"Réveil {i + 1}", minute=10 + i, sound=sound)

@@ -135,11 +135,17 @@ void serialize_configuration(
     system_sounds["floppyVolume"] =
         configuration.floppy_volume;
 
-    JsonObject timer =
-        settings["timer"].to<JsonObject>();
-    timer["minutes"] = configuration.timer.minutes;
-    timer["sound"] = configuration.timer.sound;
-    timer["volume"] = configuration.timer.volume;
+    // Keep the original field authoritative for older slot-one clients.
+    JsonArray extra = settings["additionalTimers"].to<JsonArray>();
+    for (size_t i = 0; i < kTimerCount; ++i)
+    {
+        JsonObject timer = i ? extra.add<JsonObject>() : settings["timer"].to<JsonObject>();
+        const auto &slot = configuration.timers[i];
+        timer["minutes"] = slot.minutes;
+        timer["sound"] = slot.sound;
+        timer["volume"] = slot.volume;
+        timer["label"] = slot.label;
+    }
 
     JsonArray alarms = document["alarms"].to<JsonArray>();
     for (const ControlPanelAlarm &alarm :
@@ -422,18 +428,29 @@ bool deserialize_configuration(
             system_sounds["floppyVolume"], 10, 100,
             configuration.floppy_volume) ||
         !audio_volume_is_level(
-            configuration.floppy_volume) ||
-        !read_json_uint(
-            timer["minutes"], 1, 1440,
-            configuration.timer.minutes) ||
-        !read_json_text(
-            timer["sound"], configuration.timer.sound,
-            sizeof(configuration.timer.sound), false) ||
-        !read_json_uint(
-            timer["volume"], 0,
-            kAudioVolumeLevelCount - 1,
-            configuration.timer.volume))
+            configuration.floppy_volume))
         goto invalid_settings;
+
+    {
+        const bool legacy = settings["additionalTimers"].isUnbound();
+        JsonArrayConst extra = settings["additionalTimers"];
+        if (!legacy && (extra.isNull() || extra.size() != kTimerCount - 1))
+            goto invalid_settings;
+        for (size_t i = 0; i < kTimerCount; ++i)
+        {
+            auto &slot = configuration.timers[i];
+            slot = ControlPanelTimer();
+            if (i && legacy)
+                continue;
+            JsonObjectConst item = i ? extra[i - 1].as<JsonObjectConst>() : timer;
+            if (!read_json_uint(item["minutes"], 1, 1440, slot.minutes) ||
+                !read_json_text(item["sound"], slot.sound, sizeof(slot.sound), false) ||
+                !read_json_uint(item["volume"], 0, kAudioVolumeLevelCount - 1, slot.volume) ||
+                ((!legacy || !item["label"].isUnbound()) &&
+                 !read_json_text(item["label"], slot.label, sizeof(slot.label))))
+                goto invalid_settings;
+        }
+    }
 
     {
         JsonArrayConst alarms = document["alarms"];

@@ -80,17 +80,17 @@ ControlPanelSnapshot MaclockApp::controlPanelSnapshot()
             sizeof(snapshot.upcoming_alarm.label));
     }
 
-    snapshot.timer.active = timer_service_.active();
-    snapshot.timer.minutes =
-        this->timer().selectedMinutes();
-    snapshot.timer.remaining_seconds =
-        this->timer().remainingSeconds(millis());
-    snapshot.timer.volume =
-        this->timer().volumeIndex();
-    strlcpy(
-        snapshot.timer.sound,
-        this->timer().soundPath(),
-        sizeof(snapshot.timer.sound));
+    const auto now = millis();
+    for (size_t i = 0; i < kTimerCount; ++i)
+    {
+        auto &slot = snapshot.timers[i];
+        slot.active = timer_service_.active(i);
+        slot.minutes = timer_service_.selectedMinutes(i);
+        slot.remaining_seconds = timer_service_.remainingSeconds(now, i);
+        slot.volume = timer_service_.volumeIndex(i);
+        strlcpy(slot.label, timer_service_.label(i), sizeof(slot.label));
+        strlcpy(slot.sound, timer_service_.soundPath(i), sizeof(slot.sound));
+    }
     const WifiModeSnapshot wifi = this->wifi().snapshot();
     strlcpy(
         snapshot.location.city,
@@ -140,15 +140,19 @@ MaclockApp::controlPanelConfiguration()
     memcpy(
         configuration.alarms, snapshot.alarms,
         sizeof(configuration.alarms));
-    configuration.timer = snapshot.timer;
     // Snapshots report playable sounds. Backups and rollback journals
     // must keep the actual preferences even while stock files are absent.
     for (size_t i = 0; i < kControlPanelAlarmCount && i < kAlarmCount; ++i)
         strlcpy(configuration.alarms[i].sound, alarms().soundPreference(i),
                 sizeof(configuration.alarms[i].sound));
-    strlcpy(configuration.timer.sound, timer().soundPreference(), sizeof(configuration.timer.sound));
-    configuration.timer.active = false;
-    configuration.timer.remaining_seconds = 0;
+    for (size_t i = 0; i < kTimerCount; ++i)
+    {
+        auto &slot = configuration.timers[i];
+        slot = snapshot.timers[i];
+        strlcpy(slot.sound, timer().soundPreference(i), sizeof(slot.sound));
+        slot.active = false;
+        slot.remaining_seconds = 0;
+    }
     configuration.mqtt.present = true;
     configuration.mqtt.settings = snapshot.mqtt.settings;
     configuration.mqtt.password_set = snapshot.mqtt.password_set;
@@ -204,13 +208,16 @@ bool MaclockApp::applyControlConfiguration(
             configuration.startup_sound,
             configuration.startup_volume,
             configuration.floppy_sound,
-            configuration.floppy_volume) ||
-        !this->timer().configure(
-            configuration.timer.minutes,
-            configuration.timer.sound,
-            configuration.timer.volume))
+            configuration.floppy_volume))
     {
         return false;
+    }
+
+    for (size_t i = 0; i < kTimerCount; ++i)
+    {
+        const auto &slot = configuration.timers[i];
+        if (!timer().configure(slot.minutes, slot.sound, slot.volume, i, slot.label))
+            return false;
     }
 
     settings_.date_format =
@@ -407,18 +414,18 @@ bool MaclockApp::applyControlAlarm(
 }
 
 bool MaclockApp::applyControlTimer(
-    const ControlPanelTimer &timer,
-    bool start, bool cancel)
+    size_t index, const ControlPanelTimer &timer,
+    bool start, bool cancel, bool set_label)
 {
     if (!this->timer().configure(
-            timer.minutes, timer.sound, timer.volume))
+            timer.minutes, timer.sound, timer.volume, index, set_label ? timer.label : nullptr))
     {
         return false;
     }
     if (cancel)
-        this->timer().cancel();
+        this->timer().cancel(index);
     else if (start)
-        this->timer().start(timer.minutes);
+        this->timer().start(timer.minutes, index);
     if (current_state_ == UiState::TimerEditor)
     {
         this->timerView().enter(millis());
@@ -615,7 +622,7 @@ void MaclockApp::endControlPanelNetworkTransfer()
     if (current_state_ == UiState::AlarmRinging && active_alarm_index_ >= 0)
         this->audio().play(this->alarms().soundPath(active_alarm_index_), active_alarm_volume_);
     else if (current_state_ == UiState::TimerFinished)
-        this->audio().play(this->timer().soundPath(), this->timer().volume());
+        this->audio().play(this->timer().finishedSound(), this->timer().finishedVolume());
 }
 
 void MaclockApp::showControlPanelDownload(

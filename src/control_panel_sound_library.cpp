@@ -108,11 +108,13 @@ bool sound_is_in_use(
         return false;
     if (equals_ignore_case(path, snapshot.startup_sound) ||
         equals_ignore_case(path, snapshot.floppy_sound) ||
-        equals_ignore_case(path, snapshot.chime_sound) ||
-        equals_ignore_case(path, snapshot.timer.sound))
+        equals_ignore_case(path, snapshot.chime_sound))
     {
         return true;
     }
+    for (const auto &timer : snapshot.timers)
+        if (equals_ignore_case(path, timer.sound))
+            return true;
     for (const ControlPanelAlarm &alarm : snapshot.alarms)
     {
         if (equals_ignore_case(path, alarm.sound))

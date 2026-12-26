@@ -132,6 +132,25 @@ static void append_mqtt_json(
     mqtt["temperature"] = snapshot.temperature;
 }
 
+static void append_timers(JsonDocument &document, const ControlPanelSnapshot &snapshot, bool compact)
+{
+    JsonArray timers = document["timers"].to<JsonArray>();
+    for (const auto &slot : snapshot.timers)
+    {
+        JsonObject timer = timers.add<JsonObject>();
+        timer["active"] = slot.active;
+        timer["remaining"] = slot.remaining_seconds;
+        if (!compact)
+        {
+            timer["minutes"] = slot.minutes;
+            timer["label"] = slot.label;
+            timer["sound"] = slot.sound;
+            timer["volume"] = slot.volume;
+        }
+    }
+    document["timer"].set(timers[0]); // legacy clients control slot one
+}
+
 static void send_state(ControlPanelService &panel)
 {
     if (!panel.state().events)
@@ -236,12 +255,7 @@ static void send_state(ControlPanelService &panel)
     upcoming["minute"] = snapshot.upcoming_alarm.minute;
     upcoming["label"] = snapshot.upcoming_alarm.label;
 
-    JsonObject timer = document["timer"].to<JsonObject>();
-    timer["active"] = snapshot.timer.active;
-    timer["minutes"] = snapshot.timer.minutes;
-    timer["remaining"] = snapshot.timer.remaining_seconds;
-    timer["sound"] = snapshot.timer.sound;
-    timer["volume"] = snapshot.timer.volume;
+    append_timers(document, snapshot, false);
 
     JsonObject location =
         document["location"].to<JsonObject>();
@@ -282,9 +296,7 @@ static void send_status(ControlPanelService &panel)
         panel.state().events->controlPanelSnapshot();
     JsonDocument document;
     document["maintenanceAllowed"] = panel.maintenanceAllowed();
-    document["timer"]["active"] = snapshot.timer.active;
-    document["timer"]["remaining"] =
-        snapshot.timer.remaining_seconds;
+    append_timers(document, snapshot, true);
     document["screensaver"]["active"] =
         snapshot.screensaver_active;
     JsonObject upcoming =
@@ -610,6 +622,10 @@ static void apply_alarm(ControlPanelService &panel)
 
 static void apply_timer(ControlPanelService &panel)
 {
+    uint32_t index = 0;
+    const bool set_label = panel.state().server.hasArg("label");
+    String label = panel.state().server.arg("label");
+    label.trim();
     uint32_t minutes = 0;
     uint32_t volume = 0;
     String sound;
@@ -617,6 +633,8 @@ static void apply_timer(ControlPanelService &panel)
     const bool start = action == "start";
     const bool cancel = action == "cancel";
     if ((!start && !cancel && action != "save") ||
+        !read_optional_uint(panel, "index", 0, kTimerCount - 1, index) ||
+        label.length() > kTimerLabelMaxLength ||
         !read_uint(panel, "minutes", 1, 1440, minutes) ||
         !read_uint(panel,
             "volume", 0, kAudioVolumeLevelCount - 1, volume) ||
@@ -627,11 +645,12 @@ static void apply_timer(ControlPanelService &panel)
     }
 
     ControlPanelTimer timer;
+    strlcpy(timer.label, label.c_str(), sizeof(timer.label));
     timer.minutes = static_cast<uint16_t>(minutes);
     timer.volume = static_cast<uint8_t>(volume);
     strlcpy(timer.sound, sound.c_str(), sizeof(timer.sound));
     const bool applied = panel.state().events &&
-        panel.state().events->applyControlTimer(timer, start, cancel);
+        panel.state().events->applyControlTimer(index, timer, start, cancel, set_label);
     send_result(panel,
         applied,
         cancel ? "Timer cancelled"

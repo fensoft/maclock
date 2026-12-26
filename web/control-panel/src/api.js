@@ -120,6 +120,7 @@ const demoState = {
     label: "Wake up",
   },
   timer: {
+    label: "",
     active: false,
     minutes: 25,
     remaining: 0,
@@ -169,7 +170,16 @@ const demoMiniVmacFiles = [
   })),
 ];
 
-let demoTimerEndsAt = 0;
+demoState.timers = [demoState.timer, { ...demoState.timer }, { ...demoState.timer }];
+const demoTimerEndsAt = [0, 0, 0];
+
+function refreshDemoTimers() {
+  demoState.timers.forEach((timer, index) => {
+    if (!timer.active) return;
+    timer.remaining = Math.max(0, Math.ceil((demoTimerEndsAt[index] - Date.now()) / 1000));
+    if (!timer.remaining) timer.active = false;
+  });
+}
 
 function bodyFor(values) {
   const body = new URLSearchParams();
@@ -184,7 +194,7 @@ function refreshDemoSoundUsage() {
     demoState.systemSounds.startup,
     demoState.systemSounds.floppy,
     demoState.chime.sound,
-    demoState.timer.sound,
+    ...demoState.timers.map(timer => timer.sound),
     ...demoState.alarms.map((alarm) => alarm.sound),
   ]);
   demoState.sounds.forEach((sound) => {
@@ -350,18 +360,21 @@ function applyDemo(path, values) {
     });
     refreshDemoUpcomingAlarm();
   } else if (path === "/api/timer") {
-    Object.assign(demoState.timer, {
+    const index = Number(values.index ?? 0);
+    const timer = demoState.timers[index];
+    Object.assign(timer, {
+      label: String(values.label ?? timer.label).trim(),
       minutes: number("minutes"),
       sound: values.sound,
       volume: number("volume"),
     });
     if (values.action === "start") {
-      demoState.timer.active = true;
-      demoTimerEndsAt = Date.now() + demoState.timer.minutes * 60000;
+      timer.active = true;
+      demoTimerEndsAt[index] = Date.now() + timer.minutes * 60000;
     } else if (values.action === "cancel") {
-      demoState.timer.active = false;
-      demoState.timer.remaining = 0;
-      demoTimerEndsAt = 0;
+      timer.active = false;
+      timer.remaining = 0;
+      demoTimerEndsAt[index] = 0;
     }
   } else if (path === "/api/night") {
     Object.assign(demoState.night, {
@@ -407,6 +420,7 @@ function applyDemo(path, values) {
 export async function fetchState() {
   if (!import.meta.env.DEV) return realFetch("/api/state");
   await new Promise((resolve) => setTimeout(resolve, 180));
+  refreshDemoTimers();
   refreshDemoSoundUsage();
   refreshDemoUpcomingAlarm();
   return clone(demoState);
@@ -645,14 +659,9 @@ export function fetchUpdateDetails(signal) {
 
 export async function fetchStatus(signal) {
   if (!import.meta.env.DEV) return realFetch("/api/status", signal);
-  if (demoState.timer.active) {
-    demoState.timer.remaining = Math.max(
-      0,
-      Math.ceil((demoTimerEndsAt - Date.now()) / 1000),
-    );
-    if (!demoState.timer.remaining) demoState.timer.active = false;
-  }
+  refreshDemoTimers();
   return {
+    timers: demoState.timers.map(({ active, remaining }) => ({ active, remaining })),
     timer: {
       active: demoState.timer.active,
       remaining: demoState.timer.remaining,

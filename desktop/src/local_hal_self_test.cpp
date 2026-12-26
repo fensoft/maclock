@@ -17,6 +17,7 @@
 #include "host_compat.h"
 #include "local_maclock_hal.h"
 #include "alarm_ui.h"
+#include "timer_ui.h"
 #include "settings_store.h"
 #include "wifi_mode.h"
 
@@ -238,6 +239,35 @@ bool testAlarmMigration(Preferences &preferences)
                    "snoozed eighth alarm was lost");
 }
 
+bool testTimerQueue(Preferences &preferences)
+{
+    TimerService timers;
+    preferences.putUShort("timer_minutes", 13);
+    timers.begin(preferences);
+    if (!require(timers.selectedMinutes() == 13 && timers.selectedMinutes(2) == 25,
+                 "old timer preference applied to the wrong slot"))
+        return false;
+    const uint32_t tick = UINT32_MAX - 1000;
+    timers.start(2, 0, tick);
+    timers.start(1, 1, tick);
+    timers.start(1, 2, tick);
+    if (!require(timers.remainingSeconds(tick + 1000) == 119 &&
+                 timers.soonestRemaining(tick + 1000) == 59, "wrong clock countdown"))
+        return false;
+    timers.update(tick + 120000);
+    if (!require(timers.takeFinished() && timers.finishedIndex() == 1 &&
+                 timers.takeFinished() && timers.finishedIndex() == 2 &&
+                 timers.takeFinished() && timers.finishedIndex() == 0 &&
+                 !timers.takeFinished(), "timer queue lost deadline or slot order across wrap"))
+        return false;
+    timers.start(1, 0, tick);
+    timers.start(1, 2, tick);
+    timers.cancel();
+    timers.update(tick + 60000);
+    return require(timers.takeFinished() && timers.finishedIndex() == 2 &&
+                   !timers.takeFinished(), "cancel stopped the wrong countdown");
+}
+
 bool testSecondsPersistence(bool write)
 {
     SettingsStore store;
@@ -337,6 +367,7 @@ bool writePersistence()
         !preferences.begin("hal-test", false) ||
         !testAlarmDelivery(preferences) ||
         !testAlarmMigration(preferences) ||
+        !testTimerQueue(preferences) ||
         !require(
             LittleFS.exists("/startup.mp3"),
             "LittleFS base layer is unavailable") ||

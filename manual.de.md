@@ -164,9 +164,12 @@ Uhr oder **Beenden** stoppt ihn.
 
 ## 9. Timer
 
-**Alarm > Timer** öffnen, Dauer mit **-10**, **-1**, **+1**, **+10** ändern und
-**Start** wählen. Er läuft auf dem Zifferblatt weiter und ersetzt das Datum
-durch die Restzeit. Am Ende beenden oder Uhr/Alarm drücken.
+Unter **Alarm > Timer** einen der drei unabhängigen Timer auswählen. Die Dauer
+mit **-10**, **-1**, **+1**, **+10** einstellen. Unter **Bezeichnung** einen
+Namen auswählen oder im Webpanel eingeben. **Start** drücken. **Stopp** gilt
+nur für den ausgewählten Timer. Das Zifferblatt zeigt die kürzeste Restzeit.
+Abgelaufene Timer klingeln nacheinander, nach den Weckern. Beim Neustart
+bleiben nur die Einstellungen erhalten.
 
 ![Timer](img/manual/timer-editor.png)
 
