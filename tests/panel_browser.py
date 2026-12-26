@@ -233,7 +233,7 @@ class PanelBrowser(unittest.TestCase):
         page.locator('[data-app="mirror"]').press("Enter")
         pane = page.locator('[data-section="mirror"]')
         canvas = pane.locator("canvas")
-        expect(pane.get_by_role("checkbox")).to_be_enabled()
+        expect(canvas).to_have_css("cursor", "crosshair")
         for width, scale in [(320, 1), (579, 1), (801, 2), (1121, 3)]:
             page.set_viewport_size({"width": width, "height": 900})
             expect(canvas).to_have_css("width", f"{304 * scale}px")
@@ -241,7 +241,6 @@ class PanelBrowser(unittest.TestCase):
             expect(canvas).to_have_css("image-rendering", "pixelated")
             self.assertLessEqual(canvas.bounding_box()["x"] + 304 * scale, width)
 
-        pane.get_by_role("checkbox").check()
         for scale in (1, 2, 3):
             # The device consumes each remote press and release on separate
             # loop ticks. Wait for a fresh frame before sending another tap.
@@ -266,17 +265,14 @@ class PanelBrowser(unittest.TestCase):
         page = self.panel(1, 320)
         page.locator('[data-app="mirror"]').press("Enter")
         pane = page.locator('[data-section="mirror"]')
-        allow = pane.get_by_role("checkbox")
-        expect(allow).to_be_enabled()
-        canvas = pane.locator("canvas").bounding_box()
         touch = pane.get_by_role("button", name="Touch", exact=True)
-        expect(touch).to_be_disabled()
+        expect(touch).to_be_enabled()
+        canvas = pane.locator("canvas").bounding_box()
         self.assertLessEqual(touch.bounding_box()["y"] + touch.bounding_box()["height"], canvas["y"])
         for key in ("clock", "alarm", "left", "right"):
             button = pane.locator(f'[data-control="{key}"]')
-            expect(button).to_be_disabled()
+            expect(button).to_be_enabled()
             self.assertGreaterEqual(button.bounding_box()["y"], canvas["y"] + canvas["height"])
-        allow.check()
 
         def command(key, action):
             with page.expect_response(lambda r: r.url.endswith("/api/plus/control")) as reply:
@@ -297,8 +293,6 @@ class PanelBrowser(unittest.TestCase):
         page.mouse.up()
         command("right", pane.locator('[data-control="right"]').click)
         command("alarm", pane.locator('[data-control="alarm"]').click)
-        allow.uncheck()
-        expect(touch).to_be_disabled()
 
     def test_mirror_from_desktop(self):
         page = self.panel(1, 320)
@@ -307,18 +301,16 @@ class PanelBrowser(unittest.TestCase):
         icon.press("Enter")
         expect(page).to_have_url(self.base + "/#mirror")
         pane = page.locator('[data-section="mirror"]')
-        allow = pane.get_by_role("checkbox")
-        expect(allow).to_be_enabled()
-        expect(allow).not_to_be_checked()
-        allow.check()
+        expect(pane.get_by_role("checkbox")).to_have_count(0)
+        expect(pane.locator("canvas")).to_have_css("cursor", "crosshair")
         with page.expect_response(lambda r: r.url.endswith("/api/plus/tap")) as response:
             pane.locator("canvas").click(position={"x": 20, "y": 20})
         self.assertTrue(response.value.ok)
         page.keyboard.press("Escape")
         expect(icon).to_be_focused()
         page.goto(self.base + "/#mirror")
-        expect(allow).to_be_enabled()
-        expect(allow).not_to_be_checked()
+        expect(pane.locator("canvas")).to_have_css("cursor", "crosshair")
+        expect(pane.get_by_role("checkbox")).to_have_count(0)
         page.keyboard.press("Escape")
         page.locator('[data-app="plus"]').press("Enter")
         expect(page.locator(".plus-app")).to_be_visible()

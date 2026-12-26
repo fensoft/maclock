@@ -1,27 +1,22 @@
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
+import { ref, onMounted, onBeforeUnmount } from "vue";
 const props = defineProps({ language: Number });
 const l = (...words) => words[props.language] || words[0];
-const canvas = ref(null), enabled = ref(false), error = ref(""), ready = ref(false);
+const canvas = ref(null), error = ref(""), ready = ref(false);
 const zoom = ref(0); // Auto uses the largest whole multiple that fits.
-const controls = computed(() => enabled.value && ready.value);
 const wheelAngle = ref(0);
 const wheelLabel = () => l("Wheel", "Molette", "Rueda", "Drehregler", "Rotella");
 let drag, pendingSteps = 0, turning = false;
 let lastWheel = -Infinity, wheelDelta = 0;
-watch(controls, active => {
-  if (!active) {
-    pendingSteps = 0;
-    lastWheel = -Infinity;
-    drag = null;
-  }
-});
 let controller, timer, tapped = false;
 const locked = () => l("Enable Web access on Maclock first.", "Activez d’abord l’accès Web sur le Maclock.", "Activa el acceso web.", "Webzugriff aktivieren.", "Attiva l’accesso web.");
 function stop() {
   clearTimeout(timer);
   controller?.abort();
-  ready.value = enabled.value = false;
+  ready.value = false;
+  pendingSteps = 0;
+  lastWheel = -Infinity;
+  drag = null;
   canvas.value?.getContext("2d").clearRect(0,0,304,224);
 }
 async function refresh(signal) {
@@ -55,7 +50,7 @@ function connect() {
   refresh(controller.signal);
 }
 async function sendInput(endpoint, fields) {
-  if (!controls.value) return false;
+  if (!ready.value) return false;
   const { signal } = controller;
   try {
     const r = await fetch("/api/plus/" + endpoint, { method: "POST",
@@ -76,7 +71,7 @@ async function sendInput(endpoint, fields) {
   }
 }
 async function tap(event) {
-  if (!controls.value || tapped) return;
+  if (!ready.value || tapped) return;
   const box = canvas.value.getBoundingClientRect();
   // Centering in an odd-width window can leave the CSS origin on a half pixel.
   const scale = box.width / 304;
@@ -91,13 +86,13 @@ function press(command) {
   return sendInput("control", { command });
 }
 async function turn(steps) {
-  if (!controls.value) return;
+  if (!ready.value) return;
   // Serialize detents so a drag cannot flood the device with parallel requests.
   pendingSteps = Math.max(-12, Math.min(12, pendingSteps + steps));
   if (turning) return;
   turning = true;
   try {
-    while (controls.value && pendingSteps) {
+    while (ready.value && pendingSteps) {
       const direction = Math.sign(pendingSteps);
       pendingSteps -= direction;
       if (!await press(direction > 0 ? "right" : "left")) break;
@@ -109,7 +104,7 @@ async function turn(steps) {
   }
 }
 function wheel(event) {
-  if (!controls.value || event.ctrlKey || !event.deltaY) return;
+  if (!ready.value || event.ctrlKey || !event.deltaY) return;
   event.preventDefault();
   // Trackpads emit many small pixel deltas for a single gesture.
   if (event.deltaMode === 0) {
@@ -122,7 +117,7 @@ function wheel(event) {
   turn(-Math.sign(event.deltaY));
 }
 function startDrag(event) {
-  if (!controls.value || !event.isPrimary || event.button !== 0) return;
+  if (!ready.value || !event.isPrimary || event.button !== 0) return;
   event.currentTarget.setPointerCapture(event.pointerId);
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
 }
@@ -140,38 +135,32 @@ onBeforeUnmount(stop);
 </script>
 <template>
   <div class="mirror" data-section="mirror">
-    <div class="mirror-tools">
-      <div class="zoom" role="group" aria-label="Zoom">
-        <button v-for="size in [0, 1, 2, 3]" :key="size" type="button"
-                :aria-pressed="zoom === size" @click="zoom = size">
-          {{ size ? size + "×" : "Auto" }}
-        </button>
-      </div>
-      <label class="switch-label">
-        <input type="checkbox" v-model="enabled" :disabled="!ready">
-        {{ l("Enable controls","Activer les commandes","Activar controles","Steuerung aktivieren","Attiva comandi") }}
-      </label>
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button v-for="size in [0, 1, 2, 3]" :key="size" type="button"
+              :aria-pressed="zoom === size" @click="zoom = size">
+        {{ size ? size + "×" : "Auto" }}
+      </button>
     </div>
     <button class="hardware-key touch-key" type="button" data-control="touch"
-            :disabled="!controls" @click="press('touch')">Touch</button>
+            :disabled="!ready" @click="press('touch')">Touch</button>
     <div class="mirror-viewport">
-      <canvas ref="canvas" width="304" height="224" :class="{ interactive: enabled }"
+      <canvas ref="canvas" width="304" height="224" :class="{ interactive: ready }"
               :style="zoom ? { width: 304 * zoom + 'px' } : null" @click="tap"></canvas>
     </div>
     <div class="hardware-row">
       <button class="hardware-key" type="button" data-control="alarm"
-              :disabled="!controls" @click="press('alarm')">Alarm</button>
-      <div class="mirror-wheel" :class="{ active: controls }" role="group"
+              :disabled="!ready" @click="press('alarm')">Alarm</button>
+      <div class="mirror-wheel" :class="{ active: ready }" role="group"
            :aria-label="wheelLabel()" @wheel="wheel">
         <button class="hardware-key" type="button" data-control="left" :aria-label="wheelLabel() + ' −'"
-                :disabled="!controls" @click="turn(-1)">−</button>
+                :disabled="!ready" @click="turn(-1)">−</button>
         <span class="dial" aria-hidden="true" :style="{ '--angle': wheelAngle + 'deg' }"
               @pointerdown="startDrag" @pointermove="moveDrag" @lostpointercapture="drag = null"></span>
         <button class="hardware-key" type="button" data-control="right" :aria-label="wheelLabel() + ' +'"
-                :disabled="!controls" @click="turn(1)">+</button>
+                :disabled="!ready" @click="turn(1)">+</button>
       </div>
       <button class="hardware-key" type="button" data-control="clock"
-              :disabled="!controls" @click="press('clock')">Clock</button>
+              :disabled="!ready" @click="press('clock')">Clock</button>
     </div>
     <output v-if="error">{{ error }}</output>
     <button v-if="error" class="mac-button" type="button" @click="connect">{{ l("Retry","Réessayer","Reintentar","Erneut","Riprova") }}</button>
@@ -185,13 +174,6 @@ onBeforeUnmount(stop);
   justify-items: center;
   gap: 12px;
   overflow-wrap: anywhere;
-}
-.mirror-tools {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px 24px;
 }
 .zoom {
   display: flex;

@@ -111,8 +111,8 @@ reçues ne sont pas inclus dans les sauvegardes.
 | API WebSocket | Ouvrir État en direct pour suivre horloge, minuteur, disquette et Wi-Fi chaque seconde. Un client à la fois, lecture seule. |
 | Miroir de l’écran | Après déverrouillage physique, quitter la page Wi-Fi et ouvrir **Miroir de l’écran** directement sur le bureau web (`#mirror`). **Auto** choisit le plus grand zoom entier qui tient en largeur : 1× (304 × 224), 2× (608 × 448) ou 3× (912 × 672). Un zoom manuel plus large se parcourt par défilement. |
 
-Cocher **Activer les commandes** pour cliquer sur l’écran et utiliser les
-commandes du boîtier. Au-dessus, **Touch** simule le capteur supérieur
+Dès la première image, les clics et les commandes du boîtier sont actifs.
+Au-dessus, **Touch** simule le capteur supérieur
 (réveil de l’écran, répétition d’alarme ou validation sans écran tactile).
 En dessous, **Alarm** et **Clock** simulent des pressions brèves. Faire glisser
 la molette, utiliser la roue de la souris en la survolant ou cliquer sur − / +.
