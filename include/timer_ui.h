@@ -24,6 +24,8 @@ public:
     const char *finishedSound() const;
     uint8_t finishedVolume() const;
     bool active(size_t index = 0) const;
+    bool paused(size_t index) const;
+    void togglePause(size_t index, uint32_t now_ms);
     uint32_t remainingSeconds(uint32_t now_ms, size_t index = 0) const;
     uint32_t soonestRemaining(uint32_t now_ms) const;
     void formatRemaining(

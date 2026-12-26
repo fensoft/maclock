@@ -258,6 +258,17 @@ bool testTimerQueue(Preferences &preferences)
                  "old timer preference applied to the wrong slot"))
         return false;
     const uint32_t tick = UINT32_MAX - 1000;
+    timers.start(1, 0, tick);
+    timers.togglePause(0, tick + 501);
+    timers.update(tick + 90000);
+    if (!require(timers.paused(0) && timers.remainingSeconds(tick + 90000) == 60 &&
+                 !timers.soonestRemaining(tick + 90000) && !timers.takeFinished(),
+                 "pause lost the remaining duration")) return false;
+    timers.togglePause(0, tick + 90000);
+    timers.update(tick + 149498);
+    if (!require(!timers.takeFinished(), "resumed timer expired early")) return false;
+    timers.update(tick + 149499);
+    if (!require(timers.takeFinished(), "resumed timer lost its deadline")) return false;
     timers.start(2, 0, tick);
     timers.start(1, 1, tick);
     timers.start(1, 2, tick);

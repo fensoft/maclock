@@ -41,6 +41,7 @@ struct Countdown
     uint8_t volume = kDefaultAudioVolumeIndex;
     bool active = false;
     uint32_t end_ms = 0;
+    uint32_t paused_ms = 0;
 };
 
 // Retain the original first slot's keys, all within the NVS 15-byte limit.
@@ -490,7 +491,7 @@ void TimerService::update(uint32_t now_ms)
     for (size_t i = 0; i < kTimerCount; ++i)
     {
         auto &slot = model.slots[i];
-        if (slot.active && static_cast<int32_t>(now_ms - slot.end_ms) >= 0)
+        if (slot.active && !slot.paused_ms && static_cast<int32_t>(now_ms - slot.end_ms) >= 0)
         {
             if (!model.expired[i].active) model.expired[i] = slot;
             slot.active = false;
@@ -535,10 +536,29 @@ bool TimerService::active(size_t index) const
     return index < kTimerCount && state_->slots[index].active;
 }
 
+bool TimerService::paused(size_t index) const
+{
+    return active(index) && state_->slots[index].paused_ms;
+}
+
+void TimerService::togglePause(size_t index, uint32_t now_ms)
+{
+    if (!active(index)) return;
+    auto &slot = state_->slots[index];
+    if (slot.paused_ms)
+    {
+        slot.end_ms = now_ms + slot.paused_ms;
+        slot.paused_ms = 0;
+    }
+    else if (static_cast<int32_t>(slot.end_ms - now_ms) > 0)
+        slot.paused_ms = slot.end_ms - now_ms;
+}
+
 uint32_t TimerService::remainingSeconds(uint32_t now_ms, size_t index) const
 {
     if (!active(index))
         return 0;
+    if (paused(index)) return (state_->slots[index].paused_ms + 999U) / 1000U;
     const auto remaining = static_cast<int32_t>(state_->slots[index].end_ms - now_ms);
     return remaining > 0 ? (remaining + 999U) / 1000U : 0;
 }
@@ -548,6 +568,7 @@ uint32_t TimerService::soonestRemaining(uint32_t now_ms) const
     uint32_t soonest = 0;
     for (size_t i = 0; i < kTimerCount; ++i)
     {
+        if (paused(i)) continue;
         const auto remaining = remainingSeconds(now_ms, i);
         if (remaining && (!soonest || remaining < soonest))
             soonest = remaining;
@@ -567,6 +588,7 @@ void TimerService::start(uint16_t minutes, size_t index, uint32_t now_ms)
         return;
     auto &slot = state().slots[index];
     slot.minutes = minutes;
+    slot.paused_ms = 0;
     slot.end_ms = now_ms + static_cast<uint32_t>(minutes) * 60000U;
     slot.active = true;
 }
@@ -579,6 +601,7 @@ void TimerService::cancel(size_t index)
     slot.active = false;
     state_->expired[index].active = false;
     slot.end_ms = 0;
+    slot.paused_ms = 0;
 }
 
 bool TimerService::configure(uint16_t minutes, const char *sound_path, uint8_t volume,
