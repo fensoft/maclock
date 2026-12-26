@@ -252,6 +252,26 @@ class PanelBrowser(unittest.TestCase):
         expect(page.locator(".plus-app")).to_be_visible()
         expect(pane).to_have_count(0)
 
+    def test_jukebox_only_lists_its_own_music(self):
+        self.device.stop()
+        folder = self.device.live / "jukebox"
+        folder.mkdir()
+        frame = b"\xff\xfb\x90\x64" + bytes(413)
+        (folder / "song.mp3").write_bytes(frame)
+        (folder / "empty.mp3").write_bytes(b"")
+        (self.device.live / "quack.mp3").write_bytes(frame)
+        self.device.start()
+        self.base = self.device.base.split("/api/")[0]
+        page = self.panel(1, 320)
+        page.locator('[data-app="plus"]').press("Enter")
+        pane = page.locator('details[data-section="jukebox"]')
+        pane.locator("summary").click()
+        pane.get_by_role("button", name="+ MP3").click()
+        expect(pane.locator("option")).to_have_count(1)
+        expect(pane.locator("select")).to_have_value("/jukebox/song.mp3")
+        pane.get_by_role("button", name="Enregistrer").click()
+        expect(pane.locator("output")).to_contain_text("Terminé")
+
     def test_plus_workflows(self):
         page = self.panel(1, 320)
         errors = []
@@ -268,6 +288,9 @@ class PanelBrowser(unittest.TestCase):
                     expect(pane.locator("strong")).to_contain_text("LIVE")
                 else:
                     expect(pane.locator("footer button").last).to_be_enabled()
+                    if name == "jukebox":
+                        expect(pane.get_by_role("button", name="+ MP3")).to_be_disabled()
+                        expect(pane).to_contain_text("/jukebox")
                     if name == "floppy":
                         pane.locator("select").first.select_option("timer")
                         pane.locator("input").fill("14")

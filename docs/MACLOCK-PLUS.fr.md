@@ -31,7 +31,8 @@ sélection. Home exige une connexion MQTT et au moins une tuile avec une valeur
 reçue, y compris OFF ou 0. Messages, Agenda et RSS demandent respectivement un
 message conservé, un événement ou un titre. Monde, Mois et Décompte nécessitent
 une heure fiable. Retirer toutes les villes ou effacer la cible puis enregistrer
-masque l’application correspondante. Jukebox nécessite un MP3 reconnu.
+masque l’application correspondante. Jukebox nécessite un MP3 reconnu dans
+`/jukebox` ou l’un de ses sous-dossiers.
 
 Dans **Éditeur de cadrans**, sélectionnez un calque puis **Action au toucher**,
 ou ajoutez une zone invisible. La dernière zone visible superposée est prioritaire.
@@ -57,7 +58,7 @@ mois et les valeurs météo ouvrent l’historique quand il est disponible.
 | Animal virtuel | Nourrir Pixel, jouer ou l’endormir. Ses jauges évoluent toutes les dix minutes et se réinitialisent au démarrage. |
 | Mode terminal | Consulter la version et le temps de fonctionnement, le réseau ou la synchronisation RTC. Aucun shell distant. |
 | Fausses erreurs | Parcourir les messages humoristiques sur la page PARODY. Ils ne remplacent jamais les vraies alertes. |
-| Jukebox | Ajouter jusqu’à 12 MP3 installés dans l’ordre souhaité. Liste vide : tous les sons. Sur l’appareil, avancer, reculer ou arrêter. Les barres indiquent les pics des échantillons décodés. |
+| Jukebox | Choisir jusqu’à 12 MP3 de `/jukebox` dans l’ordre souhaité. Liste vide : tous les MP3 lisibles de ce dossier uniquement. Les sons système et les fichiers de `/downloaded` sont exclus. Dans le simulateur, déposer les fichiers dans `data/jukebox/` puis redémarrer. |
 | Diagnostic interactif | Vérifier les coordonnées, le codeur et les boutons. RGB fait défiler cinq couleurs. I²C interroge les adresses connues. Son joue un effet de test. |
 
 ## Économiseurs

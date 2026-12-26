@@ -16,7 +16,7 @@ namespace
 {
 static char g_paths[SOUND_SELECTOR_MAX_FILES]
                    [SOUND_SELECTOR_PATH_MAX] = {};
-static bool g_playable[SOUND_SELECTOR_MAX_FILES] = {};
+static bool g_jukebox[SOUND_SELECTOR_MAX_FILES] = {};
 static size_t g_path_count = 0;
 static bool g_scanned = false;
 static constexpr lv_coord_t kSelectorHeight = 124;
@@ -68,17 +68,17 @@ static void add_path(fs::File &entry)
     }
 
     char normalized[SOUND_SELECTOR_PATH_MAX];
-    if (path[0] == '/')
-        strlcpy(normalized, path, sizeof(normalized));
-    else
-        snprintf(normalized, sizeof(normalized), "/%s", path);
+    const int length = snprintf(normalized, sizeof(normalized), "%s%s", path[0] == '/' ? "" : "/", path);
+    if (length < 0 || size_t(length) >= sizeof(normalized)) return;
 
     for (size_t i = 0; i < g_path_count; ++i)
     {
         if (strcasecmp(g_paths[i], normalized) == 0)
             return;
     }
-    g_playable[g_path_count] = has_mp3_frame(entry);
+    static constexpr char prefix[] = "/jukebox/";
+    g_jukebox[g_path_count] = !strncmp(normalized, prefix, sizeof(prefix) - 1) &&
+                              has_mp3_frame(entry);
     strlcpy(
         g_paths[g_path_count++], normalized,
         SOUND_SELECTOR_PATH_MAX);
@@ -107,7 +107,7 @@ static void sort_paths()
     for (size_t i = 1; i < g_path_count; ++i)
     {
         char current[SOUND_SELECTOR_PATH_MAX];
-        const bool playable = g_playable[i];
+        const bool jukebox = g_jukebox[i];
         strlcpy(current, g_paths[i], sizeof(current));
         size_t destination = i;
         while (destination > 0 &&
@@ -118,13 +118,13 @@ static void sort_paths()
                 g_paths[destination],
                 g_paths[destination - 1],
                 SOUND_SELECTOR_PATH_MAX);
-            g_playable[destination] = g_playable[destination - 1];
+            g_jukebox[destination] = g_jukebox[destination - 1];
             --destination;
         }
         strlcpy(
             g_paths[destination], current,
             SOUND_SELECTOR_PATH_MAX);
-        g_playable[destination] = playable;
+        g_jukebox[destination] = jukebox;
     }
 }
 
@@ -514,8 +514,8 @@ const char *SoundSelector::pathAt(size_t index)
     return index < g_path_count ? g_paths[index] : nullptr;
 }
 
-const char *SoundSelector::playablePathAt(size_t index)
+const char *SoundSelector::jukeboxPathAt(size_t index)
 {
     const char *path = pathAt(index);
-    return path && g_playable[index] ? path : nullptr;
+    return path && g_jukebox[index] ? path : nullptr;
 }

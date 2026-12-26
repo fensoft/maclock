@@ -762,6 +762,7 @@ void ControlPanelSoundLibrary::appendSnapshot(
             file.close();
         sound["builtIn"] = is_builtin_sound(path);
         sound["downloaded"] = is_downloaded_sound(path);
+        if (SoundSelector::jukeboxPathAt(i)) sound["jukebox"] = true;
         sound["inUse"] = sound_is_in_use(path, snapshot);
     }
 }

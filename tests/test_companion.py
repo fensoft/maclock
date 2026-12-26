@@ -145,10 +145,25 @@ class CompanionTests(unittest.TestCase):
         self.device.start()
         self.assertEqual(self.api("theme")["mode"], "paper")
 
+    def install_jukebox_fixture(self):
+        self.device.stop()
+        # A silent MPEG-1 Layer III frame, after an ID3v2 tag.
+        payload = b"ID3\x04\x00\x00\x00\x00\x00\x02xx\xff\xfb\x90\x64" + bytes(413)
+        for path in ["quack.mp3", "downloaded/test.mp3", "jukebox-old/tone.mp3",
+                     "jukebox/tone.mp3", "jukebox/album/second.MP3"]:
+            target = self.device.live / path
+            target.parent.mkdir(exist_ok=True, parents=True)
+            target.write_bytes(payload)
+        (self.device.live / "jukebox/tag.mp3").write_bytes(b"ID3\x04" + bytes(10))
+        self.device.start()
+
     def test_jukebox_playlist(self):
-        plan = {"tracks": ["/downloaded/test.mp3"], "volume": 40}
+        self.install_jukebox_fixture()
+        plan = {"tracks": ["/jukebox/album/second.MP3", "/jukebox/tone.mp3"], "volume": 40}
         self.api("jukebox", plan)
-        for invalid in ["../disk1.dsk", "/missing.mp3", "/disk2.dsk"]:
+        for invalid in ["/quack.mp3", "/downloaded/test.mp3", "/jukebox-old/tone.mp3",
+                        "/jukebox/../quack.mp3", "/jukebox/tone.mp3\0x", "/jukebox/tag.mp3",
+                        "../disk1.dsk", "/jukebox/missing.mp3", "/disk2.dsk"]:
             self.api("jukebox", dict(plan, tracks=[invalid]), 400)
         self.api("jukebox", dict(plan, volume=101), 400)
         self.assertEqual(self.api("jukebox"), plan)
@@ -161,13 +176,33 @@ class CompanionTests(unittest.TestCase):
         # Synthetic ID3v2 tag followed by a silent MPEG-1 Layer III frame.
         payload = b"ID3\x04\x00\x00\x00\x00\x00\x02xx\xff\xfb\x90\x64" + bytes(413)
         sound = self.device.upload_file("sound/upload", "tone.mp3", payload, 201)
-        self.assertIn("jukebox", self.api("navigation")["available"])
-        playlist = dict(tracks=["/downloaded/test.mp3"], volume=40)
-        self.api("jukebox", playlist)
+        self.api("jukebox", dict(tracks=[sound["path"]], volume=40), 400)
         self.assertNotIn("jukebox", self.api("navigation")["available"])
-        playlist["tracks"].append(sound["path"])
-        self.api("jukebox", playlist)
+        self.install_jukebox_fixture()
         self.assertIn("jukebox", self.api("navigation")["available"])
+        root = self.device.base.split("configuration/")[0]
+        with urlopen(root + "state", timeout=5) as response:
+            sounds = json.load(response)["sounds"]
+        self.assertIn("/quack.mp3", [item["path"] for item in sounds])
+        self.assertEqual([item["path"] for item in sounds if item.get("jukebox")],
+                         ["/jukebox/album/second.MP3", "/jukebox/tone.mp3"])
+        self.device.stop()
+        for path in ["jukebox/tone.mp3", "jukebox/album/second.MP3"]:
+            (self.device.live / path).unlink()
+        self.device.start()
+        self.assertNotIn("jukebox", self.api("navigation")["available"])
+
+    def test_jukebox_filters_legacy_playlist(self):
+        import struct
+        self.install_jukebox_fixture()
+        self.device.stop()
+        key = b"maclock-plus/jukebox"
+        tracks = ["/quack.mp3", "/jukebox/tone.mp3", "/downloaded/test.mp3"]
+        value = json.dumps(dict(tracks=tracks, volume=35)).encode()
+        prefs = b"MLPREF1\0" + struct.pack("<III", 1, len(key), len(value)) + key + value
+        (self.device.live.parent / "preferences.bin").write_bytes(prefs)
+        self.device.start()
+        self.assertEqual(self.api("jukebox"), dict(tracks=["/jukebox/tone.mp3"], volume=35))
 
     def test_live_socket(self):
         import socket

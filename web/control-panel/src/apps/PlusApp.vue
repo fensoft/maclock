@@ -1,8 +1,10 @@
 <script setup>
+import { computed } from "vue";
 import WeatherChart from "./WeatherChart.vue";
 import PlusNetwork from "./PlusNetwork.vue";
 import PlusPane from "./PlusPane.vue";
 const props = defineProps({ language: Number, faces: Array, sounds: Array });
+const tracks = computed(() => (props.sounds || []).filter(sound => sound.jukebox));
 const l = (...values) => values[props.language] || values[0];
 import LivePanel from "./LivePanel.vue";
 </script>
@@ -76,12 +78,14 @@ import LivePanel from "./LivePanel.vue";
     </PlusPane>
     <PlusPane section="jukebox" :language="language" title="Jukebox" v-slot="{ data }">
       <label>Volume · {{data.volume}} %<input type="range" v-model.number="data.volume" min="1" max="100"></label>
-      <small>{{ l("Empty list: play all sounds","Liste vide : lire tous les sons","Lista vacía: reproducir todo","Leere Liste: alle Titel","Elenco vuoto: tutti i suoni") }}</small>
+      <small>{{ tracks.length
+        ? l("Empty playlist: all MP3s in /jukebox", "Liste vide : tous les MP3 de /jukebox", "Lista vacía: todos los MP3 de /jukebox", "Leere Liste: alle MP3s in /jukebox", "Lista vuota: tutti gli MP3 in /jukebox")
+        : l("No playable MP3s in /jukebox", "Aucun MP3 lisible dans /jukebox", "No hay MP3 válidos en /jukebox", "Keine abspielbaren MP3s in /jukebox", "Nessun MP3 riproducibile in /jukebox") }}</small>
       <div v-for="(track,i) in data.tracks" :key="i">
-        <select :aria-label="'MP3 '+(i+1)" v-model="data.tracks[i]"><option v-for="s in sounds" :key="s.path" :value="s.path">{{s.name}}</option></select>
+        <select :aria-label="'MP3 '+(i+1)" v-model="data.tracks[i]"><option v-for="s in tracks" :key="s.path" :value="s.path">{{s.path.slice('/jukebox/'.length)}}</option></select>
         <button type="button" @click="data.tracks.splice(i,1)">−</button>
       </div>
-      <button type="button" :disabled="!sounds.length || data.tracks.length >= 12" @click="data.tracks.push(sounds[0].path)">+ MP3</button>
+      <button type="button" :disabled="!tracks.length || data.tracks.length >= 12" @click="data.tracks.push(tracks[0].path)">+ MP3</button>
     </PlusPane>
     <h3>{{ l("Local control","Contrôle local","Control local","Lokale Steuerung","Controllo locale") }}</h3>
     <LivePanel :language="language" />

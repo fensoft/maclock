@@ -18,6 +18,18 @@ bool validAction(const char *name)
            !strcmp(name, "timer") || !strcmp(name, "saver");
 }
 
+bool isJukeboxTrack(JsonVariantConst item)
+{
+    const JsonString name = item.as<JsonString>();
+    if (!name || name.size() != strlen(name.c_str())) return false;
+    for (size_t i = 0; i < SoundSelector::count(); ++i)
+    {
+        const char *path = SoundSelector::jukeboxPathAt(i);
+        if (path && !strcmp(path, name.c_str())) return true;
+    }
+    return false;
+}
+
 bool validRules(const JsonDocument &data)
 {
     return data.size() == 3 && validAction(data["insert"] | "") &&
@@ -114,6 +126,11 @@ void Companion::begin()
         deserializeJson(theme, R"({"mode":"classic"})");
     if (!writable || deserializeJson(jukebox, store.getString("jukebox", "").c_str()))
         deserializeJson(jukebox, R"({"tracks":[],"volume":40})");
+    // Older versions accepted system sounds. Drop stale entries in memory only;
+    // never rewrite preferences during boot or move the user's files.
+    auto tracks = jukebox["tracks"].as<JsonArray>();
+    for (size_t i = tracks.size(); i > 0; --i)
+        if (!isJukeboxTrack(tracks[i-1])) tracks.remove(i-1);
     auto &server = app.controlPanel().state().server;
     auto module = [this, &server](const char *key) {
         const String path = String("/api/plus/") + key;
@@ -304,12 +321,7 @@ bool Companion::configure(const String &key, JsonDocument &data, bool write)
             !data["volume"].is<unsigned>() || data["volume"] < 1 || data["volume"] > 100) return false;
         SoundSelector::scan();
         for (auto item : data["tracks"].as<JsonArrayConst>())
-        {
-            bool found = false;
-            for (size_t i = 0; i < SoundSelector::count(); ++i)
-                if (!strcmp(SoundSelector::pathAt(i), item | "")) found = true;
-            if (!found) return false;
-        }
+            if (!isJukeboxTrack(item)) return false;
         stopPlaylist();
         track = 0;
         if (!save("jukebox", data)) return false;

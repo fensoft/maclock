@@ -19,6 +19,7 @@ data/disk*.dsk
 data/disk*.dsk.zip
 data/Thumbs.db
 data/*.mp3
+data/jukebox/
 web/control-panel/node_modules/
 web/control-panel/dist/
 web/control-panel/.vite/

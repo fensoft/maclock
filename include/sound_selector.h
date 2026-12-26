@@ -24,8 +24,8 @@ public:
     static const char *displayName(const char *path);
     static size_t count();
     static const char *pathAt(size_t index);
-    // Same index as pathAt; null for an unreadable or malformed MP3.
-    static const char *playablePathAt(size_t index);
+    // Same index as pathAt; only readable MP3s under /jukebox/.
+    static const char *jukeboxPathAt(size_t index);
 
     void begin(
         lv_obj_t *parent,

@@ -81,7 +81,7 @@ const DashboardTile *Companion::tileAt(unsigned index) const
 
 namespace
 {
-// A configured playlist may outlive downloaded files. Keep the saved list
+// A configured playlist may outlive its files. Keep the saved list
 // intact and expose compact playback indices in its original order.
 size_t playableTracks(JsonArrayConst playlist, const char **out)
 {
@@ -90,7 +90,7 @@ size_t playableTracks(JsonArrayConst playlist, const char **out)
     if (!playlist.size())
     {
         for (size_t i = 0; i < total; ++i)
-            if (const char *path = SoundSelector::playablePathAt(i)) out[n++] = path;
+            if (const char *path = SoundSelector::jukeboxPathAt(i)) out[n++] = path;
     }
     else
     {
@@ -100,7 +100,7 @@ size_t playableTracks(JsonArrayConst playlist, const char **out)
             if (!wanted) continue;
             for (size_t i = 0; i < total; ++i)
             {
-                const char *path = SoundSelector::playablePathAt(i);
+                const char *path = SoundSelector::jukeboxPathAt(i);
                 if (!path || strcmp(wanted, path)) continue;
                 out[n++] = path;
                 break;

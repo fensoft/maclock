@@ -90,8 +90,11 @@ or alarm. OK returns to the clock.
 
 ## Jukebox
 
-Choose up to 12 installed MP3s in playback order, or leave the list empty for
-all sounds. Use the clock’s Jukebox page to play, stop, skip or go back.
+Choose up to 12 MP3s from `/jukebox/` in playback order, or leave the list
+empty to play all readable MP3s under that directory, including subfolders.
+System effects and `/downloaded/` are excluded. The app is hidden when no
+track is available. For the simulator, put files in `data/jukebox/` and restart.
+Use the clock’s Jukebox page to play, stop, skip or go back.
 The bars indicate decoded sample peaks, not the physical speaker volume.
 Playback stops at the end of the list, on leaving the page or on interruption.
 
