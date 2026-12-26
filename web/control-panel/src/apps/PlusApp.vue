@@ -65,6 +65,15 @@ const l = (...values) => values[props.language] || values[0];
         <span :style="{background:['dark','green','amber'].includes(name)?'#111':'#fff',color:({green:'#6f9',amber:'#fb3',dark:'#fff',classic:'#2255bb'})[name]||'#111',padding:'4px 12px',border:'1px solid #111'}">12:34</span>{{label}}
       </label>
     </PlusPane>
+    <PlusPane section="jukebox" :language="language" title="Jukebox" v-slot="{ data }">
+      <label>Volume · {{data.volume}} %<input type="range" v-model.number="data.volume" min="1" max="100"></label>
+      <small>{{ l("Empty list: play all sounds","Liste vide : lire tous les sons","Lista vacía: reproducir todo","Leere Liste: alle Titel","Elenco vuoto: tutti i suoni") }}</small>
+      <div v-for="(track,i) in data.tracks" :key="i">
+        <select :aria-label="'MP3 '+(i+1)" v-model="data.tracks[i]"><option v-for="s in sounds" :key="s.path" :value="s.path">{{s.name}}</option></select>
+        <button type="button" @click="data.tracks.splice(i,1)">−</button>
+      </div>
+      <button type="button" :disabled="!sounds.length || data.tracks.length >= 12" @click="data.tracks.push(sounds[0].path)">+ MP3</button>
+    </PlusPane>
   </div>
 </template>
 <style>

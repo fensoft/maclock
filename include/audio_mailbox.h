@@ -73,6 +73,14 @@ public:
         portEXIT_CRITICAL(&mux_);
     }
 
+    uint32_t generation()
+    {
+        portENTER_CRITICAL(&mux_);
+        const auto id = pending_.generation;
+        portEXIT_CRITICAL(&mux_);
+        return id;
+    }
+
     bool running()
     {
         portENTER_CRITICAL(&mux_);

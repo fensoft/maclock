@@ -1,6 +1,8 @@
 #include "runtime_metrics.h"
 #include "display_service.h"
 #include "palette.h"
+#include <atomic>
+#include <algorithm>
 #include "face_render.h"
 #include "src/draw/lv_draw_buf_private.h"
 #include "src/misc/cache/instance/lv_image_cache.h"
@@ -34,6 +36,8 @@ public:
         AudioOutputI2S::stop();
     }
 
+    std::atomic<unsigned> peak_{0};
+
     void preparePlayback()
     {
         fade_in_sample_ = 0;
@@ -41,6 +45,11 @@ public:
 
     bool ConsumeSample(int16_t sample[2]) override
     {
+        if (sample)
+        {
+            const unsigned level = std::max(abs(int(sample[0])), abs(int(sample[1])));
+            if (level > peak_.load(std::memory_order_relaxed)) peak_.store(level, std::memory_order_relaxed);
+        }
         if (!sample || fade_in_sample_ >= kFadeInSamples)
             return AudioOutputI2S::ConsumeSample(sample);
 
@@ -402,6 +411,11 @@ void DisplayService::startAudioOutput()
 {
     if (audio_output_)
         audio_output_->begin();
+}
+
+unsigned DisplayService::takePeak()
+{
+    return audio_output_ ? static_cast<MaclockAudioOutputI2S *>(audio_output_)->peak_.exchange(0) : 0;
 }
 
 void DisplayService::prepareAudioPlayback()

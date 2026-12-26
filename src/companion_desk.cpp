@@ -1,5 +1,6 @@
 #include "ui/view_actions.h"
 #include "maclock_version.h"
+#include <algorithm>
 
 namespace
 {
@@ -231,6 +232,22 @@ void Companion::show(UiContext &ctx, uint32_t now, bool entering)
         caption(0, "OK"); caption(2, tr("Next"));
         return;
     }
+    if (page == Jukebox)
+    {
+        caption(0, ""); caption(1, "");
+        auto list = jukebox["tracks"].as<JsonArrayConst>();
+        const size_t count = list.size() ? list.size() : SoundSelector::count();
+        if (track >= count) track = 0;
+        const char *path = list.size() ? (list[track] | "") : SoundSelector::pathAt(track);
+        lv_label_set_text_fmt(title, "Jukebox   %u / %u", count ? unsigned(track+1) : 0U, unsigned(count));
+        const int bars = playing ? std::min<unsigned>(14, app.display().takePeak() / 2048) : 0;
+        char meter[15] = {};
+        memset(meter, '|', bars);
+        lv_label_set_text(value, playing ? meter : "MP3");
+        lv_label_set_text(detail, path ? path : "-");
+        if (count) { caption(0, "|<<"); caption(1, playing ? tr("Stop") : tr("Play")); caption(2, ">>|"); }
+        return;
+    }
     if (page == Focus)
     {
         lv_label_set_text(title, "Maclock Plus   /   Pomodoro");
@@ -249,6 +266,7 @@ void Companion::press(unsigned key)
     if (key == 4) { app.requestState(UiState::BootOptions); return; }
     if (key == 3 || key == 5)
     {
+        if (page == Jukebox) stopPlaylist();
         if (page == Arcade) arcade.mode = PocketArcade::Menu;
         page = static_cast<Page>((page + (key == 3 ? Pages - 1 : 1)) % Pages);
         return;
@@ -279,6 +297,15 @@ void Companion::press(unsigned key)
         else joke = (joke + 1) % 4;
         return;
     }
+    if (page == Jukebox)
+    {
+        const size_t count = jukebox["tracks"].size() ? jukebox["tracks"].size() : SoundSelector::count();
+        if (!count) return;
+        if (key == 1 && playing) { stopPlaylist(); return; }
+        if (key != 1) track = (track + (key == 0 ? count - 1 : 1)) % count;
+        playTrack();
+        return;
+    }
     if (page == Focus)
     {
         if (key == 1) focus.reset();
@@ -289,5 +316,6 @@ void Companion::press(unsigned key)
 
 void Companion::hide()
 {
+    stopPlaylist();
     if (panel) lv_obj_add_flag(panel, LV_OBJ_FLAG_HIDDEN);
 }

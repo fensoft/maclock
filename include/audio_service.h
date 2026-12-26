@@ -32,6 +32,7 @@ public:
     void stop();
     bool takeFinished();
     bool running();
+    uint32_t playbackId() { return commands_.generation(); }
 
 private:
     static void taskEntry(void *context);

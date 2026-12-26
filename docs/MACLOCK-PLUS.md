@@ -65,3 +65,10 @@ RTC and sync age. This is a local status console, not a remote shell.
 Open the ;-) page to browse deliberately fictional system messages. These
 are manually invoked, labelled PARODY, never raised over an actual fault
 or alarm. OK returns to the clock.
+
+## Jukebox
+
+Choose up to 12 installed MP3s in playback order, or leave the list empty for
+all sounds. Use the clock’s Jukebox page to play, stop, skip or go back.
+The bars indicate decoded sample peaks, not the physical speaker volume.
+Playback stops at the end of the list, on leaving the page or on interruption.

@@ -33,7 +33,7 @@ public:
     const char *face() const { return activeFace.c_str(); }
 private:
     FocusCycle focus;
-    enum Page { Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Pages };
+    enum Page { Focus, World, Countdown, Arcade, Pet, Terminal, Pranks, Jukebox, Pages };
     Page page = Focus;
     bool redraw = true;
     uint32_t painted = 0;
@@ -59,6 +59,12 @@ private:
     static void drawPet(lv_event_t *event);
     unsigned terminalPage = 0;
     unsigned joke = 0;
+    bool playing = false;
+    size_t track = 0;
+    uint32_t playback = 0;
+    void playTrack();
+    void stopPlaylist();
+    JsonDocument jukebox;
     bool configure(const String &key, JsonDocument &data, bool write);
     bool save(const char *key, const JsonDocument &data);
     void action(const char *name);

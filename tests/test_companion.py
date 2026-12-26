@@ -83,3 +83,11 @@ class CompanionTests(unittest.TestCase):
         self.device.stop()
         self.device.start()
         self.assertEqual(self.api("theme")["mode"], "paper")
+
+    def test_jukebox_playlist(self):
+        plan = {"tracks": ["/downloaded/test.mp3"], "volume": 40}
+        self.api("jukebox", plan)
+        for invalid in ["../disk1.dsk", "/missing.mp3", "/disk2.dsk"]:
+            self.api("jukebox", dict(plan, tracks=[invalid]), 400)
+        self.api("jukebox", dict(plan, volume=101), 400)
+        self.assertEqual(self.api("jukebox"), plan)

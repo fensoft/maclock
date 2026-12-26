@@ -37,6 +37,7 @@ public:
     es8311_handle_t codec() { return codec_; }
 
     void prepareAudioPlayback();
+    unsigned takePeak();
     size_t writeStereoFrames(
         const int16_t *frames, size_t frame_count);
 

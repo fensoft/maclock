@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "palette.h"
+#include "sound_selector.h"
 namespace
 {
 bool validAction(const char *name)
@@ -45,6 +46,8 @@ void Companion::begin()
         deserializeJson(countdown, R"({"title":"","target":""})");
     if (!writable || deserializeJson(theme, store.getString("theme", "").c_str()))
         deserializeJson(theme, R"({"mode":"classic"})");
+    if (!writable || deserializeJson(jukebox, store.getString("jukebox", "").c_str()))
+        deserializeJson(jukebox, R"({"tracks":[],"volume":40})");
     auto &server = app.controlPanel().state().server;
     auto module = [this, &server](const char *key) {
         const String path = String("/api/plus/") + key;
@@ -66,6 +69,7 @@ void Companion::begin()
         server.on(path.c_str(), HTTP_POST, [serve] { serve(true); });
     };
     module("floppy");
+    module("jukebox");
     module("theme");
     module("countdown");
     module("world");
@@ -184,6 +188,25 @@ bool Companion::configure(const String &key, JsonDocument &data, bool write)
         app.display().setPalette(paletteId(data["mode"] | ""));
         return theme.set(data);
     }
+    if (key == "jukebox")
+    {
+        if (!write) return data.set(jukebox);
+        if (!data["tracks"].is<JsonArray>() || data["tracks"].size() > 12 ||
+            !data["volume"].is<unsigned>() || data["volume"] < 1 || data["volume"] > 100) return false;
+        SoundSelector::scan();
+        for (auto item : data["tracks"].as<JsonArrayConst>())
+        {
+            bool found = false;
+            for (size_t i = 0; i < SoundSelector::count(); ++i)
+                if (!strcmp(SoundSelector::pathAt(i), item | "")) found = true;
+            if (!found) return false;
+        }
+        stopPlaylist();
+        track = 0;
+        if (!save("jukebox", data)) return false;
+        redraw = true;
+        return jukebox.set(data);
+    }
     return false;
 }
 
@@ -237,12 +260,38 @@ uint32_t Companion::deadline(const char *text)
     return DateTime(y, m, d, h, min, 0).unixtime();
 }
 
+void Companion::stopPlaylist()
+{
+    if (playing && app.audio().playbackId() == playback) app.audio().stop();
+    playing = false;
+}
+
+void Companion::playTrack()
+{
+    auto list = jukebox["tracks"].as<JsonArrayConst>();
+    const char *path = list.size() ? (list[track % list.size()] | "") : SoundSelector::pathAt(track);
+    stopPlaylist();
+    app.display().takePeak();
+    playing = path && LittleFS.exists(path) && app.audio().play(path, jukebox["volume"] | 40);
+    playback = app.audio().playbackId();
+}
+
 void Companion::tick(uint32_t now, bool floppy, bool available)
 {
     if (available && !app.screenSaverVisible()) rotate(now);
     if (focus.advance(now) && (available || app.plusVisible()) && !app.audio().running())
         app.audio().play("/quack.mp3", 40);
     pet.update(now);
+    if (playing)
+    {
+        if (app.audio().playbackId() != playback) playing = false;
+        else if (app.audio().takeFinished())
+        {
+            const size_t count = jukebox["tracks"].size() ? jukebox["tracks"].size() : SoundSelector::count();
+            if (++track < count) playTrack();
+            else { track = 0; playing = false; }
+        }
+    }
     if (sensor.changedTo(now, floppy, available))
         action(rules[floppy ? "insert" : "remove"] | "none");
 }
